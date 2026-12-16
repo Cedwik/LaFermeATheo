@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, style blocs.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -212,10 +212,16 @@ function majHud(){
 /* ================= la scène 3D ================= */
 const rendu = new THREE.WebGLRenderer({ canvas: $("vue"), antialias: true });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-rendu.shadowMap.enabled = true;
+rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFSoftShadowMap;   // ombres douces
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8fcdf7);
-scene.fog = new THREE.Fog(0x8fcdf7, 70, 160);
+{ // un ciel en dégradé, plus bleu en haut
+  const c = document.createElement("canvas"); c.width = 4; c.height = 256;
+  const x = c.getContext("2d"), d = x.createLinearGradient(0,0,0,256);
+  d.addColorStop(0, "#4fa3ea"); d.addColorStop(0.55, "#a9d8f8"); d.addColorStop(1, "#e2f2fc");
+  x.fillStyle = d; x.fillRect(0,0,4,256);
+  scene.background = new THREE.CanvasTexture(c);
+}
+scene.fog = new THREE.Fog(0xcfe8fa, 80, 190);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 function tailler(){
   const l = window.innerWidth, h = window.innerHeight;
@@ -234,20 +240,45 @@ scene.add(soleil); scene.add(soleil.target);
 const mat = c => new THREE.MeshLambertMaterial({ color: c });
 const ronds = [], murs = [];   // les obstacles : des ronds (arbres, silo) et des murs (bâtiments)
 function bloc(l,h,p,m,x,y,z,parent){
-  const o = new THREE.Mesh(new THREE.BoxGeometry(l,h,p), m);
+  const o = new THREE.Mesh(boiteRonde(l,h,p), m);
   o.position.set(x,y,z); o.castShadow = true; (parent||scene).add(o); return o;
+}
+// une boîte aux bords arrondis (les toutes petites pièces restent carrées)
+const boites = {};
+function boiteRonde(l,h,p){
+  const cle = l+"/"+h+"/"+p; if(boites[cle]) return boites[cle];
+  const mini = Math.min(l,h,p);
+  if(mini < 0.3) return boites[cle] = new THREE.BoxGeometry(l,h,p);
+  const r = Math.min(ARRONDI, mini*0.3), f = new THREE.Shape(), a = l/2, b = h/2;
+  f.moveTo(-a+r,-b); f.lineTo(a-r,-b); f.quadraticCurveTo(a,-b,a,-b+r); f.lineTo(a,b-r); f.quadraticCurveTo(a,b,a-r,b);
+  f.lineTo(-a+r,b); f.quadraticCurveTo(-a,b,-a,b-r); f.lineTo(-a,-b+r); f.quadraticCurveTo(-a,-b,-a+r,-b);
+  const g = new THREE.ExtrudeGeometry(f, { depth: p-2*r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 3, curveSegments: 4 });
+  g.center(); return boites[cle] = g;
+}
+const ARRONDI = 0.3;   // 0 = tout carré, 0.3 = bords bien ronds
+// des matières avec du grain, pour que le sol ne soit pas tout lisse
+function matiere(couleur, repete, sillons){
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d"); x.fillStyle = couleur; x.fillRect(0,0,128,128);
+  for(let n=0;n<2600;n++){
+    x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.09)" : "rgba(255,255,255,0.10)";
+    const t = 1+Math.random()*3; x.fillRect(Math.random()*128, Math.random()*128, t, sillons ? 1 : t);
+  }
+  if(sillons) for(let y=0;y<128;y+=16){ x.fillStyle = "rgba(0,0,0,0.22)"; x.fillRect(0,y,128,5); x.fillStyle = "rgba(255,255,255,0.10)"; x.fillRect(0,y+8,128,3); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repete, repete);
+  return new THREE.MeshLambertMaterial({ map: t });
 }
 
 // le sol
-const sol = new THREE.Mesh(new THREE.PlaneGeometry(400,400), mat(0x7cc65a));
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(400,400), matiere("#7cc65a", 70));
 sol.rotation.x = -Math.PI/2; sol.receiveShadow = true; scene.add(sol);
-const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), mat(0xcdb98a));
+const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), matiere("#cdb98a", 8));
 cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveShadow = true; scene.add(cour);
 
 // les cases du champ
-const mHerbe = [mat(0x6fbf4c), mat(0x63b142)], mLabour = mat(0x7b5433);
-const mChaume = mat(0xd9c56b);   // la paille qui reste après la récolte
-const gCase = new THREE.BoxGeometry(CASE-0.08, 0.2, CASE-0.08);
+const mHerbe = [matiere("#62b142", 1), matiere("#5cab3d", 1)], mLabour = matiere("#7b5433", 1, true);
+const mChaume = matiere("#d9c56b", 1, true);   // la paille qui reste après la récolte
+const gCase = new THREE.BoxGeometry(CASE, 0.2, CASE);
 const mailles = [], plantes = [];
 const pancartes = [];
 function texte(lignes){
@@ -318,7 +349,7 @@ function toutRedessiner(){ pancartes.forEach((g,f) => { g.visible = !S.champs[f]
 const mPanneau = new THREE.MeshLambertMaterial({ color: 0xffffff });
 const grange = new THREE.Group(); grange.position.set(-18, 0, 27); scene.add(grange);
 bloc(8,5,6, mat(0xb5332b), 0,2.5,0, grange);
-const toit = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3, 4), mat(0x5a4636));
+const toit = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3,4), mat(0x5a4636));
 toit.position.y = 6.5; toit.rotation.y = Math.PI/4; toit.castShadow = true; grange.add(toit);
 bloc(2.4,3,0.1, mat(0xf3e6c8), 0,1.5,-3.03, grange);
 const panneau = new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2), mPanneau);
@@ -326,35 +357,35 @@ panneau.position.set(2.6, 3.2, -3.06); panneau.rotation.y = Math.PI; panneau.vis
 
 const SILO = { x: 17, z: 25 };
 const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
-const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,16), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
-const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,16), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
+const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,20), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
+const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,20), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
 const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
 zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
 
 const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
 for(const [x,z] of [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-22,-16],[-16,-21]]){
   ronds.push({ x, z, r: 0.6 });
-  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2,6), mTronc); tr.position.set(x,1,z); tr.castShadow = true; scene.add(tr);
-  const f = new THREE.Mesh(new THREE.ConeGeometry(2.2,5,7), mFeuille); f.position.set(x,4.3,z); f.castShadow = true; scene.add(f);
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2,20), mTronc); tr.position.set(x,1,z); tr.castShadow = true; scene.add(tr);
+  const f = new THREE.Mesh(new THREE.ConeGeometry(2.2,5,20), mFeuille); f.position.set(x,4.3,z); f.castShadow = true; scene.add(f);
 }
 
 // les sortes d'arbres de la forêt (tu peux en enlever ou changer l'ordre)
 const SORTES = ["sapin", "chene", "saule", "baobab"];
 function piece(geo, m, x, y, z, g){ const o = new THREE.Mesh(geo, m); o.position.set(x,y,z); o.castShadow = true; g.add(o); return o; }
 const mChene = mat(0x3d8b37), mSaule = mat(0x9ccb52), mSauleFil = mat(0xb4dc6a), mBaobab = mat(0xa58462), mBaoFeuille = mat(0x6aa33c);
-const gBoule = new THREE.IcosahedronGeometry(1, 1), gFil = new THREE.BoxGeometry(0.45, 1, 0.45), gBranche = new THREE.CylinderGeometry(0.22, 0.4, 2.2, 5);
+const gBoule = new THREE.SphereGeometry(1, 18, 12), gFil = new THREE.BoxGeometry(0.45, 1, 0.45), gBranche = new THREE.CylinderGeometry(0.22, 0.4, 2.2,20);
 const ARBRES = {
   sapin(g, h){
-    piece(new THREE.CylinderGeometry(0.45,0.6,2.4,6), mTronc, 0,1.2,0, g);
-    piece(new THREE.ConeGeometry(2.3, 5+h()*2, 7), mFeuille, 0,5,0, g);
+    piece(new THREE.CylinderGeometry(0.45,0.6,2.4,20), mTronc, 0,1.2,0, g);
+    piece(new THREE.ConeGeometry(2.3, 5+h()*2, 18), mFeuille, 0,5,0, g);
   },
   chene(g, h){
-    piece(new THREE.CylinderGeometry(0.6,0.8,3.2,7), mTronc, 0,1.6,0, g);
+    piece(new THREE.CylinderGeometry(0.6,0.8,3.2,20), mTronc, 0,1.6,0, g);
     for(const [x,y,z,r] of [[0,5.2,0,2.6],[1.5,4.3,0.6,1.8],[-1.4,4.5,-0.5,1.9],[0.2,4.2,-1.6,1.6]])
       piece(gBoule, mChene, x,y,z, g).scale.setScalar(r);
   },
   saule(g, h){
-    piece(new THREE.CylinderGeometry(0.4,0.6,4.2,6), mTronc, 0,2.1,0, g);
+    piece(new THREE.CylinderGeometry(0.4,0.6,4.2,20), mTronc, 0,2.1,0, g);
     piece(gBoule, mSaule, 0,5,0, g).scale.set(2.6,1.5,2.6);
     for(let n=0;n<10;n++){   // les branches qui pendent
       const a = n/10*6.28, l = 2.6+h()*1.4;
@@ -362,7 +393,7 @@ const ARBRES = {
     }
   },
   baobab(g, h){
-    piece(new THREE.CylinderGeometry(1.2,1.7,6,9), mBaobab, 0,3,0, g);
+    piece(new THREE.CylinderGeometry(1.2,1.7,6,20), mBaobab, 0,3,0, g);
     for(let n=0;n<5;n++){    // petites branches tout en haut
       const a = n/5*6.28, b = piece(gBranche, mBaobab, Math.cos(a)*1.3, 6.6, Math.sin(a)*1.3, g);
       b.rotation.z = -Math.cos(a)*0.9; b.rotation.x = Math.sin(a)*0.9;
@@ -390,7 +421,7 @@ const SCIERIE = { x: 30, z: 20 };
 const scierie = new THREE.Group(); scierie.position.set(SCIERIE.x, 0, SCIERIE.z+8); scene.add(scierie);
 bloc(9,4,5, mat(0x9b6b3d), 0,2,0, scierie);
 bloc(10,0.5,6, mat(0x5a4636), 0,4.25,0, scierie);
-for(let n=0;n<3;n++){ const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,4,8), mTronc); r.rotation.z = Math.PI/2; r.position.set(-7.5, 0.4+(n===2?0.7:0), n===2?-0.4:-0.8+n*0.8); r.castShadow = true; scierie.add(r); }
+for(let n=0;n<3;n++){ const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,4,20), mTronc); r.rotation.z = Math.PI/2; r.position.set(-7.5, 0.4+(n===2?0.7:0), n===2?-0.4:-0.8+n*0.8); r.castShadow = true; scierie.add(r); }
 const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["SCIERIE", "bois = " + PRIX_BOIS + " pièces"]));
 enseigne.position.set(0, 5.9, -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
 const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
@@ -400,7 +431,7 @@ zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE
 const ENCLOS = { x: -36, z: 29, l: 22, p: 20 };          // centre, largeur, profondeur
 const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; // où le tracteur vient charger
 {
-  const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), mat(0x8fd16a));
+  const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), matiere("#8fd16a", 6));
   pre.rotation.x = -Math.PI/2; pre.position.set(ENCLOS.x, 0.03, ENCLOS.z); pre.receiveShadow = true; scene.add(pre);
   const mBois = mat(0x8a6238), x0 = ENCLOS.x-ENCLOS.l/2, x1 = ENCLOS.x+ENCLOS.l/2, z0 = ENCLOS.z-ENCLOS.p/2, z1 = ENCLOS.z+ENCLOS.p/2;
   for(const h of [0.6, 1.2]){
@@ -475,13 +506,24 @@ function chargerAnimaux(){
   else if(S.charge >= capacite(S)) dire("Remorque pleine ! Va au silo, le cercle jaune.");
 }
 
+// les nuages, qui avancent tout doucement
+const nuages = [];
+{
+  const mNuage = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fb4c4, fog: false });
+  for(let n=0;n<9;n++){
+    const g = new THREE.Group(); g.position.set(-110+n*27+Math.random()*10, 34+Math.random()*14, -80+Math.random()*150);
+    for(let k=0;k<4;k++){ const b = new THREE.Mesh(gBoule, mNuage); b.position.set(k*3.2-5, Math.random()*1.5, Math.random()*2); b.scale.set(3+Math.random()*2, 1.6+Math.random(), 2.4+Math.random()); g.add(b); }
+    scene.add(g); nuages.push(g);
+  }
+}
+
 // l'éolienne : ses pales tournent avec le vent
 const EOLIENNE = { x: 18.5, z: -15, hauteur: 17, vitesse: 1.4 };   // vitesse = tours des pales
 const helice = new THREE.Group();
 {
   const g = new THREE.Group(); g.position.set(EOLIENNE.x, 0, EOLIENNE.z); scene.add(g);
   const mEol = mat(0xf4f6f8);
-  piece(new THREE.CylinderGeometry(0.45, 0.95, EOLIENNE.hauteur, 12), mEol, 0, EOLIENNE.hauteur/2, 0, g);
+  piece(new THREE.CylinderGeometry(0.45, 0.95, EOLIENNE.hauteur,20), mEol, 0, EOLIENNE.hauteur/2, 0, g);
   bloc(1.3,1.3,2.8, mEol, 0, EOLIENNE.hauteur+0.4, 0.3, g);
   helice.position.set(0, EOLIENNE.hauteur+0.4, 1.9); g.add(helice);
   piece(gBoule, mat(0xd94a3d), 0,0,0, helice).scale.setScalar(0.7);
@@ -504,11 +546,11 @@ toitDessin.rotation.x = -Math.PI/2; toitDessin.position.set(0,2.75,0.8); toitDes
 bloc(0.14,0.9,0.14, mNoir, 0.5,2.1,-1.2, tracteur);     // pot d'échappement
 const roues = [];
 function roue(r,l,x,z){
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,14), mNoir);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,20), mNoir);
   o.rotation.z = Math.PI/2; o.position.set(x,r,z); o.castShadow = true; tracteur.add(o); roues.push(o);
 }
 roue(0.95,0.55,-1.05,0.8); roue(0.95,0.55,1.05,0.8); roue(0.6,0.4,-0.95,-1.3); roue(0.6,0.4,0.95,-1.3);
-const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,12), mBallot = mat(0xe3c552);
+const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,20), mBallot = mat(0xe3c552);
 // les outils : la charrue, le semoir, la faucheuse, la presse à ballots et la remorque
 const mAcier = mat(0x556270);
 const OUTILS = {
@@ -519,23 +561,23 @@ const OUTILS = {
   semis:   { nom: "Semoir",    fabrique(g){
     bloc(2.6,0.8,0.9, mat(0xf2c230), 0,1.05,0.5, g); bloc(2.7,0.12,1.0, mAcier, 0,1.5,0.5, g);
     for(const x of [-1,-0.5,0,0.5,1]) bloc(0.1,0.65,0.1, mNoir, x,0.35,0.75, g);
-    for(const x of [-1.5,1.5]){ const r = piece(new THREE.CylinderGeometry(0.42,0.42,0.25,12), mNoir, x,0.42,0.45, g); r.rotation.z = Math.PI/2; }
+    for(const x of [-1.5,1.5]){ const r = piece(new THREE.CylinderGeometry(0.42,0.42,0.25,20), mNoir, x,0.42,0.45, g); r.rotation.z = Math.PI/2; }
   }},
   recolte: { nom: "Faucheuse", fabrique(g){
     bloc(3.2,0.25,1.0, mat(0x2e9e4f), 0,0.3,0.6, g); bloc(3.2,1.0,0.15, mat(0x2e9e4f), 0,0.7,0.05, g);
-    const r = piece(new THREE.CylinderGeometry(0.42,0.42,3.0,8), mat(0xd94a3d), 0,0.85,0.75, g); r.rotation.z = Math.PI/2;
+    const r = piece(new THREE.CylinderGeometry(0.42,0.42,3.0,20), mat(0xd94a3d), 0,0.85,0.75, g); r.rotation.z = Math.PI/2;
   }},
   presse:  { nom: "Presse",    fabrique(g){        // la machine à ballots de paille
     bloc(0.2,0.2,0.8, mAcier, 0,0.8,0, g);
     bloc(1.9,1.5,2.0, mat(0xc0392b), 0,1.35,1.5, g); bloc(1.5,0.5,0.8, mat(0x8e2a20), 0,1.1,2.8, g);
-    const r = piece(new THREE.CylinderGeometry(0.35,0.35,2.2,8), mat(0xf2c230), 0,0.4,0.55, g); r.rotation.z = Math.PI/2;
-    for(const x of [-1.1,1.1]){ const w = piece(new THREE.CylinderGeometry(0.5,0.5,0.3,12), mNoir, x,0.5,1.7, g); w.rotation.z = Math.PI/2; }
+    const r = piece(new THREE.CylinderGeometry(0.35,0.35,2.2,20), mat(0xf2c230), 0,0.4,0.55, g); r.rotation.z = Math.PI/2;
+    for(const x of [-1.1,1.1]){ const w = piece(new THREE.CylinderGeometry(0.5,0.5,0.3,20), mNoir, x,0.5,1.7, g); w.rotation.z = Math.PI/2; }
   }},
   remorque:{ nom: "Remorque",  fabrique(g){
     bloc(0.2,0.2,0.9, mAcier, 0,0.8,0, g);
     bloc(2.3,0.25,3.6, mat(0x9b6b3d), 0,1.0,2.2, g);
     bloc(0.12,0.6,3.6, mat(0x2e9e4f), -1.1,1.4,2.2, g); bloc(0.12,0.6,3.6, mat(0x2e9e4f), 1.1,1.4,2.2, g); bloc(2.3,0.6,0.12, mat(0x2e9e4f), 0,1.4,0.45, g);
-    for(const x of [-1.3,1.3]){ const w = piece(new THREE.CylinderGeometry(0.55,0.55,0.3,12), mNoir, x,0.55,2.6, g); w.rotation.z = Math.PI/2; }
+    for(const x of [-1.3,1.3]){ const w = piece(new THREE.CylinderGeometry(0.55,0.55,0.3,20), mNoir, x,0.55,2.6, g); w.rotation.z = Math.PI/2; }
     g.userData.balles = [];
     for(let n=0;n<PLACE_REMORQUE;n++){   // les ballots posés sur la remorque
       const b = piece(gBallot, mBallot, n%2 ? 0.5 : -0.5, n<4 ? 1.65 : 2.6, 1.1 + Math.floor(n%4/2)*1.5 + (n<4 ? 0 : 0.4), g);
@@ -576,7 +618,7 @@ bloc(1.8,0.14,1.7, mJaune, 0,3.1,0.9, abatteuse);
 const bras = bloc(0.35,0.35,3.4, mNoir, 0,2.6,-1.6, abatteuse); bras.rotation.x = 0.45;
 bloc(1.3,1.5,0.5, mat(0xc0392b), 0,1.3,-3.1, abatteuse);     // la tête de coupe
 for(const [x,z] of [[-1.05,1.3],[1.05,1.3],[-1.05,-0.2],[1.05,-0.2],[-1.05,-1.4],[1.05,-1.4]]){
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,14), mNoir);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,20), mNoir);
   o.rotation.z = Math.PI/2; o.position.set(x,0.7,z); o.castShadow = true; abatteuse.add(o); rouesA.push(o);
 }
 const V = [
@@ -846,6 +888,7 @@ function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
   if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); if(actif===2) chercherVehicule(); }
   helice.rotation.z += dt*EOLIENNE.vitesse;
+  for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
   rendu.render(scene, camera);
   chrono += dt; if(chrono>5){ chrono = 0; sauver(); }
