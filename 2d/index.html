@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>La ferme de Théo</title>
+<meta name="claude:search" content="Petit jeu de ferme en vue de dessus, jouable au doigt ou au clavier. On conduit un tracteur pour labourer, semer, récolter puis vendre au silo, et on achète de nouvelles cultures au magasin. Un atelier permet de changer la couleur, la vitesse et de remplacer le tracteur par son propre dessin. Genre : simulation agricole pour enfants.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+:root{--bg:#f3ecd8;--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c;--accent2:#d9822b}
+@media (prefers-color-scheme:dark){:root{--bg:#1f2a1c;--ink:#f1ead6;--panel:#2c3a28;--line:#52654a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;align-items:center;padding:6px;gap:6px;min-height:100vh}
+button{font:inherit;color:inherit;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 6px;min-height:48px;cursor:pointer}
+button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#hud{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px;padding:2px 4px}
+#nom{font-size:18px}
+#msg{width:100%;max-width:560px;min-height:22px;text-align:center;font-size:15px}
+</style>
+<div id="hud"><span id="nom">La ferme de Théo</span><span>💰 <span id="argent">0</span></span><span>🚜 <span id="charge">0/0</span></span></div>
+
+<style>
+canvas{touch-action:none;border-radius:14px;border:3px solid var(--line);max-width:100%;display:block}
+</style>
+<canvas id="jeu" width="360" height="440" aria-label="Champ de la ferme"></canvas>
+<div id="msg">Touche le champ : le tracteur y va !</div>
+
+<style>
+.rang{width:100%;max-width:560px;display:grid;gap:6px}
+#outils{grid-template-columns:repeat(3,1fr)}
+#bas{grid-template-columns:2fr 1fr 1fr}
+</style>
+<div class="rang" id="outils">
+  <button data-outil="labour" class="on">🟫 Labourer</button>
+  <button data-outil="semis">🌱 Semer</button>
+  <button data-outil="recolte">🌾 Récolter</button>
+</div>
+<div class="rang" id="bas">
+  <button id="graine">Graine : 🌾 Blé</button>
+  <button id="bMagasin">🛒 Magasin</button>
+  <button id="bAtelier">🔧 Atelier</button>
+</div>
+
+<style>
+.voile{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:10px;z-index:5}
+.voile.ouvert{display:flex}
+.boite{background:var(--panel);border-radius:16px;padding:14px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
+.boite h2{margin:0 0 8px;font-size:20px}
+.ligne{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ligne button{min-width:96px}
+.ligne button:disabled{opacity:.45}
+label.reg{display:block;margin:10px 0 2px;font-weight:600}
+input[type=range]{width:100%}
+input[type=text]{width:100%;font:inherit;padding:8px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:13px;overflow:auto;margin:10px 0}
+.fermer{width:100%;margin-top:10px}
+</style>
+<div class="voile" id="magasin"><div class="boite">
+  <h2>🛒 Magasin</h2>
+  <div id="rayons"></div>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+
+<div class="voile" id="atelier"><div class="boite">
+  <h2>🔧 L'atelier de Théo</h2>
+  <label class="reg" for="rNom">Nom de la ferme</label>
+  <input type="text" id="rNom" maxlength="24">
+  <label class="reg" for="rCouleur">Couleur du tracteur</label>
+  <input type="color" id="rCouleur">
+  <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
+  <input type="range" id="rVitesse" min="1" max="8" step="0.5">
+  <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
+  <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
+  <label class="reg" for="rDessin">Mon dessin de tracteur (photo vue de dessus, l'avant vers le haut)</label>
+  <input type="file" id="rDessin" accept="image/*">
+  <button id="rSansDessin" style="margin-top:6px">Reprendre le tracteur d'origine</button>
+  <p style="margin:10px 0 0;font-weight:600">Voici le code que tu viens de changer :</p>
+  <pre id="code"></pre>
+  <button id="rZero">Recommencer la ferme à zéro</button>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+
+<script>
+"use strict";
+/* ============================================================
+   ZONE DE THÉO — tu peux changer ces valeurs pour voir l'effet
+   ============================================================ */
+const REGLAGES_DEPART = {
+  nom: "La ferme de Théo",
+  couleur: "#d6322b",   // couleur du tracteur
+  vitesse: 3,           // cases par seconde
+  pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
+  argent: 20            // pièces au début
+};
+// Les cultures : prix de la graine, prix de vente, secondes pour pousser
+const CULTURES = {
+  ble:       { nom: "Blé",       dessin: "🌾", graine: 1,  vente: 3,  temps: 10, prix: 0 },
+  mais:      { nom: "Maïs",      dessin: "🌽", graine: 3,  vente: 8,  temps: 16, prix: 50 },
+  tournesol: { nom: "Tournesol", dessin: "🌻", graine: 6,  vente: 16, temps: 24, prix: 150 },
+  citrouille:{ nom: "Citrouille",dessin: "🎃", graine: 12, vente: 35, temps: 35, prix: 400 }
+};
+const COLONNES = 9, LIGNES = 11, LIGNES_COUR = 2;   // taille de la carte
+/* ================= fin de la zone de Théo ================= */
+
+const CLE = "ferme-theo-v1";
+const $ = id => document.getElementById(id);
+const cv = $("jeu"), ctx = cv.getContext("2d");
+let T = 40; // taille d'une case en pixels
+
+function etatNeuf(){
+  return {
+    reg: { ...REGLAGES_DEPART },
+    argent: REGLAGES_DEPART.argent,
+    cultures: ["ble"], graine: "ble",
+    nivRemorque: 0, charge: 0, valeur: 0,
+    cases: Array.from({length: COLONNES*LIGNES}, () => ({e:"herbe", c:"", t:0})),
+    dessin: ""
+  };
+}
+// Vérifie tout ce qui vient de la sauvegarde avant de s'en servir
+function charger(){
+  const s = etatNeuf();
+  try{
+    const d = JSON.parse(localStorage.getItem(CLE) || "null");
+    if(!d || typeof d !== "object") return s;
+    const num = (v,min,max,def) => (typeof v==="number" && isFinite(v)) ? Math.min(max,Math.max(min,v)) : def;
+    if(d.reg && typeof d.reg==="object"){
+      if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
+      if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur;
+      s.reg.vitesse = num(d.reg.vitesse,1,8,s.reg.vitesse);
+      s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
+    }
+    s.argent = Math.floor(num(d.argent,0,1e9,s.argent));
+    if(Array.isArray(d.cultures)) s.cultures = Object.keys(CULTURES).filter(k => k==="ble" || d.cultures.includes(k));
+    if(s.cultures.includes(d.graine)) s.graine = d.graine;
+    s.nivRemorque = Math.floor(num(d.nivRemorque,0,5,0));
+    s.charge = Math.floor(num(d.charge,0,capacite(s),0));
+    s.valeur = Math.floor(num(d.valeur,0,1e7,0));
+    if(Array.isArray(d.cases) && d.cases.length===s.cases.length){
+      d.cases.forEach((c,i)=>{
+        if(!c || !["herbe","labour","pousse"].includes(c.e)) return;
+        if(c.e==="pousse" && !CULTURES[c.c]) return;
+        s.cases[i] = {e:c.e, c:c.e==="pousse"?c.c:"", t:num(c.t,0,1e5,0)};
+      });
+    }
+    if(typeof d.dessin==="string" && d.dessin.startsWith("data:image/png;base64,") && d.dessin.length<200000) s.dessin = d.dessin;
+  }catch(e){}
+  return s;
+}
+function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
+function capacite(s){ return 15 + 15*s.nivRemorque; }
+
+let S = charger();
+const tr = { x: 2.5, y: 1.2, angle: 0, cible: null };
+const touches = {};
+let imgDessin = null;
+function chargerDessin(){
+  imgDessin = null;
+  if(!S.dessin) return;
+  const im = new Image();
+  im.onload = () => { imgDessin = im; };
+  im.src = S.dessin;
+}
+chargerDessin();
+
+/* ---------- affichage du haut ---------- */
+function dire(t){ $("msg").textContent = t; }
+function majHud(){
+  $("nom").textContent = S.reg.nom;
+  $("argent").textContent = S.argent;
+  $("charge").textContent = S.charge + "/" + capacite(S);
+  const c = CULTURES[S.graine];
+  $("graine").textContent = "Graine : " + c.dessin + " " + c.nom + " (" + c.graine + "💰)";
+}
+
+/* ---------- taille de l'écran ---------- */
+function tailler(){
+  const l = Math.min(560, document.documentElement.clientWidth - 18);
+  const h = window.innerHeight - 230;
+  T = Math.max(24, Math.floor(Math.min(l/COLONNES, h/LIGNES)));
+  const r = window.devicePixelRatio || 1;
+  cv.style.width = T*COLONNES + "px"; cv.style.height = T*LIGNES + "px";
+  cv.width = T*COLONNES*r; cv.height = T*LIGNES*r;
+  ctx.setTransform(r,0,0,r,0,0);
+}
+window.addEventListener("resize", tailler);
+tailler();
+
+/* ---------- commandes ---------- */
+function viser(ev){
+  const b = cv.getBoundingClientRect();
+  tr.cible = { x: (ev.clientX-b.left)/T, y: (ev.clientY-b.top)/T };
+}
+cv.addEventListener("pointerdown", ev => { cv.setPointerCapture(ev.pointerId); viser(ev); });
+cv.addEventListener("pointermove", ev => { if(ev.buttons || ev.pointerType==="touch") viser(ev); });
+window.addEventListener("keydown", ev => { if(ev.key.startsWith("Arrow")){ touches[ev.key]=true; tr.cible=null; ev.preventDefault(); } });
+window.addEventListener("keyup", ev => { touches[ev.key]=false; });
+
+let outil = "labour";
+document.querySelectorAll("#outils button").forEach(b => b.addEventListener("click", () => {
+  outil = b.dataset.outil;
+  document.querySelectorAll("#outils button").forEach(x => x.classList.toggle("on", x===b));
+}));
+$("graine").addEventListener("click", () => {
+  const i = S.cultures.indexOf(S.graine);
+  S.graine = S.cultures[(i+1) % S.cultures.length];
+  majHud();
+  if(S.cultures.length===1) dire("Achète d'autres graines au magasin !");
+});
+
+/* ---------- le jeu ---------- */
+function auSilo(){ return tr.y < LIGNES_COUR && tr.x >= COLONNES-3; }
+function travailler(){
+  const cx = Math.floor(tr.x), cy = Math.floor(tr.y);
+  if(cy < LIGNES_COUR){
+    if(auSilo() && S.charge>0){
+      dire("Vendu ! +" + S.valeur + " 💰");
+      S.argent += S.valeur; S.charge = 0; S.valeur = 0; majHud(); sauver();
+    }
+    return;
+  }
+  const k = S.cases[cy*COLONNES+cx];
+  if(!k) return;
+  if(outil==="labour" && k.e==="herbe"){ k.e="labour"; }
+  else if(outil==="semis" && k.e==="labour"){
+    const c = CULTURES[S.graine];
+    if(S.argent >= c.graine){ S.argent -= c.graine; k.e="pousse"; k.c=S.graine; k.t=0; majHud(); }
+    else dire("Plus assez de pièces pour semer. Va vendre au silo !");
+  }
+  else if(outil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
+    if(S.charge < capacite(S)){
+      S.charge++; S.valeur += CULTURES[k.c].vente; k.e="herbe"; k.c=""; k.t=0; majHud();
+      if(S.charge===capacite(S)) dire("Remorque pleine ! Va au silo, en haut à droite.");
+    } else dire("Remorque pleine ! Va au silo, en haut à droite.");
+  }
+}
+function avancer(dt){
+  let dx=0, dy=0;
+  if(touches.ArrowLeft) dx-=1; if(touches.ArrowRight) dx+=1;
+  if(touches.ArrowUp) dy-=1; if(touches.ArrowDown) dy+=1;
+  if(!dx && !dy && tr.cible){
+    dx = tr.cible.x-tr.x; dy = tr.cible.y-tr.y;
+    if(Math.hypot(dx,dy) < 0.08){ tr.cible=null; dx=dy=0; }
+  }
+  const d = Math.hypot(dx,dy);
+  if(d>0){
+    const pas = Math.min(S.reg.vitesse*dt, tr.cible ? d : Infinity);
+    tr.x = Math.min(COLONNES-0.4, Math.max(0.4, tr.x + dx/d*pas));
+    tr.y = Math.min(LIGNES-0.4, Math.max(0.4, tr.y + dy/d*pas));
+    tr.angle = Math.atan2(dy,dx);
+    travailler();
+  }
+  for(const k of S.cases) if(k.e==="pousse") k.t += dt*S.reg.pousse;
+}
+
+/* ---------- le dessin ---------- */
+function emoji(e,x,y,taille){
+  ctx.font = taille+"px system-ui"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(e,x,y);
+}
+function dessiner(){
+  for(let y=0;y<LIGNES;y++) for(let x=0;x<COLONNES;x++){
+    const px=x*T, py=y*T;
+    if(y<LIGNES_COUR){ ctx.fillStyle = "#cdb98a"; ctx.fillRect(px,py,T,T); continue; }
+    const k = S.cases[y*COLONNES+x];
+    ctx.fillStyle = k.e==="herbe" ? ((x+y)%2 ? "#6fbf4c" : "#66b544") : "#7b5433";
+    ctx.fillRect(px,py,T,T);
+    if(k.e!=="herbe"){
+      ctx.strokeStyle="#5f3f25"; ctx.lineWidth=2;
+      for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(px,py+i*T/4); ctx.lineTo(px+T,py+i*T/4); ctx.stroke(); }
+    }
+    if(k.e==="pousse"){
+      const p = k.t / CULTURES[k.c].temps;
+      if(p>=1) emoji(CULTURES[k.c].dessin, px+T/2, py+T/2, T*0.75);
+      else emoji(p<0.5 ? "🌱" : "🌿", px+T/2, py+T/2, T*(0.35+0.4*p));
+    }
+  }
+  // la cour : maison et silo
+  emoji("🏡", T*1, T*1, T*1.5);
+  ctx.fillStyle = "#8d99a6"; ctx.fillRect((COLONNES-3)*T+4, 4, 3*T-8, LIGNES_COUR*T-8);
+  ctx.fillStyle = "#fff"; ctx.font = "bold "+Math.round(T*0.42)+"px system-ui"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("SILO", (COLONNES-1.5)*T, T*0.6);
+  emoji("💰", (COLONNES-1.5)*T, T*1.35, T*0.7);
+  // le tracteur
+  ctx.save(); ctx.translate(tr.x*T, tr.y*T); ctx.rotate(tr.angle + Math.PI/2);
+  const u = T*0.9;
+  if(imgDessin){ ctx.drawImage(imgDessin, -u/2, -u/2, u, u); }
+  else{
+    ctx.fillStyle="#222";
+    ctx.fillRect(-u*0.42,-u*0.05,u*0.2,u*0.5); ctx.fillRect(u*0.22,-u*0.05,u*0.2,u*0.5);
+    ctx.fillRect(-u*0.36,-u*0.45,u*0.13,u*0.25); ctx.fillRect(u*0.23,-u*0.45,u*0.13,u*0.25);
+    ctx.fillStyle=S.reg.couleur; ctx.fillRect(-u*0.24,-u*0.5,u*0.48,u*0.95);
+    ctx.fillStyle="#bfe6ff"; ctx.fillRect(-u*0.18,u*0.02,u*0.36,u*0.3);
+    ctx.fillStyle="#ffe45c"; ctx.fillRect(-u*0.2,-u*0.5,u*0.1,u*0.06); ctx.fillRect(u*0.1,-u*0.5,u*0.1,u*0.06);
+  }
+  ctx.restore();
+}
+
+let avant = performance.now(), chrono = 0;
+function boucle(t){
+  const dt = Math.min(0.1, (t-avant)/1000); avant = t;
+  avancer(dt); dessiner();
+  chrono += dt; if(chrono>5){ chrono=0; sauver(); }
+  requestAnimationFrame(boucle);
+}
+
+/* ---------- magasin ---------- */
+function ouvrir(id){ $(id).classList.add("ouvert"); }
+document.querySelectorAll("[data-fermer]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".voile").forEach(v => v.classList.remove("ouvert"));
+}));
+function ligneMagasin(titre, prix, possede, acheter){
+  const l = document.createElement("div"); l.className="ligne";
+  const s = document.createElement("span"); s.textContent = titre;
+  const b = document.createElement("button");
+  b.textContent = possede ? "✔ Acheté" : prix + " 💰";
+  b.disabled = possede || S.argent < prix;
+  b.addEventListener("click", () => { if(S.argent>=prix){ S.argent -= prix; acheter(); majHud(); sauver(); remplirMagasin(); } });
+  l.append(s,b); return l;
+}
+function remplirMagasin(){
+  const r = $("rayons"); r.textContent = "";
+  for(const [k,c] of Object.entries(CULTURES)){
+    if(k==="ble") continue;
+    r.append(ligneMagasin(c.dessin+" Graines de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)", c.prix, S.cultures.includes(k),
+      () => { S.cultures.push(k); S.graine = k; }));
+  }
+  const max = S.nivRemorque>=5;
+  r.append(ligneMagasin("🚛 Plus grande remorque ("+capacite(S)+" → "+(capacite(S)+15)+")", 60*(S.nivRemorque+1), max,
+    () => { S.nivRemorque++; }));
+}
+$("bMagasin").addEventListener("click", () => { remplirMagasin(); ouvrir("magasin"); });
+
+/* ---------- atelier ---------- */
+function majCode(){
+  $("vVitesse").textContent = S.reg.vitesse;
+  $("vPousse").textContent = "×" + S.reg.pousse;
+  $("code").textContent =
+    'nom     = "' + S.reg.nom + '";\n' +
+    'couleur = "' + S.reg.couleur + '";\n' +
+    'vitesse = ' + S.reg.vitesse + ';   // cases par seconde\n' +
+    'pousse  = ' + S.reg.pousse + ';   // fois plus vite';
+}
+$("bAtelier").addEventListener("click", () => {
+  $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse;
+  majCode(); ouvrir("atelier");
+});
+$("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
+$("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.target.value)){ S.reg.couleur = e.target.value; majCode(); } });
+$("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(8,Math.max(1,parseFloat(e.target.value)||3)); majCode(); });
+$("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
+$("rDessin").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  if(!f.type.startsWith("image/") || f.size > 15*1024*1024){ dire("Ce fichier n'est pas une image utilisable."); return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    // on réduit l'image en petit carré de 128 pixels
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const cote = Math.min(im.width, im.height);
+    c.getContext("2d").drawImage(im, (im.width-cote)/2, (im.height-cote)/2, cote, cote, 0, 0, 128, 128);
+    URL.revokeObjectURL(url);
+    try{ S.dessin = c.toDataURL("image/png"); }catch(err){ return; }
+    chargerDessin(); sauver(); dire("Ton dessin est devenu le tracteur !");
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); dire("Impossible de lire cette image."); };
+  im.src = url;
+  e.target.value = "";
+});
+$("rSansDessin").addEventListener("click", () => { S.dessin=""; chargerDessin(); sauver(); });
+let confirmeZero = false;
+$("rZero").addEventListener("click", e => {
+  if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
+  confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
+  S = etatNeuf(); chargerDessin(); sauver(); majHud(); majCode();
+  $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse;
+});
+
+majHud();
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

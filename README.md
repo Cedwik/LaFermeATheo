@@ -1,0 +1,21 @@
+# La ferme à Théo
+
+Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordinateur, tablette, téléphone).
+
+- **Jouer (3D)** : https://cedwik.github.io/LaFermeATheo/
+- **Première version en 2D** : https://cedwik.github.io/LaFermeATheo/2d/
+
+## Ce qu'on peut faire
+
+- Conduire le tracteur : labourer, semer, récolter, vendre au silo.
+- Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque.
+- Acheter d'autres champs, des vaches et des moutons.
+- Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.
+- Tourner la caméra à la souris ou au doigt, zoomer à la molette ou en pinçant.
+
+## Technique
+
+- Une seule page `index.html`, sans serveur ni compte.
+- La partie est sauvegardée dans le navigateur de l'appareil (rien n'est envoyé sur internet).
+- Bibliothèque 3D : [three.js](https://threejs.org/) version 0.128.0 (licence MIT), fournie dans le dépôt (`three.min.js`), sans chargement externe.
+- Les réglages faciles à changer sont dans la « zone de Théo » en haut du script.

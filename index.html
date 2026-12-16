@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>La ferme de Théo 3D</title>
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, style blocs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+:root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f5;color:var(--ink);font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 8px;min-height:44px;cursor:pointer}
+button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#vue{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;top:6px;left:6px;right:6px;display:flex;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;justify-content:space-between;gap:6px;font-weight:700;font-size:16px;pointer-events:none}
+#hud span.b{background:#fffaf0d9;border-radius:10px;padding:4px 7px;flex-shrink:0}
+#hud #nom{flex-shrink:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#msg{position:fixed;top:94px;left:0;right:0;text-align:center;font-size:15px;font-weight:600;pointer-events:none}
+#msg span{background:#fffaf0d9;border-radius:10px;padding:3px 10px;display:inline-block}
+</style>
+<canvas id="vue"></canvas>
+<div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
+<div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
+
+<style>
+#manette{position:fixed;left:14px;bottom:18px;width:130px;height:130px;border-radius:50%;background:#fffaf099;border:3px solid var(--line);touch-action:none}
+#bouton{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--accent);border:3px solid #fff;pointer-events:none}
+#outils{position:fixed;right:8px;bottom:18px;display:flex;flex-direction:column;gap:6px;width:132px}
+#menus{position:fixed;left:6px;right:6px;top:44px;display:flex;gap:5px}
+#menus button:disabled{opacity:.55}
+#menus button{flex:1;font-size:13px;padding:4px 2px;min-height:42px;white-space:nowrap;overflow:hidden}
+#outils button{font-size:14px;text-align:left}
+#outils button:not(.on){opacity:.55;min-height:34px;padding:2px 8px}
+#outils.cache{display:none}
+#saut{position:fixed;right:14px;bottom:30px;width:96px;height:96px;border-radius:50%;font-size:17px;font-weight:700;touch-action:manipulation}
+#saut.cache{display:none}
+</style>
+<div id="manette" aria-label="Manette de conduite"><div id="bouton"></div></div>
+<div id="outils">
+  <button data-outil="labour" class="on">🟫 Charrue</button>
+  <button data-outil="semis">🌱 Semoir</button>
+  <button data-outil="recolte">🌾 Faucheuse</button>
+  <button data-outil="presse">🟡 Presse</button>
+  <button data-outil="remorque">🚛 Remorque</button>
+</div>
+<button id="saut" class="cache">⤴️<br>Sauter</button>
+<div id="menus">
+  <button id="graine">🌾 Blé</button>
+  <button id="bMagasin">🛒 Magasin</button>
+  <button id="bAtelier">🔧 Atelier</button>
+  <button id="bVehicule">🚶 Descendre</button>
+</div>
+
+<style>
+.voile{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:10px;z-index:5}
+.voile.ouvert{display:flex}
+.boite{background:var(--panel);border-radius:16px;padding:14px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
+.boite h2{margin:0 0 8px;font-size:20px}
+.ligne{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ligne button{min-width:96px}
+.ligne button:disabled{opacity:.45}
+label.reg{display:block;margin:10px 0 2px;font-weight:600}
+input[type=range]{width:100%}
+input[type=text]{width:100%;font:inherit;padding:8px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink)}
+pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:13px;overflow:auto;margin:10px 0}
+.fermer{width:100%;margin-top:10px}
+</style>
+<div class="voile" id="magasin"><div class="boite">
+  <h2>🛒 Magasin</h2>
+  <div id="rayons"></div>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+
+<div class="voile" id="atelier"><div class="boite">
+  <h2>🔧 L'atelier de Théo</h2>
+  <label class="reg" for="rNom">Nom de la ferme</label>
+  <input type="text" id="rNom" maxlength="24">
+  <label class="reg" for="rCouleur">Couleur du tracteur</label>
+  <input type="color" id="rCouleur">
+  <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
+  <input type="range" id="rVitesse" min="3" max="20" step="1">
+  <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
+  <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
+  <label class="reg" for="rDessin">Mon dessin (collé sur le toit du tracteur et sur la grange)</label>
+  <input type="file" id="rDessin" accept="image/*">
+  <button id="rSansDessin" style="margin-top:6px">Enlever mon dessin</button>
+  <p style="margin:10px 0 0;font-weight:600">Voici le code que tu viens de changer :</p>
+  <pre id="code"></pre>
+  <button id="rZero">Recommencer la ferme à zéro</button>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+
+<!-- three.js version 0.128.0 (fixe), servie avec la page -->
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   ZONE DE THÉO — tu peux changer ces valeurs pour voir l'effet
+   ============================================================ */
+const REGLAGES_DEPART = {
+  nom: "La ferme de Théo",
+  couleur: "#d6322b",   // couleur du tracteur
+  vitesse: 9,           // mètres par seconde
+  pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
+  argent: 20            // pièces au début
+};
+// Les cultures : prix de la graine, prix de vente, secondes pour pousser, couleur
+const CULTURES = {
+  ble:       { nom: "Blé",       dessin: "🌾", graine: 1,  vente: 3,  temps: 10, prix: 0,   couleur: 0xe8c547 },
+  mais:      { nom: "Maïs",      dessin: "🌽", graine: 3,  vente: 8,  temps: 16, prix: 50,  couleur: 0xf5e663 },
+  tournesol: { nom: "Tournesol", dessin: "🌻", graine: 6,  vente: 16, temps: 24, prix: 150, couleur: 0xffb300 },
+  citrouille:{ nom: "Citrouille",dessin: "🎃", graine: 12, vente: 35, temps: 35, prix: 400, couleur: 0xf07a1a }
+};
+const COTE = 10;        // le champ fait COTE x COTE cases
+const CASE = 2.6;       // taille d'une case en mètres
+// Les champs : où ils sont sur la carte et combien ils coûtent
+const CHAMPS = [
+  { x: 0,   z: 0,   prix: 0 },
+  { x: -32, z: 0,   prix: 200 },
+  { x: 0,   z: -32, prix: 500 },
+  { x: -32, z: -32, prix: 1200 }
+];
+const PRIX_BOIS = 10;       // pièces par tronc vendu à la scierie
+const PLACE_BOIS = 10;      // troncs que l'abatteuse peut porter
+const REPOUSSE_ARBRE = 45;  // secondes pour qu'un arbre repousse
+// Les animaux : prix d'achat, ce qu'ils donnent, prix de vente, secondes pour en donner 1
+const ANIMAUX = {
+  vache:  { nom: "vache",  dessin: "🐄", prix: 80, produit: "lait",  icone: "🥛", vente: 6, temps: 20 },
+  mouton: { nom: "mouton", dessin: "🐑", prix: 50, produit: "laine", icone: "🧶", vente: 9, temps: 30 }
+};
+const PRIX_BALLOT = 12;      // pièces par ballot de paille vendu au silo
+const PAILLE_PAR_BALLOT = 3; // cases de paille qu'il faut pour faire un ballot
+const PLACE_REMORQUE = 8;   // ballots que la remorque peut porter
+const MAX_ANIMAUX = 6;      // nombre maximum de chaque sorte
+const RESERVE = 5;          // lait ou laine que chaque animal peut garder en attendant
+/* ================= fin de la zone de Théo ================= */
+
+const CLE = "ferme-theo-3d-v1";
+const $ = id => document.getElementById(id);
+const DEMI = COTE*CASE/2, PAR_CHAMP = COTE*COTE;
+
+function etatNeuf(){
+  return {
+    reg: { ...REGLAGES_DEPART },
+    argent: REGLAGES_DEPART.argent,
+    cultures: ["ble"], graine: "ble",
+    nivRemorque: 0, charge: 0, valeur: 0,
+    cases: Array.from({length: PAR_CHAMP*CHAMPS.length}, () => ({e:"herbe", c:"", t:0})),
+    champs: CHAMPS.map((c,i) => i===0), bois: 0,
+    vache: 0, mouton: 0, lait: 0, laine: 0,
+    ballots: [], remorque: 0, paille: 0,
+    dessin: ""
+  };
+}
+function capacite(s){ return 15 + 15*s.nivRemorque; }
+// Vérifie tout ce qui vient de la sauvegarde avant de s'en servir
+function charger(){
+  const s = etatNeuf();
+  try{
+    const d = JSON.parse(localStorage.getItem(CLE) || "null");
+    if(!d || typeof d !== "object") return s;
+    const num = (v,min,max,def) => (typeof v==="number" && isFinite(v)) ? Math.min(max,Math.max(min,v)) : def;
+    if(d.reg && typeof d.reg==="object"){
+      if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
+      if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur;
+      s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
+      s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
+    }
+    s.argent = Math.floor(num(d.argent,0,1e9,s.argent));
+    if(Array.isArray(d.cultures)) s.cultures = Object.keys(CULTURES).filter(k => k==="ble" || d.cultures.includes(k));
+    if(s.cultures.includes(d.graine)) s.graine = d.graine;
+    s.nivRemorque = Math.floor(num(d.nivRemorque,0,5,0));
+    s.charge = Math.floor(num(d.charge,0,capacite(s),0));
+    s.valeur = Math.floor(num(d.valeur,0,1e7,0));
+    if(Array.isArray(d.champs)) s.champs = CHAMPS.map((c,i) => i===0 || d.champs[i]===true);
+    s.bois = Math.floor(num(d.bois,0,PLACE_BOIS,0));
+    s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
+    if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
+    for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
+    if(Array.isArray(d.cases) && d.cases.length<=s.cases.length){
+      d.cases.forEach((c,i)=>{
+        if(!c || !["herbe","labour","pousse","paille"].includes(c.e)) return;
+        if(c.e==="pousse" && !Object.prototype.hasOwnProperty.call(CULTURES,c.c)) return;
+        s.cases[i] = {e:c.e, c:c.e==="pousse"?c.c:"", t:num(c.t,0,1e5,0)};
+      });
+    }
+    if(typeof d.dessin==="string" && d.dessin.startsWith("data:image/png;base64,") && d.dessin.length<400000) s.dessin = d.dessin;
+  }catch(e){}
+  return s;
+}
+function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
+let S = charger();
+let actif = 0;   // 0 = tracteur, 1 = abatteuse, 2 = à pied
+
+function dire(t){ $("msgT").textContent = t; }
+function majHud(){
+  $("nom").textContent = S.reg.nom;
+  $("argent").textContent = S.argent;
+  $("stock").hidden = !(S.vache || S.mouton || S.remorque);
+  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE : "");
+  $("charge").textContent = actif===0 ? "🚜 " + S.charge + "/" + capacite(S) : actif===1 ? "🪵 " + S.bois + "/" + PLACE_BOIS : "🚶 à pied";
+  const c = CULTURES[S.graine];
+  $("graine").textContent = c.dessin + " " + c.nom + " (" + c.graine + "💰)";
+}
+
+/* ================= la scène 3D ================= */
+const rendu = new THREE.WebGLRenderer({ canvas: $("vue"), antialias: true });
+rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+rendu.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fcdf7);
+scene.fog = new THREE.Fog(0x8fcdf7, 70, 160);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+function tailler(){
+  const l = window.innerWidth, h = window.innerHeight;
+  rendu.setSize(l, h, false);
+  camera.aspect = l/h; camera.fov = l<h ? 72 : 58; camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", tailler); tailler();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 0.55));
+const soleil = new THREE.DirectionalLight(0xfff2d0, 0.6);
+soleil.position.set(30, 50, 20); soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024,1024);
+Object.assign(soleil.shadow.camera, {left:-30,right:30,top:30,bottom:-30,near:1,far:120});
+scene.add(soleil); scene.add(soleil.target);
+
+const mat = c => new THREE.MeshLambertMaterial({ color: c });
+const ronds = [], murs = [];   // les obstacles : des ronds (arbres, silo) et des murs (bâtiments)
+function bloc(l,h,p,m,x,y,z,parent){
+  const o = new THREE.Mesh(new THREE.BoxGeometry(l,h,p), m);
+  o.position.set(x,y,z); o.castShadow = true; (parent||scene).add(o); return o;
+}
+
+// le sol
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(400,400), mat(0x7cc65a));
+sol.rotation.x = -Math.PI/2; sol.receiveShadow = true; scene.add(sol);
+const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), mat(0xcdb98a));
+cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveShadow = true; scene.add(cour);
+
+// les cases du champ
+const mHerbe = [mat(0x6fbf4c), mat(0x63b142)], mLabour = mat(0x7b5433);
+const mChaume = mat(0xd9c56b);   // la paille qui reste après la récolte
+const gCase = new THREE.BoxGeometry(CASE-0.08, 0.2, CASE-0.08);
+const mailles = [], plantes = [];
+const pancartes = [];
+function texte(lignes){
+  const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff8dc"; x.fillRect(0,0,256,128); x.strokeStyle = "#7a5230"; x.lineWidth = 8; x.strokeRect(4,4,248,120);
+  x.fillStyle = "#33291c"; x.font = "bold 34px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+  lignes.forEach((l,i) => x.fillText(l, 128, 128*(i+1)/(lignes.length+1)));
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+}
+CHAMPS.forEach((ch, f) => {
+  for(let j=0;j<COTE;j++) for(let i=0;i<COTE;i++){
+    const m = new THREE.Mesh(gCase, mHerbe[(i+j)%2]);
+    m.position.set(ch.x-DEMI+CASE*(i+0.5), 0, ch.z-DEMI+CASE*(j+0.5));
+    m.receiveShadow = true; scene.add(m); mailles.push(m); plantes.push(null);
+  }
+  // la pancarte « à vendre » des champs pas encore achetés
+  const g = new THREE.Group(); g.position.set(ch.x, 0, ch.z); scene.add(g); pancartes.push(g);
+  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE, COTE*CASE), new THREE.MeshLambertMaterial({ color: 0x9aa86a }));
+  terrain.rotation.x = -Math.PI/2; terrain.position.y = 0.03; terrain.receiveShadow = true; g.add(terrain);
+  if(ch.prix > 0){
+    const mt = texte(["À VENDRE", ch.prix + " pièces"]);
+    for(const [dx,dz,ry] of [[DEMI-2,0,Math.PI/2],[0,DEMI-2,0]]){
+      const p = new THREE.Group(); p.position.set(dx,0,dz); p.rotation.y = ry; g.add(p);
+      bloc(0.3,3,0.3, mat(0x7a5230), 0,1.5,0, p);
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a.position.set(0,3.6,0.06); p.add(a);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); b.position.set(0,3.6,-0.06); b.rotation.y = Math.PI; p.add(b);
+    }
+  }
+});
+
+// les plantes
+const mTige = mat(0x3f9a3a);
+const gTige = new THREE.BoxGeometry(0.12, 1, 0.12);
+const gTetes = {
+  ble: new THREE.BoxGeometry(0.2, 0.45, 0.2),
+  mais: new THREE.CylinderGeometry(0.13, 0.13, 0.5, 6),
+  tournesol: new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10),
+  citrouille: new THREE.SphereGeometry(0.55, 10, 8)
+};
+const mTetes = {}; for(const k in CULTURES) mTetes[k] = mat(CULTURES[k].couleur);
+const hauteur = { ble: 1.0, mais: 1.7, tournesol: 1.9, citrouille: 0.35 };
+function planter(idx){
+  const k = S.cases[idx], g = new THREE.Group(), tetes = new THREE.Group();
+  const places = k.c==="citrouille" ? [[0,0]] : [[-0.7,-0.7],[0.7,-0.6],[0,0],[-0.6,0.7],[0.7,0.7]];
+  for(const [x,z] of places){
+    const t = new THREE.Mesh(gTige, mTige); t.scale.y = hauteur[k.c]; t.position.set(x, hauteur[k.c]/2, z); g.add(t);
+    const h = new THREE.Mesh(gTetes[k.c], mTetes[k.c]);
+    h.position.set(x, k.c==="citrouille" ? 0.4 : hauteur[k.c]+0.15, z);
+    if(k.c==="tournesol") h.rotation.x = Math.PI/2.4;
+    if(k.c==="citrouille") h.scale.y = 0.75;
+    tetes.add(h);
+  }
+  g.add(tetes); g.userData.tetes = tetes;
+  g.position.copy(mailles[idx].position); g.position.y = 0.1;
+  scene.add(g); plantes[idx] = g;
+}
+function majCase(idx){
+  const k = S.cases[idx], loc = idx%PAR_CHAMP, i = loc%COTE, j = Math.floor(loc/COTE);
+  mailles[idx].visible = S.champs[Math.floor(idx/PAR_CHAMP)];
+  mailles[idx].material = k.e==="herbe" ? mHerbe[(i+j)%2] : k.e==="paille" ? mChaume : mLabour;
+  if(k.e==="pousse" && !plantes[idx]) planter(idx);
+  if(k.e!=="pousse" && plantes[idx]){ scene.remove(plantes[idx]); plantes[idx] = null; }
+}
+function toutRedessiner(){ pancartes.forEach((g,f) => { g.visible = !S.champs[f]; }); for(let i=0;i<S.cases.length;i++){ if(plantes[i]){ scene.remove(plantes[i]); plantes[i]=null; } majCase(i); } }
+
+// la grange, le silo, les arbres
+const mPanneau = new THREE.MeshLambertMaterial({ color: 0xffffff });
+const grange = new THREE.Group(); grange.position.set(-18, 0, 27); scene.add(grange);
+bloc(8,5,6, mat(0xb5332b), 0,2.5,0, grange);
+const toit = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3, 4), mat(0x5a4636));
+toit.position.y = 6.5; toit.rotation.y = Math.PI/4; toit.castShadow = true; grange.add(toit);
+bloc(2.4,3,0.1, mat(0xf3e6c8), 0,1.5,-3.03, grange);
+const panneau = new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2), mPanneau);
+panneau.position.set(2.6, 3.2, -3.06); panneau.rotation.y = Math.PI; panneau.visible = false; grange.add(panneau);
+
+const SILO = { x: 17, z: 25 };
+const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
+const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,16), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
+const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,16), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
+const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
+
+const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
+for(const [x,z] of [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-22,-16],[-16,-21]]){
+  ronds.push({ x, z, r: 0.6 });
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2,6), mTronc); tr.position.set(x,1,z); tr.castShadow = true; scene.add(tr);
+  const f = new THREE.Mesh(new THREE.ConeGeometry(2.2,5,7), mFeuille); f.position.set(x,4.3,z); f.castShadow = true; scene.add(f);
+}
+
+// les sortes d'arbres de la forêt (tu peux en enlever ou changer l'ordre)
+const SORTES = ["sapin", "chene", "saule", "baobab"];
+function piece(geo, m, x, y, z, g){ const o = new THREE.Mesh(geo, m); o.position.set(x,y,z); o.castShadow = true; g.add(o); return o; }
+const mChene = mat(0x3d8b37), mSaule = mat(0x9ccb52), mSauleFil = mat(0xb4dc6a), mBaobab = mat(0xa58462), mBaoFeuille = mat(0x6aa33c);
+const gBoule = new THREE.IcosahedronGeometry(1, 1), gFil = new THREE.BoxGeometry(0.45, 1, 0.45), gBranche = new THREE.CylinderGeometry(0.22, 0.4, 2.2, 5);
+const ARBRES = {
+  sapin(g, h){
+    piece(new THREE.CylinderGeometry(0.45,0.6,2.4,6), mTronc, 0,1.2,0, g);
+    piece(new THREE.ConeGeometry(2.3, 5+h()*2, 7), mFeuille, 0,5,0, g);
+  },
+  chene(g, h){
+    piece(new THREE.CylinderGeometry(0.6,0.8,3.2,7), mTronc, 0,1.6,0, g);
+    for(const [x,y,z,r] of [[0,5.2,0,2.6],[1.5,4.3,0.6,1.8],[-1.4,4.5,-0.5,1.9],[0.2,4.2,-1.6,1.6]])
+      piece(gBoule, mChene, x,y,z, g).scale.setScalar(r);
+  },
+  saule(g, h){
+    piece(new THREE.CylinderGeometry(0.4,0.6,4.2,6), mTronc, 0,2.1,0, g);
+    piece(gBoule, mSaule, 0,5,0, g).scale.set(2.6,1.5,2.6);
+    for(let n=0;n<10;n++){   // les branches qui pendent
+      const a = n/10*6.28, l = 2.6+h()*1.4;
+      piece(gFil, mSauleFil, Math.cos(a)*2.3, 5-l/2, Math.sin(a)*2.3, g).scale.y = l;
+    }
+  },
+  baobab(g, h){
+    piece(new THREE.CylinderGeometry(1.2,1.7,6,9), mBaobab, 0,3,0, g);
+    for(let n=0;n<5;n++){    // petites branches tout en haut
+      const a = n/5*6.28, b = piece(gBranche, mBaobab, Math.cos(a)*1.3, 6.6, Math.sin(a)*1.3, g);
+      b.rotation.z = -Math.cos(a)*0.9; b.rotation.x = Math.sin(a)*0.9;
+      piece(gBoule, mBaoFeuille, Math.cos(a)*2.2, 7.7, Math.sin(a)*2.2, g).scale.set(1.1,0.6,1.1);
+    }
+  }
+};
+
+// la forêt : des arbres que l'abatteuse peut couper
+const foret = [];
+{
+  let graine = 7; const hasard = () => (graine = (graine*16807) % 2147483647) / 2147483647;
+  let essais = 0;
+  while(foret.length < 42 && essais++ < 2000){
+    const x = 24 + hasard()*36, z = -44 + hasard()*52;
+    if(foret.some(a => Math.hypot(a.x-x, a.z-z) < 5.2)) continue;
+    const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+    const sorte = SORTES[foret.length % SORTES.length];
+    ARBRES[sorte](g, hasard); g.rotation.y = hasard()*6.28;
+    foret.push({ x, z, g, sorte, age: 1 });   // age 1 = arbre adulte
+  }
+}
+// la scierie, où on vend le bois
+const SCIERIE = { x: 30, z: 20 };
+const scierie = new THREE.Group(); scierie.position.set(SCIERIE.x, 0, SCIERIE.z+8); scene.add(scierie);
+bloc(9,4,5, mat(0x9b6b3d), 0,2,0, scierie);
+bloc(10,0.5,6, mat(0x5a4636), 0,4.25,0, scierie);
+for(let n=0;n<3;n++){ const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,4,8), mTronc); r.rotation.z = Math.PI/2; r.position.set(-7.5, 0.4+(n===2?0.7:0), n===2?-0.4:-0.8+n*0.8); r.castShadow = true; scierie.add(r); }
+const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["SCIERIE", "bois = " + PRIX_BOIS + " pièces"]));
+enseigne.position.set(0, 5.9, -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
+const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
+zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
+
+// l'enclos des animaux
+const ENCLOS = { x: -36, z: 29, l: 22, p: 20 };          // centre, largeur, profondeur
+const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; // où le tracteur vient charger
+{
+  const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), mat(0x8fd16a));
+  pre.rotation.x = -Math.PI/2; pre.position.set(ENCLOS.x, 0.03, ENCLOS.z); pre.receiveShadow = true; scene.add(pre);
+  const mBois = mat(0x8a6238), x0 = ENCLOS.x-ENCLOS.l/2, x1 = ENCLOS.x+ENCLOS.l/2, z0 = ENCLOS.z-ENCLOS.p/2, z1 = ENCLOS.z+ENCLOS.p/2;
+  for(const h of [0.6, 1.2]){
+    bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z0); bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z1);
+    bloc(0.14,0.14,ENCLOS.p, mBois, x0,h,ENCLOS.z); bloc(0.14,0.14,ENCLOS.p, mBois, x1,h,ENCLOS.z);
+  }
+  for(let x=x0; x<=x1+0.1; x+=ENCLOS.l/8){ bloc(0.25,1.5,0.25, mBois, x,0.75,z0); bloc(0.25,1.5,0.25, mBois, x,0.75,z1); }
+  for(let z=z0; z<=z1+0.1; z+=ENCLOS.p/8){ bloc(0.25,1.5,0.25, mBois, x0,0.75,z); bloc(0.25,1.5,0.25, mBois, x1,0.75,z); }
+  bloc(0.3,3,0.3, mBois, x1,1.5,z0);
+  const ecriteau = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["ENCLOS", "lait et laine"]));
+  ecriteau.position.set(x1+0.2, 3.6, z0+2.6); ecriteau.rotation.y = Math.PI/2; scene.add(ecriteau);
+  bloc(3,0.5,1.2, mat(0x8d99a6), ENCLOS.x+4, 0.25, z0+1.5);   // l'abreuvoir
+  const zoneAnimaux = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0x3da5ff }));
+  zoneAnimaux.rotation.x = -Math.PI/2; zoneAnimaux.position.set(PORTE.x, 0.05, PORTE.z); scene.add(zoneAnimaux);
+}
+// comment on fabrique une vache et un mouton (l'avant regarde vers -z)
+const mBlanc = mat(0xfafafa), mTache = mat(0x2b2b2b), mRose = mat(0xf2a7b5), mLaine = mat(0xf3efe4), mCorne = mat(0xe8dcc0);
+const MODELES = {
+  vache(g){
+    bloc(1.0,0.9,1.9, mBlanc, 0,1.25,0, g);
+    bloc(0.7,0.7,0.7, mBlanc, 0,1.55,-1.2, g); bloc(0.5,0.3,0.3, mRose, 0,1.38,-1.6, g);
+    bloc(1.02,0.5,0.7, mTache, 0,1.4,0.35, g); bloc(0.72,0.3,0.4, mTache, 0,1.8,-1.15, g); bloc(0.5,0.92,0.5, mTache, 0.27,1.25,-0.5, g);
+    bloc(0.12,0.3,0.12, mCorne, -0.3,2.0,-1.15, g); bloc(0.12,0.3,0.12, mCorne, 0.3,2.0,-1.15, g);
+    bloc(0.45,0.25,0.5, mRose, 0,0.72,0.5, g);
+    for(const [x,z] of [[-0.35,-0.7],[0.35,-0.7],[-0.35,0.7],[0.35,0.7]]) bloc(0.22,0.8,0.22, mBlanc, x,0.4,z, g);
+  },
+  mouton(g){
+    const c = piece(gBoule, mLaine, 0,0.95,0, g); c.scale.set(0.75,0.65,1.0);
+    piece(gBoule, mLaine, 0,1.35,-0.55, g).scale.setScalar(0.4);
+    bloc(0.4,0.42,0.5, mTache, 0,1.1,-1.0, g);
+    for(const [x,z] of [[-0.3,-0.5],[0.3,-0.5],[-0.3,0.5],[0.3,0.5]]) bloc(0.14,0.55,0.14, mTache, x,0.27,z, g);
+  }
+};
+const troupeau = [];
+function endroit(){ return { x: ENCLOS.x + (Math.random()-0.5)*(ENCLOS.l-4), z: ENCLOS.z + (Math.random()-0.5)*(ENCLOS.p-4) }; }
+function majAnimaux(){
+  for(const k in ANIMAUX){
+    let la = troupeau.filter(a => a.sorte===k);
+    while(la.length > S[k]){ const a = la.pop(); scene.remove(a.g); troupeau.splice(troupeau.indexOf(a),1); }
+    for(let n=la.length; n<S[k]; n++){
+      const g = new THREE.Group(), e = endroit(); MODELES[k](g); g.position.set(e.x,0,e.z); scene.add(g);
+      troupeau.push({ sorte: k, g, but: endroit(), pause: Math.random()*3, pas: 0 });
+    }
+  }
+}
+const fabrique = { lait: 0, laine: 0 };
+function animer(dt){
+  for(const a of troupeau){      // les animaux se promènent dans l'enclos
+    if(a.pause > 0){ a.pause -= dt; continue; }
+    const dx = a.but.x-a.g.position.x, dz = a.but.z-a.g.position.z, d = Math.hypot(dx,dz);
+    if(d < 0.3){ a.but = endroit(); a.pause = 1+Math.random()*5; a.g.position.y = 0; continue; }
+    const v = (a.sorte==="vache" ? 0.9 : 1.3)*dt;
+    a.g.position.x += dx/d*v; a.g.position.z += dz/d*v; a.g.rotation.y = Math.atan2(-dx,-dz);
+    a.pas += dt*8; a.g.position.y = Math.abs(Math.sin(a.pas))*0.06;
+  }
+  let change = false;
+  for(const k in ANIMAUX){       // ils fabriquent du lait et de la laine
+    const A = ANIMAUX[k], p = A.produit;
+    if(!S[k] || S[p] >= S[k]*RESERVE){ fabrique[p] = 0; continue; }
+    fabrique[p] += dt*S[k]/A.temps;
+    while(fabrique[p] >= 1 && S[p] < S[k]*RESERVE){ fabrique[p]--; S[p]++; change = true; }
+  }
+  if(change) majHud();
+}
+function chargerAnimaux(){
+  let pris = "";
+  for(const k in ANIMAUX){
+    const A = ANIMAUX[k], n = Math.min(S[A.produit], capacite(S)-S.charge);
+    if(n > 0){ S[A.produit] -= n; S.charge += n; S.valeur += n*A.vente; pris += n + " " + A.icone + " "; }
+  }
+  if(pris){ dire("Chargé : " + pris + "→ va vendre au silo !"); majHud(); sauver(); }
+  else if(S.charge >= capacite(S)) dire("Remorque pleine ! Va au silo, le cercle jaune.");
+}
+
+// l'éolienne : ses pales tournent avec le vent
+const EOLIENNE = { x: 18.5, z: -15, hauteur: 17, vitesse: 1.4 };   // vitesse = tours des pales
+const helice = new THREE.Group();
+{
+  const g = new THREE.Group(); g.position.set(EOLIENNE.x, 0, EOLIENNE.z); scene.add(g);
+  const mEol = mat(0xf4f6f8);
+  piece(new THREE.CylinderGeometry(0.45, 0.95, EOLIENNE.hauteur, 12), mEol, 0, EOLIENNE.hauteur/2, 0, g);
+  bloc(1.3,1.3,2.8, mEol, 0, EOLIENNE.hauteur+0.4, 0.3, g);
+  helice.position.set(0, EOLIENNE.hauteur+0.4, 1.9); g.add(helice);
+  piece(gBoule, mat(0xd94a3d), 0,0,0, helice).scale.setScalar(0.7);
+  for(let n=0;n<3;n++){
+    const bras = new THREE.Group(); bras.rotation.z = n*Math.PI*2/3; helice.add(bras);
+    bloc(0.7,7,0.16, mEol, 0,3.8,0, bras);
+  }
+}
+
+// le tracteur (l'avant regarde vers -z)
+const tracteur = new THREE.Group(); scene.add(tracteur);
+const mCorps = mat(S.reg.couleur), mNoir = mat(0x222222), mVitre = mat(0xbfe6ff);
+bloc(1.5,0.9,2.0, mCorps, 0,1.25,-0.8, tracteur);       // capot
+bloc(1.7,0.5,1.6, mCorps, 0,1.05,0.8, tracteur);        // base cabine
+bloc(1.5,1.3,1.4, mVitre, 0,1.95,0.8, tracteur);        // vitres
+const mToit = new THREE.MeshLambertMaterial({ color: 0xffffff });
+bloc(1.8,0.14,1.7, mCorps, 0,2.67,0.8, tracteur);       // toit
+const toitDessin = new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.5), mToit);
+toitDessin.rotation.x = -Math.PI/2; toitDessin.position.set(0,2.75,0.8); toitDessin.visible = false; tracteur.add(toitDessin);
+bloc(0.14,0.9,0.14, mNoir, 0.5,2.1,-1.2, tracteur);     // pot d'échappement
+const roues = [];
+function roue(r,l,x,z){
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,14), mNoir);
+  o.rotation.z = Math.PI/2; o.position.set(x,r,z); o.castShadow = true; tracteur.add(o); roues.push(o);
+}
+roue(0.95,0.55,-1.05,0.8); roue(0.95,0.55,1.05,0.8); roue(0.6,0.4,-0.95,-1.3); roue(0.6,0.4,0.95,-1.3);
+const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,12), mBallot = mat(0xe3c552);
+// les outils : la charrue, le semoir, la faucheuse, la presse à ballots et la remorque
+const mAcier = mat(0x556270);
+const OUTILS = {
+  labour:  { nom: "Charrue",   fabrique(g){
+    bloc(0.2,0.2,0.9, mAcier, 0,0.9,0, g); bloc(2.4,0.2,0.3, mAcier, 0,0.9,0.45, g);
+    for(const x of [-0.95,-0.32,0.32,0.95]) bloc(0.14,0.9,0.75, mat(0xb5452b), x,0.45,0.7, g).rotation.y = 0.45;
+  }},
+  semis:   { nom: "Semoir",    fabrique(g){
+    bloc(2.6,0.8,0.9, mat(0xf2c230), 0,1.05,0.5, g); bloc(2.7,0.12,1.0, mAcier, 0,1.5,0.5, g);
+    for(const x of [-1,-0.5,0,0.5,1]) bloc(0.1,0.65,0.1, mNoir, x,0.35,0.75, g);
+    for(const x of [-1.5,1.5]){ const r = piece(new THREE.CylinderGeometry(0.42,0.42,0.25,12), mNoir, x,0.42,0.45, g); r.rotation.z = Math.PI/2; }
+  }},
+  recolte: { nom: "Faucheuse", fabrique(g){
+    bloc(3.2,0.25,1.0, mat(0x2e9e4f), 0,0.3,0.6, g); bloc(3.2,1.0,0.15, mat(0x2e9e4f), 0,0.7,0.05, g);
+    const r = piece(new THREE.CylinderGeometry(0.42,0.42,3.0,8), mat(0xd94a3d), 0,0.85,0.75, g); r.rotation.z = Math.PI/2;
+  }},
+  presse:  { nom: "Presse",    fabrique(g){        // la machine à ballots de paille
+    bloc(0.2,0.2,0.8, mAcier, 0,0.8,0, g);
+    bloc(1.9,1.5,2.0, mat(0xc0392b), 0,1.35,1.5, g); bloc(1.5,0.5,0.8, mat(0x8e2a20), 0,1.1,2.8, g);
+    const r = piece(new THREE.CylinderGeometry(0.35,0.35,2.2,8), mat(0xf2c230), 0,0.4,0.55, g); r.rotation.z = Math.PI/2;
+    for(const x of [-1.1,1.1]){ const w = piece(new THREE.CylinderGeometry(0.5,0.5,0.3,12), mNoir, x,0.5,1.7, g); w.rotation.z = Math.PI/2; }
+  }},
+  remorque:{ nom: "Remorque",  fabrique(g){
+    bloc(0.2,0.2,0.9, mAcier, 0,0.8,0, g);
+    bloc(2.3,0.25,3.6, mat(0x9b6b3d), 0,1.0,2.2, g);
+    bloc(0.12,0.6,3.6, mat(0x2e9e4f), -1.1,1.4,2.2, g); bloc(0.12,0.6,3.6, mat(0x2e9e4f), 1.1,1.4,2.2, g); bloc(2.3,0.6,0.12, mat(0x2e9e4f), 0,1.4,0.45, g);
+    for(const x of [-1.3,1.3]){ const w = piece(new THREE.CylinderGeometry(0.55,0.55,0.3,12), mNoir, x,0.55,2.6, g); w.rotation.z = Math.PI/2; }
+    g.userData.balles = [];
+    for(let n=0;n<PLACE_REMORQUE;n++){   // les ballots posés sur la remorque
+      const b = piece(gBallot, mBallot, n%2 ? 0.5 : -0.5, n<4 ? 1.65 : 2.6, 1.1 + Math.floor(n%4/2)*1.5 + (n<4 ? 0 : 0.4), g);
+      b.rotation.z = Math.PI/2; b.visible = false; g.userData.balles.push(b);
+    }
+  }}
+};
+// le hangar où les outils sont rangés
+const HANGAR = { x: 0, z: 39 };
+const BAIES = [ { k: "labour", x: -9.6 }, { k: "semis", x: -4.8 }, { k: "recolte", x: 0 }, { k: "presse", x: 4.8 }, { k: "remorque", x: 9.6 } ];
+{
+  const g = new THREE.Group(); g.position.set(HANGAR.x, 0, HANGAR.z); scene.add(g);
+  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(27, 12), mat(0xb9b2a3));
+  dalle.rotation.x = -Math.PI/2; dalle.position.set(0,0.04,-1); dalle.receiveShadow = true; g.add(dalle);
+  const mTole = mat(0x6f8fa8), mToit = mat(0x44566a);
+  bloc(25.6,5,0.3, mTole, 0,2.5,3.5, g);                                  // mur du fond
+  bloc(0.3,5,7, mTole, -12.8,2.5,0, g); bloc(0.3,5,7, mTole, 12.8,2.5,0, g);    // murs des côtés
+  for(const x of [-7.2,-2.4,2.4,7.2]) bloc(0.3,5,0.3, mTole, x,2.5,-3.4, g);  // poteaux
+  bloc(26.6,0.4,8, mToit, 0,5.2,0, g);                                    // toit
+  for(const b of BAIES){
+    const o = OUTILS[b.k];
+    o.range = new THREE.Group(); o.range.position.set(b.x, 0, 1.6); o.range.rotation.y = Math.PI; o.fabrique(o.range); g.add(o.range);
+    o.attele = new THREE.Group(); o.attele.position.set(0, 0, 1.75); o.fabrique(o.attele); tracteur.add(o.attele);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(4,2), texte([o.nom.toUpperCase()]));
+    p.position.set(b.x, 6.4, -3.9); p.rotation.y = Math.PI; g.add(p);
+    const rond = new THREE.Mesh(new THREE.RingGeometry(1.5,1.9,24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    rond.rotation.x = -Math.PI/2; rond.position.set(b.x, 0.06, -6.5); g.add(rond);
+    b.rx = HANGAR.x + b.x; b.rz = HANGAR.z - 6.5;                        // où rouler pour prendre l'outil
+  }
+}
+
+// l'abatteuse, pour couper du bois
+const abatteuse = new THREE.Group(); scene.add(abatteuse);
+const mJaune = mat(0xf2b705), rouesA = [];
+bloc(1.7,1.0,3.6, mJaune, 0,1.3,0.2, abatteuse);
+bloc(1.5,1.3,1.4, mVitre, 0,2.4,0.9, abatteuse);
+bloc(1.8,0.14,1.7, mJaune, 0,3.1,0.9, abatteuse);
+const bras = bloc(0.35,0.35,3.4, mNoir, 0,2.6,-1.6, abatteuse); bras.rotation.x = 0.45;
+bloc(1.3,1.5,0.5, mat(0xc0392b), 0,1.3,-3.1, abatteuse);     // la tête de coupe
+for(const [x,z] of [[-1.05,1.3],[1.05,1.3],[-1.05,-0.2],[1.05,-0.2],[-1.05,-1.4],[1.05,-1.4]]){
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,14), mNoir);
+  o.rotation.z = Math.PI/2; o.position.set(x,0.7,z); o.castShadow = true; abatteuse.add(o); rouesA.push(o);
+}
+const V = [
+  { x: 0,  z: DEMI+6, cap: 0,          v: 0, g: tracteur,  roues: roues },
+  { x: 21, z: DEMI+2, cap: -Math.PI/2, v: 0, g: abatteuse, roues: rouesA }
+];
+abatteuse.position.set(V[1].x, 0, V[1].z); abatteuse.rotation.y = V[1].cap;
+// le fermier, quand on descend du véhicule
+const fermier = new THREE.Group(); fermier.visible = false; scene.add(fermier);
+const mPeau = mat(0xf2c9a0), mJean = mat(0x2f5f9e), mChemise = mat(0xc0392b), mPaille = mat(0xe6c66a);
+const jambes = [bloc(0.3,0.8,0.3, mJean, -0.2,0.4,0, fermier), bloc(0.3,0.8,0.3, mJean, 0.2,0.4,0, fermier)];
+bloc(0.8,0.8,0.45, mChemise, 0,1.2,0, fermier);
+bloc(0.22,0.7,0.22, mChemise, -0.52,1.2,0, fermier); bloc(0.22,0.7,0.22, mChemise, 0.52,1.2,0, fermier);
+bloc(0.5,0.5,0.5, mPeau, 0,1.85,0, fermier);
+bloc(1.0,0.08,1.0, mPaille, 0,2.12,0, fermier); bloc(0.55,0.25,0.55, mPaille, 0,2.25,0, fermier);
+V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
+const VITESSE_A_PIED = 5;   // mètres par seconde
+const FORCE_SAUT = 7.5;     // plus c'est grand, plus le fermier saute haut
+const saut = { y: 0, vy: 0 };
+function sauter(){ if(actif===2 && saut.y===0 && !document.querySelector(".voile.ouvert")) saut.vy = FORCE_SAUT; }
+const NOMS = ["🚜 Tracteur", "🌲 Abatteuse"];
+let tr = V[0], proche = -1;  // proche = le véhicule juste à côté du fermier
+
+function appliquerDessin(){
+  const montre = !!S.dessin;
+  toitDessin.visible = panneau.visible = montre;
+  if(!montre) return;
+  const im = new Image();
+  im.onload = () => {
+    const t = new THREE.Texture(im); t.needsUpdate = true;
+    mToit.map = t; mPanneau.map = t; mToit.needsUpdate = mPanneau.needsUpdate = true;
+  };
+  im.src = S.dessin;
+}
+
+/* ================= les collisions ================= */
+ronds.push({ x: SILO.x, z: SILO.z, r: 2.7 }, { x: EOLIENNE.x, z: EOLIENNE.z, r: 1.0 });
+murs.push(
+  { x: -18, z: 27, l: 8, p: 6 },                                   // la grange
+  { x: SCIERIE.x, z: SCIERIE.z+8, l: 9, p: 5 },                    // la scierie
+  { x: HANGAR.x, z: HANGAR.z+3.5, l: 25.6, p: 0.4 },               // le hangar : mur du fond
+  { x: HANGAR.x-12.8, z: HANGAR.z, l: 0.4, p: 7 }, { x: HANGAR.x+12.8, z: HANGAR.z, l: 0.4, p: 7 },
+  // la clôture de l'enclos : « bas » veut dire que le fermier peut sauter par-dessus
+  { x: ENCLOS.x, z: ENCLOS.z-ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true }, { x: ENCLOS.x, z: ENCLOS.z+ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true },
+  { x: ENCLOS.x-ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }, { x: ENCLOS.x+ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }
+);
+const TRONC = { sapin: 0.6, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
+function collisions(){
+  const r = actif===2 ? 0.45 : 1.4;   // la place que prend le fermier ou un véhicule
+  let choc = false;
+  const rond = (x, z, R) => {
+    const dx = tr.x-x, dz = tr.z-z, d = Math.hypot(dx,dz), mini = R+r;
+    if(d >= mini) return;
+    if(d < 0.001){ tr.x += mini; } else { tr.x = x + dx/d*mini; tr.z = z + dz/d*mini; }
+    choc = true;
+  };
+  for(const o of ronds) rond(o.x, o.z, o.r);
+  for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]);
+  for(let n=0;n<2;n++) if(n!==actif) rond(V[n].x, V[n].z, 1.4);
+  for(const m of murs){
+    if(m.bas && actif===2 && saut.y > 0.7) continue;      // on saute par-dessus la clôture
+    const x0 = m.x-m.l/2, x1 = m.x+m.l/2, z0 = m.z-m.p/2, z1 = m.z+m.p/2;
+    const px = Math.max(x0, Math.min(x1, tr.x)), pz = Math.max(z0, Math.min(z1, tr.z));
+    const dx = tr.x-px, dz = tr.z-pz, d = Math.hypot(dx,dz);
+    if(d >= r) continue;
+    if(d > 0.001){ tr.x = px + dx/d*r; tr.z = pz + dz/d*r; }
+    else {                                                 // on est dedans : on ressort par le côté le plus proche
+      const g = tr.x-x0, dr = x1-tr.x, h = tr.z-z0, b = z1-tr.z, m2 = Math.min(g,dr,h,b);
+      if(m2===g) tr.x = x0-r; else if(m2===dr) tr.x = x1+r; else if(m2===h) tr.z = z0-r; else tr.z = z1+r;
+    }
+    choc = true;
+  }
+  if(choc) tr.v *= 0.8;
+}
+
+/* ================= les commandes ================= */
+const cmd = { x: 0, y: 0 }, touches = {};
+const manette = $("manette"), bouton = $("bouton");
+function lireManette(ev){
+  const b = manette.getBoundingClientRect(), r = b.width/2;
+  let x = (ev.clientX - b.left - r)/r, y = (ev.clientY - b.top - r)/r;
+  const d = Math.hypot(x,y); if(d>1){ x/=d; y/=d; }
+  cmd.x = x; cmd.y = -y;
+  bouton.style.transform = "translate(" + x*r*0.6 + "px," + y*r*0.6 + "px)";
+}
+function lacher(){ cmd.x = cmd.y = 0; bouton.style.transform = ""; }
+manette.addEventListener("pointerdown", ev => { manette.setPointerCapture(ev.pointerId); lireManette(ev); });
+manette.addEventListener("pointermove", ev => { if(manette.hasPointerCapture(ev.pointerId)) lireManette(ev); });
+manette.addEventListener("pointerup", lacher); manette.addEventListener("pointercancel", lacher);
+const FLECHES = { ArrowUp:"h", ArrowDown:"b", ArrowLeft:"g", ArrowRight:"d", z:"h", s:"b", q:"g", d:"d", w:"h", a:"g" };
+window.addEventListener("keydown", ev => { const f = FLECHES[ev.key]; if(f && !document.querySelector(".voile.ouvert")){ touches[f] = true; ev.preventDefault(); } });
+$("saut").addEventListener("pointerdown", ev => { ev.preventDefault(); sauter(); });
+window.addEventListener("keydown", ev => { if(ev.key===" "){ sauter(); ev.preventDefault(); } });
+window.addEventListener("keyup", ev => { const f = FLECHES[ev.key]; if(f) touches[f] = false; });
+
+const ballotsVus = [];
+function majBallots(){       // dessine les ballots posés dans les champs et ceux de la remorque
+  while(ballotsVus.length) scene.remove(ballotsVus.pop());
+  for(const b of S.ballots){
+    const m = new THREE.Mesh(gBallot, mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, 0.72, b.z); m.castShadow = true;
+    scene.add(m); ballotsVus.push(m);
+  }
+  for(const g of [OUTILS.remorque.attele, OUTILS.remorque.range]) g.userData.balles.forEach((m,n) => { m.visible = n < S.remorque; });
+}
+let outil = "";
+function atteler(k){
+  outil = k;
+  for(const n in OUTILS){ OUTILS[n].attele.visible = n===k; OUTILS[n].range.visible = n!==k; }
+  document.querySelectorAll("#outils button").forEach(x => x.classList.toggle("on", x.dataset.outil===k));
+}
+atteler("labour");
+document.querySelectorAll("#outils button").forEach(b => b.addEventListener("click", () => {
+  if(b.dataset.outil!==outil) dire("Pour changer d'outil, roule sur un rond blanc devant le hangar !");
+}));
+$("graine").addEventListener("click", () => {
+  const i = S.cultures.indexOf(S.graine);
+  S.graine = S.cultures[(i+1) % S.cultures.length];
+  majHud();
+  if(S.cultures.length===1) dire("Achète d'autres graines au magasin !");
+});
+
+/* ================= le jeu ================= */
+function couper(){
+  if(Math.hypot(tr.x-SCIERIE.x, tr.z-SCIERIE.z) < 5 && S.bois>0){
+    const gain = S.bois*PRIX_BOIS;
+    dire("Bois vendu ! +" + gain + " 💰");
+    S.argent += gain; S.bois = 0; majHud(); sauver(); return;
+  }
+  const fx = tr.x - Math.sin(tr.cap)*3.1, fz = tr.z - Math.cos(tr.cap)*3.1;
+  for(const a of foret){
+    if(a.age < 1 || Math.hypot(a.x-fx, a.z-fz) > 2.2) continue;
+    if(S.bois >= PLACE_BOIS){ dire("Abatteuse pleine ! Va à la scierie, le cercle orange."); return; }
+    a.age = 0; S.bois++; majHud();
+    dire(S.bois===PLACE_BOIS ? "Abatteuse pleine ! Va à la scierie, le cercle orange." : "Tronc coupé ! 🪵");
+  }
+}
+function travailler(){
+  if(actif===2) return;   // à pied, on ne travaille pas
+  if(actif===1){ couper(); return; }
+  for(const b of BAIES) if(b.k!==outil && Math.hypot(tr.x-b.rx, tr.z-b.rz) < 2){
+    atteler(b.k); dire("Outil attelé : " + OUTILS[b.k].nom + " !"); return;
+  }
+  if(Math.hypot(tr.x-PORTE.x, tr.z-PORTE.z) < 5 && (S.lait || S.laine)){ chargerAnimaux(); return; }
+  if(Math.hypot(tr.x-SILO.x, tr.z-SILO.z) < 5){
+    const paille = outil==="remorque" ? S.remorque*PRIX_BALLOT : 0, gain = S.valeur + paille;
+    if(gain > 0){
+      dire("Vendu ! +" + gain + " 💰");
+      S.argent += gain; S.charge = 0; S.valeur = 0; if(paille){ S.remorque = 0; majBallots(); }
+      majHud(); sauver(); return;
+    }
+  }
+  // l'outil travaille juste derrière le tracteur
+  const ox = tr.x + Math.sin(tr.cap)*1.6, oz = tr.z + Math.cos(tr.cap)*1.6;
+  if(outil==="remorque"){     // la remorque ramasse les ballots
+    for(let n=S.ballots.length-1; n>=0; n--){
+      if(Math.hypot(S.ballots[n].x-ox, S.ballots[n].z-oz) > 2.4) continue;
+      if(S.remorque >= PLACE_REMORQUE){ dire("Remorque pleine ! Va vendre la paille au silo."); break; }
+      S.ballots.splice(n,1); S.remorque++; majBallots(); majHud(); dire("Ballot chargé ! 🟡");
+    }
+  }
+  let idx = -1;
+  CHAMPS.forEach((ch, f) => {
+    const i = Math.floor((ox-ch.x+DEMI)/CASE), j = Math.floor((oz-ch.z+DEMI)/CASE);
+    if(S.champs[f] && i>=0 && j>=0 && i<COTE && j<COTE) idx = f*PAR_CHAMP + j*COTE + i;
+  });
+  if(idx<0) return;
+  const k = S.cases[idx];
+  if(outil==="labour" && (k.e==="herbe" || k.e==="paille")){ k.e="labour"; majCase(idx); }
+  else if(outil==="presse" && k.e==="paille"){
+    k.e = "herbe"; majCase(idx); S.paille++;
+    if(S.paille >= PAILLE_PAR_BALLOT){
+      S.paille = 0;
+      if(S.ballots.length < 40){ S.ballots.push({ x: mailles[idx].position.x, z: mailles[idx].position.z }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser."); }
+    }
+  }
+  else if(outil==="semis" && k.e==="labour"){
+    const c = CULTURES[S.graine];
+    if(S.argent >= c.graine){ S.argent -= c.graine; k.e="pousse"; k.c=S.graine; k.t=0; majCase(idx); majHud(); }
+    else dire("Plus assez de pièces pour semer. Va vendre au silo !");
+  }
+  else if(outil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
+    if(S.charge < capacite(S)){
+      S.charge++; S.valeur += CULTURES[k.c].vente; k.e="paille"; k.c=""; k.t=0; majCase(idx); majHud();
+      if(S.charge===capacite(S)) dire("Remorque pleine ! Va au silo, le cercle jaune.");
+    } else dire("Remorque pleine ! Va au silo, le cercle jaune.");
+  }
+}
+function avancer(dt){
+  let gaz = cmd.y, volant = -cmd.x;
+  if(touches.h) gaz = 1; if(touches.b) gaz = -1;
+  if(touches.g) volant = 1; if(touches.d) volant = -1;
+  if(Math.abs(gaz) < 0.15) gaz = 0;
+  const voulu = gaz * (actif===2 ? VITESSE_A_PIED : S.reg.vitesse) * (gaz<0 ? 0.5 : 1);
+  if(actif===2) tr.cap += volant * 2.4 * dt;
+  tr.v += (voulu - tr.v) * Math.min(1, dt*4);
+  if(Math.abs(tr.v) > 0.05){
+    if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
+    else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
+    tr.x = Math.max(-56, Math.min(64, tr.x - Math.sin(tr.cap)*tr.v*dt));
+    tr.z = Math.max(-56, Math.min(50, tr.z - Math.cos(tr.cap)*tr.v*dt));
+    collisions();
+    for(const r of tr.roues) r.rotation.x -= tr.v*dt/ r.geometry.parameters.radiusTop;
+    travailler();
+  }
+  if(actif===2 && (saut.vy || saut.y)){      // le saut : on monte puis on retombe
+    saut.y += saut.vy*dt; saut.vy -= 22*dt;
+    if(saut.y <= 0){ saut.y = 0; saut.vy = 0; }
+  }
+  tr.g.position.set(tr.x, actif===2 ? saut.y : 0, tr.z); tr.g.rotation.y = tr.cap;
+  for(const a of foret){
+    if(a.age < 1) a.age = Math.min(1, a.age + dt/REPOUSSE_ARBRE);
+    const e = 0.12 + 0.88*a.age; a.g.scale.set(e,e,e);
+  }
+  for(let i=0;i<S.cases.length;i++){
+    const k = S.cases[i]; if(k.e!=="pousse") continue;
+    k.t += dt*S.reg.pousse;
+    const g = plantes[i]; if(!g) continue;
+    const p = Math.min(1, k.t / CULTURES[k.c].temps);
+    g.scale.set(0.5+0.5*p, 0.12+0.88*p, 0.5+0.5*p);
+    g.userData.tetes.visible = p>=1;
+  }
+}
+const visee = new THREE.Vector3(), place = new THREE.Vector3();
+// la caméra tourne autour du véhicule : on la bouge en glissant la souris ou le doigt sur l'image
+const cam = { tour: 0, voulu: 0, haut: 1, zoom: 1, glisse: false, dernier: 0, px: 0, py: 0 };
+const vue = $("vue");
+const doigts = new Map();   // les doigts (ou la souris) posés sur l'image
+let ecart = 0;
+function ecartDoigts(){ const p = [...doigts.values()]; return Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y); }
+vue.addEventListener("pointerdown", ev => {
+  doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); vue.setPointerCapture(ev.pointerId);
+  cam.glisse = true; if(doigts.size===2) ecart = ecartDoigts();
+});
+vue.addEventListener("pointermove", ev => {
+  const d = doigts.get(ev.pointerId); if(!d) return;
+  if(doigts.size===1){        // un doigt : on tourne autour du véhicule
+    cam.voulu -= (ev.clientX-d.x)*0.008;
+    cam.haut = Math.max(0.25, Math.min(2.6, cam.haut + (ev.clientY-d.y)*0.006));
+  }
+  d.x = ev.clientX; d.y = ev.clientY; cam.dernier = performance.now();
+  if(doigts.size===2){        // deux doigts : on pince pour zoomer
+    const e = ecartDoigts();
+    if(ecart > 10 && e > 10) cam.zoom = Math.max(0.5, Math.min(2.5, cam.zoom*ecart/e));
+    ecart = e;
+  }
+});
+function finGlisse(ev){ doigts.delete(ev.pointerId); cam.glisse = doigts.size>0; cam.dernier = performance.now(); }
+vue.addEventListener("pointerup", finGlisse); vue.addEventListener("pointercancel", finGlisse);
+vue.addEventListener("wheel", ev => { cam.zoom = Math.max(0.5, Math.min(2.5, cam.zoom*Math.exp(ev.deltaY*0.001))); ev.preventDefault(); }, { passive: false });
+function filmer(dt, direct){
+  // si on roule sans toucher la caméra depuis un moment, elle revient à sa place
+  if(!cam.glisse && performance.now()-cam.dernier > 2500 && Math.abs(tr.v) > 1){
+    cam.voulu = Math.atan2(Math.sin(cam.voulu), Math.cos(cam.voulu)) * (1 - Math.min(1, dt*1.5));
+  }
+  const but = cam.voulu;
+  cam.tour = direct ? but : cam.tour + (but-cam.tour)*Math.min(1, dt*(cam.glisse ? 12 : 3));
+  const angle = tr.cap + cam.tour, dx = Math.sin(angle), dz = Math.cos(angle);
+  const recul = (actif===2 ? 7 : 11) * cam.zoom;
+  place.set(tr.x + dx*recul, (actif===2 ? 4.5 : 7) * cam.haut * cam.zoom, tr.z + dz*recul);
+  if(direct) camera.position.copy(place); else camera.position.lerp(place, Math.min(1, dt*6));
+  visee.set(tr.x - dx*3, actif===2 ? 1.5 : 1, tr.z - dz*3); camera.lookAt(visee);
+  soleil.position.set(tr.x+30, 50, tr.z+20); soleil.target.position.set(tr.x, 0, tr.z);
+}
+
+let avant = performance.now(), chrono = 0;
+function boucle(t){
+  const dt = Math.min(0.1, (t-avant)/1000); avant = t;
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); if(actif===2) chercherVehicule(); }
+  helice.rotation.z += dt*EOLIENNE.vitesse;
+  filmer(dt, false);
+  rendu.render(scene, camera);
+  chrono += dt; if(chrono>5){ chrono = 0; sauver(); }
+  requestAnimationFrame(boucle);
+}
+
+/* ================= changer de véhicule ================= */
+function majBouton(){
+  const b = $("bVehicule");
+  if(actif!==2){ b.textContent = "🚶 Descendre"; b.disabled = false; }
+  else if(proche>=0){ b.textContent = "⬆️ " + NOMS[proche].split(" ")[1]; b.disabled = false; b.classList.add("on"); return; }
+  else { b.textContent = "Approche-toi"; b.disabled = true; }
+  b.classList.remove("on");
+}
+// à pied : quel véhicule est assez près pour monter dedans ?
+function chercherVehicule(){
+  let mieux = -1, dMin = 4.5;
+  for(let n=0;n<2;n++){ const d = Math.hypot(V[n].x-tr.x, V[n].z-tr.z); if(d < dMin){ dMin = d; mieux = n; } }
+  if(mieux!==proche){ proche = mieux; majBouton(); }
+}
+$("bVehicule").addEventListener("click", () => {
+  if(actif!==2){            // on descend : le fermier apparaît à gauche du véhicule
+    const v = tr; v.v = 0;
+    const f = V[2]; f.cap = v.cap; f.v = 0;
+    f.x = v.x - Math.cos(v.cap)*2.6; f.z = v.z + Math.sin(v.cap)*2.6;
+    fermier.position.set(f.x, 0, f.z); fermier.rotation.y = f.cap; fermier.visible = true;
+    actif = 2; tr = f; proche = -1; collisions();
+    dire("Tu es à pied. Marche jusqu'à un véhicule pour monter dedans.");
+  } else if(proche>=0){     // on monte dans le véhicule le plus proche
+    tr.v = 0; fermier.visible = false; actif = proche; tr = V[actif];
+    dire(actif===1 ? "Roule vers la forêt et touche les arbres avec la tête rouge !" : "Te voilà dans le tracteur.");
+  } else return;
+  $("outils").classList.toggle("cache", actif!==0);
+  $("saut").classList.toggle("cache", actif!==2); saut.y = saut.vy = 0;
+  majBouton(); majHud(); filmer(0, true);
+});
+
+/* ================= magasin ================= */
+function ouvrir(id){ $(id).classList.add("ouvert"); lacher(); }
+document.querySelectorAll("[data-fermer]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".voile").forEach(v => v.classList.remove("ouvert"));
+}));
+function ligneMagasin(titre, prix, possede, acheter){
+  const l = document.createElement("div"); l.className = "ligne";
+  const s = document.createElement("span"); s.textContent = titre;
+  const b = document.createElement("button");
+  b.textContent = possede ? "✔ Acheté" : prix + " 💰";
+  b.disabled = possede || S.argent < prix;
+  b.addEventListener("click", () => { if(S.argent>=prix){ S.argent -= prix; acheter(); majHud(); sauver(); remplirMagasin(); } });
+  l.append(s,b); return l;
+}
+function remplirMagasin(){
+  const r = $("rayons"); r.textContent = "";
+  for(const [k,c] of Object.entries(CULTURES)){
+    if(k==="ble") continue;
+    r.append(ligneMagasin(c.dessin+" Graines de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)", c.prix, S.cultures.includes(k),
+      () => { S.cultures.push(k); S.graine = k; }));
+  }
+  CHAMPS.forEach((ch, f) => {
+    if(f===0) return;
+    r.append(ligneMagasin("🟩 Champ n°" + (f+1), ch.prix, S.champs[f], () => { S.champs[f] = true; toutRedessiner(); }));
+  });
+  for(const [k,A] of Object.entries(ANIMAUX)){
+    r.append(ligneMagasin(A.dessin + (k==="mouton" ? " Un mouton" : " Une vache") + " — " + S[k] + "/" + MAX_ANIMAUX + " (" + A.icone + " " + A.vente + "💰)", A.prix, S[k]>=MAX_ANIMAUX,
+      () => { S[k]++; majAnimaux(); dire("Bienvenue ! Viens chercher " + (k==="vache" ? "le lait" : "la laine") + " au cercle bleu de l'enclos."); }));
+  }
+  r.append(ligneMagasin("🚛 Plus grande remorque ("+capacite(S)+" → "+(capacite(S)+15)+")", 60*(S.nivRemorque+1), S.nivRemorque>=5,
+    () => { S.nivRemorque++; }));
+}
+$("bMagasin").addEventListener("click", () => { remplirMagasin(); ouvrir("magasin"); });
+
+/* ================= atelier ================= */
+function majCode(){
+  $("vVitesse").textContent = S.reg.vitesse;
+  $("vPousse").textContent = "×" + S.reg.pousse;
+  $("code").textContent =
+    'nom     = "' + S.reg.nom + '";\n' +
+    'couleur = "' + S.reg.couleur + '";\n' +
+    'vitesse = ' + S.reg.vitesse + ';   // mètres par seconde\n' +
+    'pousse  = ' + S.reg.pousse + ';   // fois plus vite';
+}
+function remplirAtelier(){
+  $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; majCode();
+}
+$("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
+$("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
+$("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.target.value)){ S.reg.couleur = e.target.value; mCorps.color.set(S.reg.couleur); majCode(); } });
+$("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.max(3,parseFloat(e.target.value)||9)); majCode(); });
+$("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
+$("rDessin").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  if(!f.type.startsWith("image/") || f.size > 15*1024*1024){ dire("Ce fichier n'est pas une image utilisable."); return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    // on réduit l'image en carré de 256 pixels
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const cote = Math.min(im.width, im.height);
+    c.getContext("2d").drawImage(im, (im.width-cote)/2, (im.height-cote)/2, cote, cote, 0, 0, 256, 256);
+    URL.revokeObjectURL(url);
+    try{ S.dessin = c.toDataURL("image/png"); }catch(err){ return; }
+    appliquerDessin(); sauver(); dire("Ton dessin est sur le toit du tracteur et sur la grange !");
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); dire("Impossible de lire cette image."); };
+  im.src = url;
+  e.target.value = "";
+});
+$("rSansDessin").addEventListener("click", () => { S.dessin = ""; appliquerDessin(); sauver(); });
+let confirmeZero = false;
+$("rZero").addEventListener("click", e => {
+  if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
+  confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
+  S = etatNeuf(); majAnimaux(); majBallots(); mCorps.color.set(S.reg.couleur); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+});
+
+toutRedessiner(); majAnimaux(); majBallots(); appliquerDessin(); majHud(); filmer(0, true);
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>
