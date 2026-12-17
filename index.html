@@ -100,6 +100,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="three.min.js"></script>
 <!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
 <script src="tracteur-modele.js"></script>
+<!-- les modèles 3D du décor : arbres, brouette, éolienne (s'il manque, le jeu garde ses formes d'origine) -->
+<script src="modeles-decor.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -240,7 +242,28 @@ Object.assign(soleil.shadow.camera, {left:-30,right:30,top:30,bottom:-30,near:1,
 scene.add(soleil); scene.add(soleil.target);
 
 const mat = c => new THREE.MeshLambertMaterial({ color: c });
-const ronds = [], murs = [];   // les obstacles : des ronds (arbres, silo) et des murs (bâtiments)
+const ronds = [], murs = [];
+// les modèles 3D du décor : chaque objet est fabriqué une seule fois puis recopié autant qu'on veut
+const DECOR = (window.MODELES_DECOR && window.MODELES_DECOR.objets) ? window.MODELES_DECOR.objets : null;
+const decorPret = {}, decorCouleurs = {};
+function modeleDecor(nom){
+  if(!decorPret[nom]){
+    decorPret[nom] = DECOR[nom].pieces.map(pc => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pc.p, 3)); g.setIndex(pc.i);
+      if(pc.n) g.setAttribute("normal", new THREE.Float32BufferAttribute(pc.n, 3)); else g.computeVertexNormals();
+      const cle = pc.c.join();
+      const m = decorCouleurs[cle] || (decorCouleurs[cle] = new THREE.MeshLambertMaterial({ color: new THREE.Color(pc.c[0], pc.c[1], pc.c[2]) }));
+      return [g, m];
+    });
+  }
+  const groupe = new THREE.Group();
+  for(const [g, m] of decorPret[nom]){ const o = new THREE.Mesh(g, m); o.castShadow = true; groupe.add(o); }
+  return groupe;
+}
+function poserDecor(nom, x, z, tour, taille){
+  const g = modeleDecor(nom); g.position.set(x, 0, z); g.rotation.y = tour || 0; if(taille) g.scale.setScalar(taille); scene.add(g); return g;
+}   // les obstacles : des ronds (arbres, silo) et des murs (bâtiments)
 function bloc(l,h,p,m,x,y,z,parent){
   const o = new THREE.Mesh(boiteRonde(l,h,p), m);
   o.position.set(x,y,z); o.castShadow = true; (parent||scene).add(o); return o;
@@ -366,14 +389,25 @@ const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBa
 zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
 
 const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
-for(const [x,z] of [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-22,-16],[-16,-21]]){
+const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-22,-16],[-16,-21]];
+AUTOUR.forEach(([x,z], n) => {
   ronds.push({ x, z, r: 0.6 });
+  if(DECOR){ poserDecor("arbre" + (1 + n%3), x, z, n*1.7); return; }
   const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2,20), mTronc); tr.position.set(x,1,z); tr.castShadow = true; scene.add(tr);
   const f = new THREE.Mesh(new THREE.ConeGeometry(2.2,5,20), mFeuille); f.position.set(x,4.3,z); f.castShadow = true; scene.add(f);
+});
+if(DECOR){
+  // buissons, petites plantes, souches, tronc couché et brouettes pour décorer la ferme
+  [[16,-30],[20,-39],[16,3],[-49,15],[-50,-13],[-14,-49],[18,-47],[-47,45],[24,47],[-21,47]].forEach(([x,z], n) => {
+    poserDecor("buisson" + (1 + n%2), x, z, n*2.1, 0.7);
+    poserDecor("plante", x+2.6, z+0.8, n); poserDecor("plante", x-1.9, z+2.4, n*3); poserDecor("plante", x+0.6, z-2.7, n*5);
+  });
+  for(const [x,z] of [[20,-26],[-49,2]]){ poserDecor("souche", x, z, x, 0.55); ronds.push({ x, z, r: 0.35 }); }
+  poserDecor("tronc_couche", 17, -6, 0.4);
+  for(const [x,z,t] of [[-12.4,25.2,2.2],[15,37.5,-0.6]]){ poserDecor("brouette", x, z, t, 1.4); ronds.push({ x, z, r: 0.8 }); }
 }
-
 // les sortes d'arbres de la forêt (tu peux en enlever ou changer l'ordre)
-const SORTES = ["sapin", "chene", "saule", "baobab"];
+const SORTES = DECOR ? ["sapin", "feuillu", "chene", "saule", "baobab"] : ["sapin", "chene", "saule", "baobab"];
 function piece(geo, m, x, y, z, g){ const o = new THREE.Mesh(geo, m); o.position.set(x,y,z); o.castShadow = true; g.add(o); return o; }
 const mChene = mat(0x3d8b37), mSaule = mat(0x9ccb52), mSauleFil = mat(0xb4dc6a), mBaobab = mat(0xa58462), mBaoFeuille = mat(0x6aa33c);
 const gBoule = new THREE.SphereGeometry(1, 18, 12), gFil = new THREE.BoxGeometry(0.45, 1, 0.45), gBranche = new THREE.CylinderGeometry(0.22, 0.4, 2.2,20);
@@ -394,6 +428,9 @@ const ARBRES = {
       const a = n/10*6.28, l = 2.6+h()*1.4;
       piece(gFil, mSauleFil, Math.cos(a)*2.3, 5-l/2, Math.sin(a)*2.3, g).scale.y = l;
     }
+  },
+  feuillu(g, h){   // les arbres du modèle 3D, en trois tailles
+    g.add(modeleDecor("arbre" + (1 + Math.floor(h()*3))));
   },
   baobab(g, h){
     piece(new THREE.CylinderGeometry(1.2,1.7,6,20), mBaobab, 0,3,0, g);
@@ -523,7 +560,10 @@ const nuages = [];
 // l'éolienne : ses pales tournent avec le vent
 const EOLIENNE = { x: 18.5, z: -15, hauteur: 17, vitesse: 1.4 };   // vitesse = tours des pales
 const helice = new THREE.Group();
-{
+if(DECOR){
+  const g = poserDecor("eolienne_mat", EOLIENNE.x, EOLIENNE.z);
+  helice.position.fromArray(DECOR.eolienne_helice.pivot); helice.add(modeleDecor("eolienne_helice")); g.add(helice);
+} else {
   const g = new THREE.Group(); g.position.set(EOLIENNE.x, 0, EOLIENNE.z); scene.add(g);
   const mEol = mat(0xf4f6f8);
   piece(new THREE.CylinderGeometry(0.45, 0.95, EOLIENNE.hauteur,20), mEol, 0, EOLIENNE.hauteur/2, 0, g);
@@ -702,7 +742,7 @@ murs.push(
   { x: ENCLOS.x, z: ENCLOS.z-ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true }, { x: ENCLOS.x, z: ENCLOS.z+ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true },
   { x: ENCLOS.x-ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }, { x: ENCLOS.x+ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }
 );
-const TRONC = { sapin: 0.6, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
+const TRONC = { sapin: 0.6, feuillu: 0.55, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
 function collisions(){
   const r = actif===2 ? 0.45 : 1.4;   // la place que prend le fermier ou un véhicule
   let choc = false;
