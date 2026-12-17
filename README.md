@@ -11,6 +11,7 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque.
 - Acheter d'autres champs, des vaches et des moutons.
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.
+- Se promener dans un paysage vallonné et croiser les voitures sur la route derrière la ferme : elles s'arrêtent et klaxonnent si on bloque le passage.
 - Tourner la caméra à la souris ou au doigt, zoomer à la molette ou en pinçant.
 
 ## Technique
@@ -29,4 +30,5 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Ces trois modèles sont modifiés pour le jeu : objets isolés, mis à l'échelle et recentrés, hélice de l'éolienne séparée du mât pour tourner (fichier `modeles-decor.js`).
 - Vache et mouton : « Cow » et « Sheep » par Poly by Google, licence CC-BY 3.0, via le lot [Animals de Poly Pizza](https://poly.pizza/bundle/Animals-ULEaWm7bsY). Modifiés : échelle, orientation, texture réduite (fichier `modeles-animaux.js`).
 - Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
+- Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
 - Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermier, cultures) est dessiné par le code du jeu.

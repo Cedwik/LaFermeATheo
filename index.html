@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -104,6 +104,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="modeles-decor.js"></script>
 <!-- les modèles 3D de la vache et du mouton (s'il manque, le jeu garde ses animaux en blocs) -->
 <script src="modeles-animaux.js"></script>
+<!-- les modèles 3D des voitures qui passent sur la route (s'il manque, la route reste vide) -->
+<script src="modeles-voitures.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -265,7 +267,7 @@ function modeleDecor(nom){
   return groupe;
 }
 function poserDecor(nom, x, z, tour, taille){
-  const g = modeleDecor(nom); g.position.set(x, 0, z); g.rotation.y = tour || 0; if(taille) g.scale.setScalar(taille); scene.add(g); return g;
+  const g = modeleDecor(nom); g.position.set(x, relief(x, z), z); g.rotation.y = tour || 0; if(taille) g.scale.setScalar(taille); scene.add(g); return g;
 }   // les obstacles : des ronds (arbres, silo) et des murs (bâtiments)
 function bloc(l,h,p,m,x,y,z,parent){
   const o = new THREE.Mesh(boiteRonde(l,h,p), m);
@@ -298,8 +300,33 @@ function matiere(couleur, repete, sillons){
 }
 
 // le sol
-const sol = new THREE.Mesh(new THREE.PlaneGeometry(400,400), matiere("#7cc65a", 70));
+// le relief : la ferme, les champs et la route restent plats, le paysage autour ondule doucement
+function relief(x, z){
+  const VALLONS = 0.6;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
+  const ROUTE_Z = 58;                        // la route passe ici, derrière la ferme
+  const dx = Math.max(-48 - x, 0, x - 36), dz = Math.max(-48 - z, 0, z - 47), loin = Math.hypot(dx, dz);
+  const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
+  const masque = doux(loin/14) * doux((Math.abs(z-ROUTE_Z)-6)/10);
+  if(masque === 0) return 0;
+  const vague = 1.3*Math.sin(x*0.045+1.3)*Math.cos(z*0.05) + 0.9*Math.sin(x*0.09-z*0.07) + 0.5*Math.cos(z*0.13+x*0.03);
+  return masque * vague * VALLONS * (1 + Math.min(3, loin/45));
+}
+const ROUTE = { z: 58, largeur: 7 };
+const gSol = new THREE.PlaneGeometry(400, 400, 160, 160);
+{ const p = gSol.attributes.position; for(let k=0;k<p.count;k++) p.setZ(k, relief(p.getX(k), -p.getY(k))); gSol.computeVertexNormals(); }
+const sol = new THREE.Mesh(gSol, matiere("#7cc65a", 70));
 sol.rotation.x = -Math.PI/2; sol.receiveShadow = true; scene.add(sol);
+{ // la route goudronnée, avec ses lignes blanches, et le chemin de terre qui y mène depuis la cour
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d"); x.fillStyle = "#4b4e54"; x.fillRect(0,0,128,128);
+  for(let n=0;n<1800;n++){ x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.07)"; x.fillRect(Math.random()*128, Math.random()*128, 2, 2); }
+  x.fillStyle = "#f2f2ee"; x.fillRect(0,5,128,3); x.fillRect(0,120,128,3); x.fillRect(20,62,70,4);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(50, 1);
+  const route = new THREE.Mesh(new THREE.PlaneGeometry(400, ROUTE.largeur), new THREE.MeshLambertMaterial({ map: t }));
+  route.rotation.x = -Math.PI/2; route.position.set(0, 0.04, ROUTE.z); route.receiveShadow = true; scene.add(route);
+  const chemin = new THREE.Mesh(new THREE.PlaneGeometry(6, 21), matiere("#cdb98a", 5));
+  chemin.rotation.x = -Math.PI/2; chemin.position.set(-18.5, 0.03, 44.5); chemin.receiveShadow = true; scene.add(chemin);
+}
 const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), matiere("#cdb98a", 8));
 cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveShadow = true; scene.add(cour);
 
@@ -412,7 +439,7 @@ AUTOUR.forEach(([x,z], n) => {
 });
 if(DECOR){
   // buissons, petites plantes, souches, tronc couché et brouettes pour décorer la ferme
-  [[16,-30],[20,-39],[16,3],[-49,15],[-50,-13],[-14,-49],[18,-47],[-47,45],[31,47],[-21,47]].forEach(([x,z], n) => {
+  [[16,-30],[20,-39],[16,3],[-49,15],[-50,-13],[-14,-49],[18,-47],[-47,45],[31,47],[-30,47]].forEach(([x,z], n) => {
     poserDecor("buisson" + (1 + n%2), x, z, n*2.1, 0.7);
     poserDecor("plante", x+2.6, z+0.8, n); poserDecor("plante", x-1.9, z+2.4, n*3); poserDecor("plante", x+0.6, z-2.7, n*5);
   });
@@ -464,7 +491,7 @@ const foret = [];
   while(foret.length < 42 && essais++ < 2000){
     const x = 24 + hasard()*36, z = -44 + hasard()*52;
     if(foret.some(a => Math.hypot(a.x-x, a.z-z) < 5.2)) continue;
-    const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+    const g = new THREE.Group(); g.position.set(x, relief(x, z), z); scene.add(g);
     const sorte = SORTES[foret.length % SORTES.length];
     ARBRES[sorte](g, hasard); g.rotation.y = hasard()*6.28;
     foret.push({ x, z, g, sorte, age: 1 });   // age 1 = arbre adulte
@@ -785,6 +812,7 @@ function collisions(){
   for(const o of ronds) rond(o.x, o.z, o.r);
   for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]);
   for(let n=0;n<2;n++) if(n!==actif) rond(V[n].x, V[n].z, 1.4);
+  for(const v of trafic) rond(v.x, v.z, 1.7);          // les voitures de la route
   for(const m of murs){
     if(m.bas && actif===2 && saut.y > 0.7) continue;      // on saute par-dessus la clôture
     const x0 = m.x-m.l/2, x1 = m.x+m.l/2, z0 = m.z-m.p/2, z1 = m.z+m.p/2;
@@ -799,6 +827,79 @@ function collisions(){
     choc = true;
   }
   if(choc) tr.v *= 0.8;
+}
+
+/* ================= les voitures sur la route ================= */
+const CIRCULATION = { attenteMini: 6, attenteMaxi: 18, vitesse: 13, maxi: 3 };   // secondes entre deux voitures, mètres par seconde
+const VOITURES = (window.MODELES_VOITURES && typeof window.MODELES_VOITURES === "object") ? window.MODELES_VOITURES : null;
+const trafic = [], garage = [];
+function assembler(pieces, groupe){
+  for(const pc of pieces){
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pc.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pc.n, 3)); g.setIndex(pc.i);
+    const cle = pc.c.join();
+    const m = decorCouleurs[cle] || (decorCouleurs[cle] = new THREE.MeshLambertMaterial({ color: new THREE.Color(pc.c[0], pc.c[1], pc.c[2]), side: THREE.DoubleSide }));
+    const o = new THREE.Mesh(g, m); o.castShadow = true; groupe.add(o);
+  }
+}
+if(VOITURES) for(const nom in VOITURES){
+  const d = VOITURES[nom]; if(!d || !Array.isArray(d.corps) || !Array.isArray(d.roues)) continue;
+  const g = new THREE.Group(), roues = []; assembler(d.corps, g);
+  for(const r of d.roues){ const gr = new THREE.Group(); gr.position.fromArray(r.pivot); gr.userData.rayon = r.rayon; assembler(r.pieces, gr); g.add(gr); roues.push(gr); }
+  g.visible = false; scene.add(g); garage.push({ nom, g, roues, longueur: d.longueur, x: 0, z: 0, sens: 1, v: 0, libre: true, klaxon: 0 });
+}
+// le klaxon : deux petites notes, jouées seulement après un premier appui sur l'écran
+let son = null;
+function reveillerSon(){ try{ if(!son) son = new (window.AudioContext || window.webkitAudioContext)(); if(son.state === "suspended") son.resume(); }catch(e){ son = null; } }
+window.addEventListener("pointerdown", reveillerSon); window.addEventListener("keydown", reveillerSon);
+function klaxonner(){
+  if(!son || son.state !== "running") return;
+  try{
+    for(const [note, quand] of [[392, 0], [392, 0.22]]){
+      const o = son.createOscillator(), vol = son.createGain(); o.type = "square"; o.frequency.value = note;
+      vol.gain.setValueAtTime(0.05, son.currentTime+quand); vol.gain.exponentialRampToValueAtTime(0.001, son.currentTime+quand+0.18);
+      o.connect(vol); vol.connect(son.destination); o.start(son.currentTime+quand); o.stop(son.currentTime+quand+0.2);
+    }
+  }catch(e){}
+}
+let prochaine = 4;
+function circuler(dt){
+  if(!garage.length) return;
+  prochaine -= dt;
+  if(prochaine <= 0){
+    prochaine = CIRCULATION.attenteMini + Math.random()*(CIRCULATION.attenteMaxi-CIRCULATION.attenteMini);
+    const libres = garage.filter(v => v.libre);
+    if(trafic.length < CIRCULATION.maxi && libres.length){
+      const v = libres[Math.floor(Math.random()*libres.length)];
+      v.sens = Math.random()<0.5 ? 1 : -1;                    // 1 = vers l'est, -1 = vers l'ouest
+      v.z = ROUTE.z + v.sens*1.75; v.x = -v.sens*190;         // on roule à droite, comme en Belgique
+      if(!trafic.some(a => a.sens===v.sens && Math.abs(a.x-v.x) < 25)){
+        v.v = CIRCULATION.vitesse*(0.85+Math.random()*0.4); v.vMax = v.v; v.libre = false; v.klaxon = 0;
+        v.g.rotation.y = v.sens*Math.PI/2; v.g.visible = true; trafic.push(v);
+      }
+    }
+  }
+  for(let n=trafic.length-1; n>=0; n--){
+    const v = trafic[n];
+    // y a-t-il quelqu'un devant, sur ma voie ? (le joueur, un véhicule garé ou une autre voiture)
+    let devant = Infinity, joueur = false;
+    const regarder = (x, z, estJoueur) => {
+      const d = (x-v.x)*v.sens;
+      if(Math.abs(z-v.z) < 2.9 && d > 0 && d < devant){ devant = d; joueur = estJoueur; }
+    };
+    for(let k=0;k<V.length;k++) if(k===actif || k<2) regarder(V[k].x, V[k].z, k===actif);
+    for(const a of trafic) if(a!==v && a.sens===v.sens) regarder(a.x, a.z, false);
+    const voulu = devant < 8 ? 0 : devant < 22 ? v.vMax*(devant-8)/14 : v.vMax;
+    v.v += (voulu-v.v)*Math.min(1, dt*(voulu < v.v ? 5 : 1.2));
+    if(devant < 12 && v.v < 1){                               // bloquée : elle klaxonne de temps en temps
+      v.klaxon -= dt;
+      if(v.klaxon <= 0){ v.klaxon = 2.2; klaxonner(); if(joueur) dire("🚗 Tut tut ! Tu bloques la route !"); }
+    } else v.klaxon = Math.min(v.klaxon, 0.4);
+    v.x += v.sens*v.v*dt;
+    for(const r of v.roues) r.rotation.x += v.v*dt/r.userData.rayon;
+    v.g.position.set(v.x, 0.04, v.z);
+    if(Math.abs(v.x) > 195){ v.g.visible = false; v.libre = true; trafic.splice(n,1); }
+  }
 }
 
 /* ================= les commandes ================= */
@@ -925,7 +1026,7 @@ function avancer(dt){
     if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
     else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
     tr.x = Math.max(-56, Math.min(64, tr.x - Math.sin(tr.cap)*tr.v*dt));
-    tr.z = Math.max(-56, Math.min(50, tr.z - Math.cos(tr.cap)*tr.v*dt));
+    tr.z = Math.max(-56, Math.min(61, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
@@ -934,7 +1035,11 @@ function avancer(dt){
     saut.y += saut.vy*dt; saut.vy -= 22*dt;
     if(saut.y <= 0){ saut.y = 0; saut.vy = 0; }
   }
-  tr.g.position.set(tr.x, actif===2 ? saut.y : 0, tr.z); tr.g.rotation.y = tr.cap;
+  tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y : 0), tr.z); tr.g.rotation.y = tr.cap;
+  if(actif!==2){     // le véhicule se penche dans les montées et les descentes
+    const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
+    tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
+  }
   for(const a of foret){
     if(a.age < 1) a.age = Math.min(1, a.age + dt/REPOUSSE_ARBRE);
     const e = 0.12 + 0.88*a.age; a.g.scale.set(e,e,e);
@@ -984,16 +1089,18 @@ function filmer(dt, direct){
   cam.tour = direct ? but : cam.tour + (but-cam.tour)*Math.min(1, dt*(cam.glisse ? 12 : 3));
   const angle = tr.cap + cam.tour, dx = Math.sin(angle), dz = Math.cos(angle);
   const recul = (actif===2 ? 7 : 11) * cam.zoom;
-  place.set(tr.x + dx*recul, (actif===2 ? 4.5 : 7) * cam.haut * cam.zoom, tr.z + dz*recul);
+  const sol0 = relief(tr.x, tr.z);
+  place.set(tr.x + dx*recul, sol0 + (actif===2 ? 4.5 : 7) * cam.haut * cam.zoom, tr.z + dz*recul);
   if(direct) camera.position.copy(place); else camera.position.lerp(place, Math.min(1, dt*6));
-  visee.set(tr.x - dx*3, actif===2 ? 1.5 : 1, tr.z - dz*3); camera.lookAt(visee);
+  camera.position.y = Math.max(camera.position.y, relief(camera.position.x, camera.position.z) + 1.2);   // jamais sous la colline
+  visee.set(tr.x - dx*3, sol0 + (actif===2 ? 1.5 : 1), tr.z - dz*3); camera.lookAt(visee);
   soleil.position.set(tr.x+30, 50, tr.z+20); soleil.target.position.set(tr.x, 0, tr.z);
 }
 
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); if(actif===2) chercherVehicule(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); if(actif===2) chercherVehicule(); }
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
