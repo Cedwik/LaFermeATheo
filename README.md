@@ -12,6 +12,7 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Acheter d'autres champs, des vaches et des moutons.
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.
 - Se promener dans un paysage vallonné et croiser les voitures sur la route derrière la ferme : elles s'arrêtent et klaxonnent si on bloque le passage.
+- Vivre le jour et la nuit (durée réglable, phares et lampadaires) et engager des ouvriers, payés chaque matin, qui cultivent un champ ou coupent du bois tout seuls.
 - Tourner la caméra à la souris ou au doigt, zoomer à la molette ou en pinçant.
 
 ## Technique

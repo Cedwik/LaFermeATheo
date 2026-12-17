@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Le jour et la nuit alternent, et on peut engager des ouvriers payés chaque matin. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -25,7 +25,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #msg span{background:#fffaf0d9;border-radius:10px;padding:3px 10px;display:inline-block}
 </style>
 <canvas id="vue"></canvas>
-<div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
+<div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b" id="horloge">☀️ J1 6h</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
 <div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
 
 <style>
@@ -87,6 +87,9 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="range" id="rVitesse" min="3" max="20" step="1">
   <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
   <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
+  <label class="reg" for="rJournee">Durée d'une journée : <span id="vJournee"></span></label>
+  <input type="range" id="rJournee" min="2" max="30" step="1">
+  <label class="reg"><input type="checkbox" id="rNuit"> Faire la nuit (décoche pour qu'il fasse toujours jour)</label>
   <label class="reg" for="rDessin">Mon dessin (affiché sur le panneau devant la grange)</label>
   <input type="file" id="rDessin" accept="image/*">
   <button id="rSansDessin" style="margin-top:6px">Enlever mon dessin</button>
@@ -116,6 +119,8 @@ const REGLAGES_DEPART = {
   couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
+  journee: 5,           // durée d'une journée complète (jour + nuit), en minutes
+  nuit: true,           // false = il fait toujours jour
   argent: 20            // pièces au début
 };
 // Les cultures : prix de la graine, prix de vente, secondes pour pousser, couleur
@@ -145,6 +150,7 @@ const ANIMAUX = {
 const PRIX_BALLOT = 12;      // pièces par ballot de paille vendu au silo
 const PAILLE_PAR_BALLOT = 3; // cases de paille qu'il faut pour faire un ballot
 const PLACE_REMORQUE = 8;   // ballots que la remorque peut porter
+const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
 const MAX_ANIMAUX = 6;      // nombre maximum de chaque sorte
 const RESERVE = 5;          // lait ou laine que chaque animal peut garder en attendant
 /* ================= fin de la zone de Théo ================= */
@@ -163,6 +169,8 @@ function etatNeuf(){
     champs: CHAMPS.map((c,i) => i===0), bois: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, paille: 0,
+    jour: 1, heure: 0.12,                                    // heure : 0 = lever du soleil, 1 = lever du lendemain
+    ouvriers: { champs: CHAMPS.map(() => false), foret: false },
     dessin: ""
   };
 }
@@ -179,6 +187,7 @@ function charger(){
       if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur.toLowerCase()==="#d6322b" ? REGLAGES_DEPART.couleur : d.reg.couleur;
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
       s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
+      s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
     }
     s.argent = Math.floor(num(d.argent,0,1e9,s.argent));
     if(Array.isArray(d.cultures)) s.cultures = Object.keys(CULTURES).filter(k => k==="ble" || d.cultures.includes(k));
@@ -188,6 +197,8 @@ function charger(){
     s.valeur = Math.floor(num(d.valeur,0,1e7,0));
     if(Array.isArray(d.champs)) s.champs = CHAMPS.map((c,i) => i===0 || d.champs[i]===true);
     s.bois = Math.floor(num(d.bois,0,PLACE_BOIS,0));
+    s.jour = Math.floor(num(d.jour,1,1e6,1)); s.heure = num(d.heure,0,0.9999,s.heure);
+    if(d.ouvriers && typeof d.ouvriers==="object"){ if(Array.isArray(d.ouvriers.champs)) s.ouvriers.champs = CHAMPS.map((c,i) => d.ouvriers.champs[i]===true); s.ouvriers.foret = d.ouvriers.foret===true; }
     s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
     if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
@@ -222,13 +233,10 @@ const rendu = new THREE.WebGLRenderer({ canvas: $("vue"), antialias: true });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFSoftShadowMap;   // ombres douces
 const scene = new THREE.Scene();
-{ // un ciel en dégradé, plus bleu en haut
-  const c = document.createElement("canvas"); c.width = 4; c.height = 256;
-  const x = c.getContext("2d"), d = x.createLinearGradient(0,0,0,256);
-  d.addColorStop(0, "#4fa3ea"); d.addColorStop(0.55, "#a9d8f8"); d.addColorStop(1, "#e2f2fc");
-  x.fillStyle = d; x.fillRect(0,0,4,256);
-  scene.background = new THREE.CanvasTexture(c);
-}
+// le ciel : un dégradé qu'on redessine selon l'heure
+const toileCiel = document.createElement("canvas"); toileCiel.width = 4; toileCiel.height = 256;
+const crayonCiel = toileCiel.getContext("2d"), texCiel = new THREE.CanvasTexture(toileCiel);
+scene.background = texCiel;
 scene.fog = new THREE.Fog(0xcfe8fa, 80, 190);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
 function tailler(){
@@ -238,9 +246,65 @@ function tailler(){
 }
 window.addEventListener("resize", tailler); tailler();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 0.55));
+const lumCiel = new THREE.HemisphereLight(0xffffff, 0x88aa66, 0.55); scene.add(lumCiel);
 const soleil = new THREE.DirectionalLight(0xfff2d0, 0.6);
 soleil.position.set(30, 50, 20); soleil.castShadow = true;
+/* ---------- le jour et la nuit ---------- */
+const PART_DU_JOUR = 0.65;      // 65 % du temps il fait jour, 35 % il fait nuit
+const CIELS = { nuit: ["#060b20","#101a38","#1b2646"], jour: ["#4fa3ea","#a9d8f8","#e2f2fc"], aube: ["#3d5596","#e8a06c","#f7c890"] };
+const enseignes = [], dirSoleil = new THREE.Vector3(30, 50, 20);
+let clarte = 1, mNuageRef = null, dernierCiel = -1;      // clarte : 1 = plein jour, 0 = nuit
+const etoiles = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+{ const p = []; for(let n=0;n<450;n++){ const a = Math.random()*6.283, h = Math.random()*0.95+0.05, r = Math.sqrt(1-h*h); p.push(Math.cos(a)*r*260, h*260, Math.sin(a)*r*260); }
+  etoiles.geometry.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); etoiles.frustumCulled = false; scene.add(etoiles); }
+const lune = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf4f1d8, fog: false, transparent: true, opacity: 0 }));
+lune.frustumCulled = false; scene.add(lune);
+// les halos de lumière des phares et des lampadaires : une tache claire posée sur le sol, visible seulement la nuit
+const mHalo = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), d = x.createRadialGradient(32,32,2,32,32,32);
+  d.addColorStop(0, "rgba(255,240,190,1)"); d.addColorStop(0.5, "rgba(255,230,160,0.45)"); d.addColorStop(1, "rgba(255,220,140,0)");
+  x.fillStyle = d; x.fillRect(0,0,64,64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+})();
+const mAmpoule = new THREE.MeshBasicMaterial({ color: 0x777766 });
+function halo(parent, x, z, large, longueur){
+  const h = new THREE.Mesh(new THREE.PlaneGeometry(large, longueur), mHalo); h.rotation.x = -Math.PI/2; h.position.set(x, 0.17, z); h.renderOrder = 2; parent.add(h); return h;
+}
+function phares(groupe, sens, avant){     // sens : -1 si l'avant du véhicule regarde vers -z, +1 vers +z
+  halo(groupe, 0, sens*(avant+5), 6.5, 11);
+  for(const x of [-0.55, 0.55]){ const a = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mAmpoule); a.position.set(x, 1.0, sens*avant); groupe.add(a); }
+}
+function eclairer(force){
+  const t = S.reg.nuit ? S.heure : 0.3;
+  const angle = t < PART_DU_JOUR ? Math.PI*t/PART_DU_JOUR : Math.PI*(1 + (t-PART_DU_JOUR)/(1-PART_DU_JOUR));
+  const haut = Math.sin(angle);                                   // hauteur du soleil : 1 à midi, négatif la nuit
+  clarte = Math.max(0, Math.min(1, haut*4 + 0.15));
+  const aube = Math.max(0, 1 - Math.abs(haut)*4), nuit = 1 - clarte;
+  if(haut > 0) dirSoleil.set(Math.cos(angle)*60, haut*60 + 6, 22); else dirSoleil.set(-22, 48, 16);   // la nuit, c'est la lune qui éclaire
+  soleil.intensity = 0.12 + 0.5*clarte;
+  soleil.color.set(0x93a6ff).lerp(new THREE.Color(0xffb070), Math.min(1, clarte*2)).lerp(new THREE.Color(0xfff2d0), Math.max(0, clarte*2-1));
+  lumCiel.intensity = 0.24 + 0.31*clarte; lumCiel.color.set(0x6f80c8).lerp(new THREE.Color(0xffffff), clarte);
+  etoiles.material.opacity = nuit; lune.material.opacity = nuit; mHalo.opacity = nuit*0.6;
+  mAmpoule.color.set(0x777766).lerp(new THREE.Color(0xfff0b0), nuit);
+  if(mNuageRef) mNuageRef.emissive.set(0x1a2238).lerp(new THREE.Color(0x9fb4c4), clarte);
+  for(const m of enseignes) m.color.setScalar(0.35 + 0.65*clarte);
+  if(force || Math.abs(t - dernierCiel) > 0.004){                  // on ne redessine le ciel que s'il a changé
+    dernierCiel = t;
+    const d = crayonCiel.createLinearGradient(0,0,0,256);
+    [0, 0.55, 1].forEach((arret, n) => {
+      const c = new THREE.Color(CIELS.nuit[n]).lerp(new THREE.Color(CIELS.jour[n]), clarte).lerp(new THREE.Color(CIELS.aube[n]), aube*0.85);
+      d.addColorStop(arret, "#" + c.getHexString()); if(n===2) scene.fog.color.copy(c);
+    });
+    crayonCiel.fillStyle = d; crayonCiel.fillRect(0,0,4,256); texCiel.needsUpdate = true;
+    const h = Math.floor((6 + S.heure*24) % 24);
+    $("horloge").textContent = (clarte > 0.5 ? "☀️" : "🌙") + " J" + S.jour + " " + h + "h";
+  }
+}
+function tempsQuiPasse(dt){
+  S.heure += dt/(S.reg.journee*60);
+  if(S.heure >= 1){ S.heure -= 1; S.jour++; matin(); }
+  eclairer(false);
+}
 soleil.shadow.mapSize.set(1024,1024);
 Object.assign(soleil.shadow.camera, {left:-30,right:30,top:30,bottom:-30,near:1,far:120});
 scene.add(soleil); scene.add(soleil.target);
@@ -343,7 +407,7 @@ function texte(lignes){
   x.fillStyle = "#fff8dc"; x.fillRect(0,0,256,128); x.strokeStyle = "#7a5230"; x.lineWidth = 8; x.strokeRect(4,4,248,120);
   x.fillStyle = "#33291c"; x.font = "bold 34px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
   lignes.forEach((l,i) => x.fillText(l, 128, 128*(i+1)/(lignes.length+1)));
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }); enseignes.push(m); return m;
 }
 CHAMPS.forEach((ch, f) => {
   for(let j=0;j<COTE;j++) for(let i=0;i<COTE;i++){
@@ -430,7 +494,7 @@ const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBa
 zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
 
 const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
-const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-22,-16],[-16,-21]];
+const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-51,32],[-40,48]];
 AUTOUR.forEach(([x,z], n) => {
   ronds.push({ x, z, r: 0.6 });
   if(DECOR){ poserDecor("arbre" + (1 + n%3), x, z, n*1.7); return; }
@@ -605,7 +669,7 @@ function chargerAnimaux(){
 // les nuages, qui avancent tout doucement
 const nuages = [];
 {
-  const mNuage = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fb4c4, fog: false });
+  const mNuage = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fb4c4, fog: false }); mNuageRef = mNuage;
   for(let n=0;n<9;n++){
     const g = new THREE.Group(); g.position.set(-110+n*27+Math.random()*10, 34+Math.random()*14, -80+Math.random()*150);
     for(let k=0;k<4;k++){ const b = new THREE.Mesh(gBoule, mNuage); b.position.set(k*3.2-5, Math.random()*1.5, Math.random()*2); b.scale.set(3+Math.random()*2, 1.6+Math.random(), 2.4+Math.random()); g.add(b); }
@@ -813,6 +877,7 @@ function collisions(){
   for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]);
   for(let n=0;n<2;n++) if(n!==actif) rond(V[n].x, V[n].z, 1.4);
   for(const v of trafic) rond(v.x, v.z, 1.7);          // les voitures de la route
+  for(const o of equipe) rond(o.x, o.z, 1.5);          // les ouvriers et leurs machines
   for(const m of murs){
     if(m.bas && actif===2 && saut.y > 0.7) continue;      // on saute par-dessus la clôture
     const x0 = m.x-m.l/2, x1 = m.x+m.l/2, z0 = m.z-m.p/2, z1 = m.z+m.p/2;
@@ -899,6 +964,144 @@ function circuler(dt){
     for(const r of v.roues) r.rotation.x += v.v*dt/r.userData.rayon;
     v.g.position.set(v.x, 0.04, v.z);
     if(Math.abs(v.x) > 195){ v.g.visible = false; v.libre = true; trafic.splice(n,1); }
+  }
+}
+
+/* ================= les phares et les lampadaires ================= */
+phares(tracteur, -1, 2.1); phares(abatteuse, -1, 3.3);
+for(const v of garage) phares(v.g, 1, v.longueur/2);
+for(const [x,z] of [[-9,16.5],[9,16.5],[17.5,36.5],[-14.2,33.8]]){
+  bloc(0.22,4.2,0.22, mat(0x3c4650), x,2.1,z); ronds.push({ x, z, r: 0.3 });
+  const a = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), mAmpoule); a.position.set(x, 4.4, z); scene.add(a);
+  halo(scene, x, z, 15, 15);
+}
+
+/* ================= les ouvriers ================= */
+// Chaque ouvrier a son poste à lui : un champ, ou la forêt. Ils ne se gênent donc jamais entre eux.
+const VITESSE_OUVRIER = 7, PLACE_BUCHERON = 8, TEMPS_COUPE = 4;   // mètres par seconde, troncs portés, secondes pour couper un arbre
+const equipe = [], greve = {};                 // greve["champ0"] = true : pas payé ce matin, il ne travaille pas
+// le chemin de chaque champ jusqu'au silo, par les allées, pour ne pas rouler dans les autres champs
+const VERS_SILO = [
+  [[0,15.5],[13,17.5],[15.5,21]],
+  [[-32,15.5],[13,16],[15.5,21]],
+  [[0,-16],[15.5,-16],[15.5,15],[15.5,21]],
+  [[-32,-16],[15.5,-16],[15.5,15],[15.5,21]]
+];
+const mOuvrier = new THREE.MeshLambertMaterial({ color: 0xffffff });
+if(MODELE){    // le tracteur des ouvriers : le même modèle, repeint en bleu
+  const toile = document.createElement("canvas"); toile.width = toile.height = 512;
+  const crayon = toile.getContext("2d"), image = new Image(), tex = new THREE.CanvasTexture(toile); mOuvrier.map = tex;
+  image.onload = () => {
+    crayon.drawImage(image, 0, 0, 512, 512);
+    const d = crayon.getImageData(0, 0, 512, 512), px = d.data, dom = MODELE.dominante===1 ? 1 : 0, o1 = dom===0 ? 1 : 0, ref = MODELE.reference > 0 ? MODELE.reference : 200;
+    for(let k=0;k<px.length;k+=4){ const v = px[k+dom]; if(v > 40 && v > px[k+o1]*1.5 && v > px[k+2]*1.5){ const f = v/ref; px[k] = 42*f; px[k+1] = 111*f; px[k+2] = 214*f; } }
+    crayon.putImageData(d, 0, 0); tex.needsUpdate = true; mOuvrier.needsUpdate = true;
+  };
+  image.src = MODELE.tex;
+} else mOuvrier.color.set(0x2a6fd6);
+function bonhomme(g, x, y, z){        // l'ouvrier assis, avec son casque orange
+  bloc(0.6,0.7,0.4, mat(0x2f5f9e), x,y,z, g); bloc(0.42,0.42,0.42, mPeau, x,y+0.58,z, g); bloc(0.5,0.2,0.5, mat(0xf08a24), x,y+0.86,z, g);
+}
+function nouvelOuvrier(poste){
+  const g = new THREE.Group(), roues = [], o = { poste, g, roues, x: 0, z: 0, cap: 0, chemin: [], etat: "repos", attente: 0, valeur: 0, bois: 0, outils: {} };
+  if(poste.type === "champ"){
+    if(MODELE) for(const pc of MODELE.pieces){
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pc.p, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(pc.n, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(pc.u, 2)); geo.setIndex(pc.i);
+      const m = new THREE.Mesh(geo, mOuvrier); m.castShadow = true; m.position.fromArray(pc.pivot); g.add(m);
+      if(pc.roue){ m.userData.rayon = pc.rayon; roues.push(m); }
+    } else { bloc(1.5,0.9,2.0, mOuvrier, 0,1.25,-0.8, g); bloc(1.7,0.5,1.6, mOuvrier, 0,1.05,0.8, g); }
+    bonhomme(g, 0, 1.75, 0.75);
+    for(const k of ["labour", "semis", "recolte"]){ const t = new THREE.Group(); t.position.set(0, 0, MODELE ? 2.3 : 1.75); OUTILS[k].fabrique(t); t.visible = false; g.add(t); o.outils[k] = t; }
+    phares(g, -1, 2.1);
+    const d = VERS_SILO[poste.f][0]; o.x = d[0]; o.z = d[1];
+  } else {     // le bûcheron et son abatteuse orange
+    const mOrange = mat(0xe8731c);
+    bloc(1.7,1.0,3.6, mOrange, 0,1.3,0.2, g); bloc(1.5,1.3,1.4, mVitre, 0,2.4,0.9, g); bloc(1.8,0.14,1.7, mOrange, 0,3.1,0.9, g);
+    bloc(0.35,0.35,3.4, mNoir, 0,2.6,-1.6, g).rotation.x = 0.45; bloc(1.3,1.5,0.5, mat(0xc0392b), 0,1.3,-3.1, g);
+    for(const [x,z] of [[-1.05,1.3],[1.05,1.3],[-1.05,-0.2],[1.05,-0.2],[-1.05,-1.4],[1.05,-1.4]]){
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,20), mNoir); r.rotation.z = Math.PI/2; r.position.set(x,0.7,z); r.castShadow = true; r.userData.rayon = 0.7; g.add(r); roues.push(r);
+    }
+    phares(g, -1, 3.3); o.x = 26; o.z = 12;
+  }
+  g.position.set(o.x, relief(o.x, o.z), o.z); scene.add(g); return o;
+}
+const clePoste = p => p.type === "champ" ? "champ" + p.f : "foret";
+function majEquipe(){        // engage ou renvoie pour que l'équipe corresponde à ce qui est noté dans la sauvegarde
+  const voulus = []; S.ouvriers.champs.forEach((oui, f) => { if(oui && S.champs[f]) voulus.push({ type: "champ", f }); }); if(S.ouvriers.foret) voulus.push({ type: "foret" });
+  for(let n=equipe.length-1; n>=0; n--) if(!voulus.some(p => clePoste(p) === clePoste(equipe[n].poste))){ scene.remove(equipe[n].g); equipe.splice(n, 1); }
+  for(const p of voulus) if(!equipe.some(o => clePoste(o.poste) === clePoste(p))) equipe.push(nouvelOuvrier(p));
+}
+function matin(){            // au lever du soleil, on paie chaque ouvrier
+  let payes = 0, pasPayes = 0;
+  for(const o of equipe){
+    const c = clePoste(o.poste);
+    if(S.argent >= SALAIRE){ S.argent -= SALAIRE; greve[c] = false; payes++; } else { greve[c] = true; pasPayes++; o.chemin = []; }
+  }
+  if(payes || pasPayes){ dire("☀️ Jour " + S.jour + " : " + (payes ? payes*SALAIRE + " 💰 de salaires payés. " : "") + (pasPayes ? pasPayes + " ouvrier(s) sans paie : ils ne travaillent pas aujourd'hui !" : "")); majHud(); }
+  else dire("☀️ Jour " + S.jour + " : bonjour !");
+  sauver();
+}
+function trajet(o, points, fin){ o.chemin = points.map(p => ({ x: p[0], z: p[1] })); if(fin) o.chemin[o.chemin.length-1].fin = fin; }
+function deciderChamp(o){
+  const f = o.poste.f, ch = CHAMPS[f], base = f*PAR_CHAMP;
+  if(o.valeur > 0){ o.etat = "vente"; trajet(o, VERS_SILO[f].concat(VERS_SILO[f].slice(0, -1).reverse()), null); o.chemin[VERS_SILO[f].length-1].fin = "vendre"; return; }
+  let murs_ = 0, pousse = 0, laboure = 0, herbe = 0;
+  for(let n=0;n<PAR_CHAMP;n++){ const k = S.cases[base+n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
+  let action = null;
+  if(murs_ > 0 && pousse === 0) action = "recolte";
+  else if(laboure > 0 && S.argent >= CULTURES[S.graine].graine) action = "semis";
+  else if(herbe > 0) action = "labour";
+  if(!action){ o.etat = "repos"; o.attente = 2; return; }
+  o.etat = action; o.chemin = [];
+  for(let j=0;j<COTE;j++) for(let q=0;q<COTE;q++){        // on parcourt le champ en serpentin, ligne après ligne
+    const i = j%2 ? COTE-1-q : q, idx = base + j*COTE + i, k = S.cases[idx];
+    const utile = action==="recolte" ? (k.e==="pousse" && k.t >= CULTURES[k.c].temps) : action==="semis" ? k.e==="labour" : (k.e==="herbe" || k.e==="paille");
+    if(utile) o.chemin.push({ x: ch.x-DEMI+CASE*(i+0.5), z: ch.z-DEMI+CASE*(j+0.5), fin: action, idx });
+  }
+}
+function deciderForet(o){
+  if(o.bois >= PLACE_BUCHERON || (o.bois > 0 && !foret.some(a => a.age >= 1))){ o.etat = "vente"; trajet(o, [[SCIERIE.x-3, SCIERIE.z-1]], "vendreBois"); return; }
+  let mieux = null, dMin = Infinity;
+  for(const a of foret){ if(a.age < 1) continue; const d = Math.hypot(a.x-o.x, a.z-o.z); if(d < dMin){ dMin = d; mieux = a; } }
+  if(!mieux){ o.etat = "repos"; o.attente = 3; return; }
+  const d = Math.max(0.01, dMin), recul = TRONC[mieux.sorte] + 3.2;
+  o.etat = "coupe"; o.chemin = [{ x: mieux.x + (o.x-mieux.x)/d*recul, z: mieux.z + (o.z-mieux.z)/d*recul, fin: "couper", arbre: mieux }];
+}
+function arrivee(o, p){
+  if(p.fin === "vendre"){ S.argent += o.valeur; dire("👷 L'ouvrier du champ n°" + (o.poste.f+1) + " a vendu pour " + o.valeur + " 💰"); o.valeur = 0; majHud(); sauver(); }
+  else if(p.fin === "vendreBois"){ const gain = o.bois*PRIX_BOIS; S.argent += gain; dire("🪓 Le bûcheron a vendu pour " + gain + " 💰 de bois"); o.bois = 0; majHud(); sauver(); }
+  else if(p.fin === "couper"){ if(p.arbre.age >= 1){ p.arbre.age = 0; o.bois++; o.attente = TEMPS_COUPE; } }
+  else if(p.idx !== undefined){
+    const k = S.cases[p.idx];
+    if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
+    else if(p.fin === "semis" && k.e==="labour"){
+      const c = CULTURES[S.graine];
+      if(S.argent >= c.graine){ S.argent -= c.graine; k.e = "pousse"; k.c = S.graine; k.t = 0; majCase(p.idx); majHud(); }
+      else { o.chemin = []; o.attente = 4; }                       // plus d'argent pour les graines : il attend
+    }
+    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){ o.valeur += CULTURES[k.c].vente; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }
+  }
+}
+function travaillerEquipe(dt){
+  for(const o of equipe){
+    if(!greve[clePoste(o.poste)]){
+      if(o.attente > 0) o.attente -= dt;
+      else if(!o.chemin.length){ if(o.poste.type === "champ") deciderChamp(o); else deciderForet(o); }
+      else {
+        const p = o.chemin[0], dx = p.x-o.x, dz = p.z-o.z, d = Math.hypot(dx, dz), pas = VITESSE_OUVRIER*dt;
+        if(d <= pas){ o.x = p.x; o.z = p.z; o.chemin.shift(); arrivee(o, p); }
+        else {
+          o.x += dx/d*pas; o.z += dz/d*pas;
+          let ecart = Math.atan2(-dx, -dz) - o.cap; ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart));
+          o.cap += ecart*Math.min(1, dt*6);
+          for(const r of o.roues) r.rotation.x -= pas/(r.userData.rayon || 0.7);
+        }
+      }
+    }
+    for(const k in o.outils) o.outils[k].visible = k === (o.etat === "vente" || o.etat === "repos" ? "recolte" : o.etat);
+    o.g.position.set(o.x, relief(o.x, o.z), o.z); o.g.rotation.y = o.cap;
   }
 }
 
@@ -1094,13 +1297,14 @@ function filmer(dt, direct){
   if(direct) camera.position.copy(place); else camera.position.lerp(place, Math.min(1, dt*6));
   camera.position.y = Math.max(camera.position.y, relief(camera.position.x, camera.position.z) + 1.2);   // jamais sous la colline
   visee.set(tr.x - dx*3, sol0 + (actif===2 ? 1.5 : 1), tr.z - dz*3); camera.lookAt(visee);
-  soleil.position.set(tr.x+30, 50, tr.z+20); soleil.target.position.set(tr.x, 0, tr.z);
+  soleil.position.set(tr.x+dirSoleil.x, dirSoleil.y, tr.z+dirSoleil.z); soleil.target.position.set(tr.x, 0, tr.z);
+  etoiles.position.copy(camera.position); lune.position.set(camera.position.x-70, camera.position.y+150, camera.position.z-170);
 }
 
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); if(actif===2) chercherVehicule(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); travaillerEquipe(dt); tempsQuiPasse(dt); if(actif===2) chercherVehicule(); }
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
@@ -1169,6 +1373,20 @@ function remplirMagasin(){
     r.append(ligneMagasin(A.dessin + (k==="mouton" ? " Un mouton" : " Une vache") + " — " + S[k] + "/" + MAX_ANIMAUX + " (" + A.icone + " " + A.vente + "💰)", A.prix, S[k]>=MAX_ANIMAUX,
       () => { S[k]++; majAnimaux(); dire("Bienvenue ! Viens chercher " + (k==="vache" ? "le lait" : "la laine") + " au cercle bleu de l'enclos."); }));
   }
+ // les ouvriers : un par champ acheté, plus un bûcheron pour la forêt
+  const posteOuvrier = (titre, engage, changer) => {
+    const l = document.createElement("div"); l.className = "ligne";
+    const t = document.createElement("span"); t.textContent = titre + " — " + SALAIRE + " 💰 par jour";
+    const b = document.createElement("button"); b.textContent = engage ? "Renvoyer" : "Engager";
+    b.disabled = !engage && S.argent < SALAIRE;
+    b.addEventListener("click", () => {
+      if(engage) changer(false); else if(S.argent >= SALAIRE){ S.argent -= SALAIRE; changer(true); dire("👷 Engagé ! Sa première journée est payée. Il sème la graine choisie en haut à gauche."); } else return;
+      majEquipe(); majHud(); sauver(); remplirMagasin();
+    });
+    l.append(t, b); r.append(l);
+  };
+  CHAMPS.forEach((ch, f) => { if(S.champs[f]) posteOuvrier("👷 Ouvrier du champ n°" + (f+1), S.ouvriers.champs[f], v => { S.ouvriers.champs[f] = v; greve["champ"+f] = false; }); });
+  posteOuvrier("🪓 Bûcheron pour la forêt", S.ouvriers.foret, v => { S.ouvriers.foret = v; greve.foret = false; });
   r.append(ligneMagasin("🚛 Plus grande remorque ("+capacite(S)+" → "+(capacite(S)+15)+")", 60*(S.nivRemorque+1), S.nivRemorque>=5,
     () => { S.nivRemorque++; }));
 }
@@ -1178,15 +1396,18 @@ $("bMagasin").addEventListener("click", () => { remplirMagasin(); ouvrir("magasi
 function majCode(){
   $("vVitesse").textContent = S.reg.vitesse;
   $("vPousse").textContent = "×" + S.reg.pousse;
+  $("vJournee").textContent = S.reg.journee + " min";
   $("code").textContent =
     'nom     = "' + S.reg.nom + '";\n' +
     'couleur = "' + S.reg.couleur + '";\n' +
     'vitesse = ' + S.reg.vitesse + ';   // mètres par seconde\n' +
-    'pousse  = ' + S.reg.pousse + ';   // fois plus vite';
+    'pousse  = ' + S.reg.pousse + ';   // fois plus vite\n' +
+    'journee = ' + S.reg.journee + ';   // minutes\n' +
+    'nuit    = ' + S.reg.nuit + ';';
 }
 function remplirAtelier(){
   $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
-  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; majCode();
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; majCode();
 }
 $("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
 $("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
@@ -1194,6 +1415,8 @@ $("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.targe
 let attente = 0;
 function repeindreBientot(){ cancelAnimationFrame(attente); attente = requestAnimationFrame(peindreTracteur); }
 $("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.max(3,parseFloat(e.target.value)||9)); majCode(); });
+$("rJournee").addEventListener("input", e => { S.reg.journee = Math.min(30,Math.max(2,Math.round(parseFloat(e.target.value))||5)); majCode(); });
+$("rNuit").addEventListener("change", e => { S.reg.nuit = !!e.target.checked; eclairer(true); majCode(); });
 $("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
 $("rDessin").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0];
@@ -1218,10 +1441,10 @@ let confirmeZero = false;
 $("rZero").addEventListener("click", e => {
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  S = etatNeuf(); majAnimaux(); majBallots(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  S = etatNeuf(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
-toutRedessiner(); majAnimaux(); majBallots(); appliquerDessin(); majHud(); filmer(0, true);
+toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); appliquerDessin(); majHud(); filmer(0, true);
 requestAnimationFrame(boucle);
 </script>
 </body>
