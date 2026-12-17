@@ -87,7 +87,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="range" id="rVitesse" min="3" max="20" step="1">
   <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
   <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
-  <label class="reg" for="rDessin">Mon dessin (collé sur le toit du tracteur et sur la grange)</label>
+  <label class="reg" for="rDessin">Mon dessin (affiché sur la grange)</label>
   <input type="file" id="rDessin" accept="image/*">
   <button id="rSansDessin" style="margin-top:6px">Enlever mon dessin</button>
   <p style="margin:10px 0 0;font-weight:600">Voici le code que tu viens de changer :</p>
@@ -98,6 +98,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
+<!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
+<script src="tracteur-modele.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -105,7 +107,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
    ============================================================ */
 const REGLAGES_DEPART = {
   nom: "La ferme de Théo",
-  couleur: "#d6322b",   // couleur du tracteur
+  couleur: "#3aa935",   // couleur du tracteur (ce vert = la peinture d'origine du modèle)
   vitesse: 9,           // mètres par seconde
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
   argent: 20            // pièces au début
@@ -168,7 +170,7 @@ function charger(){
     const num = (v,min,max,def) => (typeof v==="number" && isFinite(v)) ? Math.min(max,Math.max(min,v)) : def;
     if(d.reg && typeof d.reg==="object"){
       if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
-      if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur;
+      if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur.toLowerCase()==="#d6322b" ? REGLAGES_DEPART.couleur : d.reg.couleur;
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
       s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
     }
@@ -277,7 +279,8 @@ cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveSha
 
 // les cases du champ
 const mHerbe = [matiere("#62b142", 1), matiere("#5cab3d", 1)], mLabour = matiere("#7b5433", 1, true);
-const mChaume = matiere("#d9c56b", 1, true);   // la paille qui reste après la récolte
+const mChaume = matiere("#d9c56b", 1, true);
+const mSeme = matiere("#5a3a20", 1, true);     // la terre semée, plus foncée que la terre labourée   // la paille qui reste après la récolte
 const gCase = new THREE.BoxGeometry(CASE, 0.2, CASE);
 const mailles = [], plantes = [];
 const pancartes = [];
@@ -339,7 +342,7 @@ function planter(idx){
 function majCase(idx){
   const k = S.cases[idx], loc = idx%PAR_CHAMP, i = loc%COTE, j = Math.floor(loc/COTE);
   mailles[idx].visible = S.champs[Math.floor(idx/PAR_CHAMP)];
-  mailles[idx].material = k.e==="herbe" ? mHerbe[(i+j)%2] : k.e==="paille" ? mChaume : mLabour;
+  mailles[idx].material = k.e==="herbe" ? mHerbe[(i+j)%2] : k.e==="paille" ? mChaume : k.e==="pousse" ? mSeme : mLabour;
   if(k.e==="pousse" && !plantes[idx]) planter(idx);
   if(k.e!=="pousse" && plantes[idx]){ scene.remove(plantes[idx]); plantes[idx] = null; }
 }
@@ -550,6 +553,40 @@ function roue(r,l,x,z){
   o.rotation.z = Math.PI/2; o.position.set(x,r,z); o.castShadow = true; tracteur.add(o); roues.push(o);
 }
 roue(0.95,0.55,-1.05,0.8); roue(0.95,0.55,1.05,0.8); roue(0.6,0.4,-0.95,-1.3); roue(0.6,0.4,0.95,-1.3);
+// le vrai modèle 3D du tracteur remplace les blocs ci-dessus quand son fichier est là
+const MODELE = (window.MODELE_TRACTEUR && Array.isArray(window.MODELE_TRACTEUR.pieces)) ? window.MODELE_TRACTEUR : null;
+let peindreTracteur = () => { mCorps.color.set(S.reg.couleur); };
+if(MODELE){
+  for(const c of tracteur.children) c.visible = false;     // on cache le tracteur en blocs
+  roues.length = 0;
+  const toile = document.createElement("canvas"); toile.width = toile.height = 1024;
+  const crayon = toile.getContext("2d"), texModele = new THREE.CanvasTexture(toile);
+  const mModele = new THREE.MeshLambertMaterial({ map: texModele });
+  for(const pc of MODELE.pieces){
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pc.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(pc.n, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(pc.u, 2));
+    g.setIndex(pc.i);
+    const m = new THREE.Mesh(g, mModele); m.castShadow = true; m.position.fromArray(pc.pivot); tracteur.add(m);
+    if(pc.roue){ m.userData.rayon = pc.rayon; roues.push(m); }
+  }
+  // repeindre : on remplace la peinture verte de la texture par la couleur choisie dans l'atelier
+  const image = new Image(); let origine = null;
+  peindreTracteur = () => {
+    if(!origine) return;
+    const c = new THREE.Color(S.reg.couleur), d = new ImageData(new Uint8ClampedArray(origine.data), 1024, 1024), px = d.data;
+    if(S.reg.couleur.toLowerCase() !== REGLAGES_DEPART.couleur){
+      for(let k=0;k<px.length;k+=4){
+        const r = px[k], v = px[k+1], b = px[k+2];
+        if(v > r*1.2 && v > b*1.2){ const f = v/170; px[k] = c.r*255*f; px[k+1] = c.g*255*f; px[k+2] = c.b*255*f; }
+      }
+    }
+    crayon.putImageData(d, 0, 0); texModele.needsUpdate = true;
+  };
+  image.onload = () => { crayon.drawImage(image, 0, 0, 1024, 1024); origine = crayon.getImageData(0, 0, 1024, 1024); peindreTracteur(); };
+  image.src = MODELE.tex;
+}
 const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,20), mBallot = mat(0xe3c552);
 // les outils : la charrue, le semoir, la faucheuse, la presse à ballots et la remorque
 const mAcier = mat(0x556270);
@@ -600,7 +637,7 @@ const BAIES = [ { k: "labour", x: -9.6 }, { k: "semis", x: -4.8 }, { k: "recolte
   for(const b of BAIES){
     const o = OUTILS[b.k];
     o.range = new THREE.Group(); o.range.position.set(b.x, 0, 1.6); o.range.rotation.y = Math.PI; o.fabrique(o.range); g.add(o.range);
-    o.attele = new THREE.Group(); o.attele.position.set(0, 0, 1.75); o.fabrique(o.attele); tracteur.add(o.attele);
+    o.attele = new THREE.Group(); o.attele.position.set(0, 0, MODELE ? 2.3 : 1.75); o.fabrique(o.attele); tracteur.add(o.attele);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(4,2), texte([o.nom.toUpperCase()]));
     p.position.set(b.x, 6.4, -3.9); p.rotation.y = Math.PI; g.add(p);
     const rond = new THREE.Mesh(new THREE.RingGeometry(1.5,1.9,24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -644,7 +681,7 @@ let tr = V[0], proche = -1;  // proche = le véhicule juste à côté du fermier
 
 function appliquerDessin(){
   const montre = !!S.dessin;
-  toitDessin.visible = panneau.visible = montre;
+  panneau.visible = montre; toitDessin.visible = montre && !MODELE;
   if(!montre) return;
   const im = new Image();
   im.onload = () => {
@@ -771,7 +808,7 @@ function travailler(){
     }
   }
   // l'outil travaille juste derrière le tracteur
-  const ox = tr.x + Math.sin(tr.cap)*1.6, oz = tr.z + Math.cos(tr.cap)*1.6;
+  const ox = tr.x + Math.sin(tr.cap)*2.2, oz = tr.z + Math.cos(tr.cap)*2.2;
   if(outil==="remorque"){     // la remorque ramasse les ballots
     for(let n=S.ballots.length-1; n>=0; n--){
       if(Math.hypot(S.ballots[n].x-ox, S.ballots[n].z-oz) > 2.4) continue;
@@ -820,7 +857,7 @@ function avancer(dt){
     tr.x = Math.max(-56, Math.min(64, tr.x - Math.sin(tr.cap)*tr.v*dt));
     tr.z = Math.max(-56, Math.min(50, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
-    for(const r of tr.roues) r.rotation.x -= tr.v*dt/ r.geometry.parameters.radiusTop;
+    for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
   }
   if(actif===2 && (saut.vy || saut.y)){      // le saut : on monte puis on retombe
@@ -976,7 +1013,9 @@ function remplirAtelier(){
 }
 $("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
 $("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
-$("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.target.value)){ S.reg.couleur = e.target.value; mCorps.color.set(S.reg.couleur); majCode(); } });
+$("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.target.value)){ S.reg.couleur = e.target.value; repeindreBientot(); majCode(); } });
+let attente = 0;
+function repeindreBientot(){ cancelAnimationFrame(attente); attente = requestAnimationFrame(peindreTracteur); }
 $("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.max(3,parseFloat(e.target.value)||9)); majCode(); });
 $("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
 $("rDessin").addEventListener("change", e => {
@@ -991,7 +1030,7 @@ $("rDessin").addEventListener("change", e => {
     c.getContext("2d").drawImage(im, (im.width-cote)/2, (im.height-cote)/2, cote, cote, 0, 0, 256, 256);
     URL.revokeObjectURL(url);
     try{ S.dessin = c.toDataURL("image/png"); }catch(err){ return; }
-    appliquerDessin(); sauver(); dire("Ton dessin est sur le toit du tracteur et sur la grange !");
+    appliquerDessin(); sauver(); dire("Ton dessin est affiché sur la grange !");
   };
   im.onerror = () => { URL.revokeObjectURL(url); dire("Impossible de lire cette image."); };
   im.src = url;
@@ -1002,7 +1041,7 @@ let confirmeZero = false;
 $("rZero").addEventListener("click", e => {
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  S = etatNeuf(); majAnimaux(); majBallots(); mCorps.color.set(S.reg.couleur); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  S = etatNeuf(); majAnimaux(); majBallots(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
 toutRedessiner(); majAnimaux(); majBallots(); appliquerDessin(); majHud(); filmer(0, true);
