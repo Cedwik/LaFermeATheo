@@ -107,7 +107,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
    ============================================================ */
 const REGLAGES_DEPART = {
   nom: "La ferme de Théo",
-  couleur: "#3aa935",   // couleur du tracteur (ce vert = la peinture d'origine du modèle)
+  couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
   argent: 20            // pièces au début
@@ -571,16 +571,16 @@ if(MODELE){
     const m = new THREE.Mesh(g, mModele); m.castShadow = true; m.position.fromArray(pc.pivot); tracteur.add(m);
     if(pc.roue){ m.userData.rayon = pc.rayon; roues.push(m); }
   }
-  // repeindre : on remplace la peinture verte de la texture par la couleur choisie dans l'atelier
+  // repeindre : on remplace la peinture d'origine de la texture par la couleur choisie dans l'atelier
   const image = new Image(); let origine = null;
   peindreTracteur = () => {
     if(!origine) return;
     const c = new THREE.Color(S.reg.couleur), d = new ImageData(new Uint8ClampedArray(origine.data), 1024, 1024), px = d.data;
-    if(S.reg.couleur.toLowerCase() !== REGLAGES_DEPART.couleur){
-      for(let k=0;k<px.length;k+=4){
-        const r = px[k], v = px[k+1], b = px[k+2];
-        if(v > r*1.2 && v > b*1.2){ const f = v/170; px[k] = c.r*255*f; px[k+1] = c.g*255*f; px[k+2] = c.b*255*f; }
-      }
+    // la peinture d'origine du modèle est d'une couleur dominante (0 = rouge, 1 = vert) : on la remplace
+    const dom = MODELE.dominante===1 ? 1 : 0, o1 = dom===0 ? 1 : 0, ref = MODELE.reference > 0 ? MODELE.reference : 200;
+    for(let k=0;k<px.length;k+=4){
+      const v = px[k+dom];
+      if(v > 40 && v > px[k+o1]*1.5 && v > px[k+2]*1.5){ const f = v/ref; px[k] = c.r*255*f; px[k+1] = c.g*255*f; px[k+2] = c.b*255*f; }
     }
     crayon.putImageData(d, 0, 0); texModele.needsUpdate = true;
   };
