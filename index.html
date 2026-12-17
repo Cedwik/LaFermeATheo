@@ -252,8 +252,9 @@ function modeleDecor(nom){
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pc.p, 3)); g.setIndex(pc.i);
       if(pc.n) g.setAttribute("normal", new THREE.Float32BufferAttribute(pc.n, 3)); else g.computeVertexNormals();
+      // DoubleSide : on dessine les deux faces de chaque triangle, sinon les feuillages ont des trous
       const cle = pc.c.join();
-      const m = decorCouleurs[cle] || (decorCouleurs[cle] = new THREE.MeshLambertMaterial({ color: new THREE.Color(pc.c[0], pc.c[1], pc.c[2]) }));
+      const m = decorCouleurs[cle] || (decorCouleurs[cle] = new THREE.MeshLambertMaterial({ color: new THREE.Color(pc.c[0], pc.c[1], pc.c[2]), side: THREE.DoubleSide }));
       return [g, m];
     });
   }
