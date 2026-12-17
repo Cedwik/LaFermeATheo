@@ -27,4 +27,6 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Brouette : « Wheelbarrow » par Poly by Google, licence CC-BY 3.0, via [Poly Pizza](https://poly.pizza/m/cfe3sobX4dT).
 - Éolienne : « Wind turbine » par Poly by Google, licence CC-BY 3.0, via [Poly Pizza](https://poly.pizza/m/8Tke6WIyZtg).
 - Ces trois modèles sont modifiés pour le jeu : objets isolés, mis à l'échelle et recentrés, hélice de l'éolienne séparée du mât pour tourner (fichier `modeles-decor.js`).
-- Tout le reste des formes (bâtiments, animaux, arbres, outils) est dessiné par le code du jeu.
+- Vache et mouton : « Cow » et « Sheep » par Poly by Google, licence CC-BY 3.0, via le lot [Animals de Poly Pizza](https://poly.pizza/bundle/Animals-ULEaWm7bsY). Modifiés : échelle, orientation, texture réduite (fichier `modeles-animaux.js`).
+- Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
+- Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermier, cultures) est dessiné par le code du jeu.

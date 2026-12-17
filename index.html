@@ -87,7 +87,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="range" id="rVitesse" min="3" max="20" step="1">
   <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
   <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
-  <label class="reg" for="rDessin">Mon dessin (affiché sur la grange)</label>
+  <label class="reg" for="rDessin">Mon dessin (affiché sur le panneau devant la grange)</label>
   <input type="file" id="rDessin" accept="image/*">
   <button id="rSansDessin" style="margin-top:6px">Enlever mon dessin</button>
   <p style="margin:10px 0 0;font-weight:600">Voici le code que tu viens de changer :</p>
@@ -102,6 +102,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="tracteur-modele.js"></script>
 <!-- les modèles 3D du décor : arbres, brouette, éolienne (s'il manque, le jeu garde ses formes d'origine) -->
 <script src="modeles-decor.js"></script>
+<!-- les modèles 3D de la vache et du mouton (s'il manque, le jeu garde ses animaux en blocs) -->
+<script src="modeles-animaux.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -380,7 +382,18 @@ const toit = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3,4), mat(0x5a4636));
 toit.position.y = 6.5; toit.rotation.y = Math.PI/4; toit.castShadow = true; grange.add(toit);
 bloc(2.4,3,0.1, mat(0xf3e6c8), 0,1.5,-3.03, grange);
 const panneau = new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2), mPanneau);
-panneau.position.set(2.6, 3.2, -3.06); panneau.rotation.y = Math.PI; panneau.visible = false; grange.add(panneau);
+panneau.position.set(2.6, 3.2, -3.06); panneau.rotation.y = Math.PI; panneau.visible = false;
+const GRANGE3D = DECOR && DECOR.entrepot, MAISON = { x: 22.5, z: 41.5 };
+if(GRANGE3D){
+  // le vrai modèle 3D de la grange remplace les blocs ; le dessin de Théo passe sur un panneau d'affichage devant
+  for(const c of grange.children) c.visible = false;
+  grange.add(modeleDecor("entrepot"));
+  bloc(0.25,3.6,0.25, mat(0x7a5230), 5.4,1.8,-5.6, grange); bloc(0.25,3.6,0.25, mat(0x7a5230), 8.0,1.8,-5.6, grange);
+  bloc(2.9,2.6,0.12, mat(0x9b6b3d), 6.7,2.5,-5.6, grange);
+  panneau.position.set(6.7, 2.5, -5.68);
+}
+grange.add(panneau);
+if(DECOR && DECOR.maison) poserDecor("maison", MAISON.x, MAISON.z);   // la maison du fermier
 
 const SILO = { x: 17, z: 25 };
 const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
@@ -399,7 +412,7 @@ AUTOUR.forEach(([x,z], n) => {
 });
 if(DECOR){
   // buissons, petites plantes, souches, tronc couché et brouettes pour décorer la ferme
-  [[16,-30],[20,-39],[16,3],[-49,15],[-50,-13],[-14,-49],[18,-47],[-47,45],[24,47],[-21,47]].forEach(([x,z], n) => {
+  [[16,-30],[20,-39],[16,3],[-49,15],[-50,-13],[-14,-49],[18,-47],[-47,45],[31,47],[-21,47]].forEach(([x,z], n) => {
     poserDecor("buisson" + (1 + n%2), x, z, n*2.1, 0.7);
     poserDecor("plante", x+2.6, z+0.8, n); poserDecor("plante", x-1.9, z+2.4, n*3); poserDecor("plante", x+0.6, z-2.7, n*5);
   });
@@ -490,8 +503,22 @@ const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; //
 }
 // comment on fabrique une vache et un mouton (l'avant regarde vers -z)
 const mBlanc = mat(0xfafafa), mTache = mat(0x2b2b2b), mRose = mat(0xf2a7b5), mLaine = mat(0xf3efe4), mCorne = mat(0xe8dcc0);
+// les vrais modèles 3D des animaux, quand leur fichier est là
+const ANIMAUX3D = window.MODELES_ANIMAUX || null, animauxPrets = {};
+function modeleAnimal(nom, g){
+  const d = ANIMAUX3D && ANIMAUX3D[nom]; if(!d || !Array.isArray(d.p)) return false;
+  if(!animauxPrets[nom]){
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(d.p, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(d.n, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(d.u, 2)); geo.setIndex(d.i);
+    const image = new Image(), t = new THREE.Texture(image); image.onload = () => { t.needsUpdate = true; }; image.src = d.tex;
+    animauxPrets[nom] = [geo, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })];
+  }
+  const o = new THREE.Mesh(animauxPrets[nom][0], animauxPrets[nom][1]); o.castShadow = true; g.add(o); return true;
+}
 const MODELES = {
   vache(g){
+    if(modeleAnimal("vache", g)) return;
     bloc(1.0,0.9,1.9, mBlanc, 0,1.25,0, g);
     bloc(0.7,0.7,0.7, mBlanc, 0,1.55,-1.2, g); bloc(0.5,0.3,0.3, mRose, 0,1.38,-1.6, g);
     bloc(1.02,0.5,0.7, mTache, 0,1.4,0.35, g); bloc(0.72,0.3,0.4, mTache, 0,1.8,-1.15, g); bloc(0.5,0.92,0.5, mTache, 0.27,1.25,-0.5, g);
@@ -500,6 +527,7 @@ const MODELES = {
     for(const [x,z] of [[-0.35,-0.7],[0.35,-0.7],[-0.35,0.7],[0.35,0.7]]) bloc(0.22,0.8,0.22, mBlanc, x,0.4,z, g);
   },
   mouton(g){
+    if(modeleAnimal("mouton", g)) return;
     const c = piece(gBoule, mLaine, 0,0.95,0, g); c.scale.set(0.75,0.65,1.0);
     piece(gBoule, mLaine, 0,1.35,-0.55, g).scale.setScalar(0.4);
     bloc(0.4,0.42,0.5, mTache, 0,1.1,-1.0, g);
@@ -735,7 +763,7 @@ function appliquerDessin(){
 /* ================= les collisions ================= */
 ronds.push({ x: SILO.x, z: SILO.z, r: 2.7 }, { x: EOLIENNE.x, z: EOLIENNE.z, r: 1.0 });
 murs.push(
-  { x: -18, z: 27, l: 8, p: 6 },                                   // la grange
+  GRANGE3D ? { x: -18, z: 27, l: 7.4, p: 6.6 } : { x: -18, z: 27, l: 8, p: 6 },   // la grange
   { x: SCIERIE.x, z: SCIERIE.z+8, l: 9, p: 5 },                    // la scierie
   { x: HANGAR.x, z: HANGAR.z+3.5, l: 25.6, p: 0.4 },               // le hangar : mur du fond
   { x: HANGAR.x-12.8, z: HANGAR.z, l: 0.4, p: 7 }, { x: HANGAR.x+12.8, z: HANGAR.z, l: 0.4, p: 7 },
@@ -743,6 +771,7 @@ murs.push(
   { x: ENCLOS.x, z: ENCLOS.z-ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true }, { x: ENCLOS.x, z: ENCLOS.z+ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true },
   { x: ENCLOS.x-ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }, { x: ENCLOS.x+ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }
 );
+if(DECOR && DECOR.maison) murs.push({ x: MAISON.x, z: MAISON.z, l: 5.8, p: 5.3 });   // la maison du fermier
 const TRONC = { sapin: 0.6, feuillu: 0.55, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
 function collisions(){
   const r = actif===2 ? 0.45 : 1.4;   // la place que prend le fermier ou un véhicule
@@ -1071,7 +1100,7 @@ $("rDessin").addEventListener("change", e => {
     c.getContext("2d").drawImage(im, (im.width-cote)/2, (im.height-cote)/2, cote, cote, 0, 0, 256, 256);
     URL.revokeObjectURL(url);
     try{ S.dessin = c.toDataURL("image/png"); }catch(err){ return; }
-    appliquerDessin(); sauver(); dire("Ton dessin est affiché sur la grange !");
+    appliquerDessin(); sauver(); dire("Ton dessin est affiché sur le panneau devant la grange !");
   };
   im.onerror = () => { URL.revokeObjectURL(url); dire("Impossible de lire cette image."); };
   im.src = url;
