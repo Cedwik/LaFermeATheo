@@ -1023,7 +1023,13 @@ function conduireCamion(dt){
       dire("🚚 Le camion a vendu pour " + gain + " 💰 de bois. Il revient !"); camion.etat = "suit"; camion.pause = 1.5;
     }
   }
-  else roulerCamion(V[1].x, V[1].z, DISTANCE_CAMION, dt);   // sinon il suit l'abatteuse, où qu'elle soit
+  else if(roulerCamion(V[1].x, V[1].z, DISTANCE_CAMION, dt) && S.bois > 0 && S.camion < PLACE_CAMION){
+    // il a rejoint l'abatteuse : elle vide ses troncs sur le plateau
+    const n = Math.min(S.bois, PLACE_CAMION - S.camion);
+    S.bois -= n; S.camion += n; majCamion(); majHud();
+    dire("🚚 L'abatteuse a vidé " + n + " tronc" + (n>1 ? "s" : "") + " sur le camion.");
+    if(S.camion >= PLACE_CAMION){ camion.etat = "livre"; camion.pause = 1.2; }
+  }
   camion.g.position.set(camion.x, relief(camion.x, camion.z), camion.z); camion.g.rotation.y = camion.cap;
 }
 majCamion(); phares(camion.g, -1, 3.6);
