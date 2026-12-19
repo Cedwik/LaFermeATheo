@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -94,6 +94,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <h2>🔧 L'atelier de Théo</h2>
   <label class="reg" for="rNom">Nom de la ferme</label>
   <input type="text" id="rNom" maxlength="24">
+  <label class="reg">Mon personnage</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="rFermier" data-perso="fermier">👨‍🌾 Fermier</button><button id="rFermiere" data-perso="fermiere">👩‍🌾 Fermière</button></div>
   <label class="reg" for="rCouleur">Couleur du tracteur</label>
   <input type="color" id="rCouleur">
   <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
@@ -134,6 +136,7 @@ const REGLAGES_DEPART = {
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
   journee: 5,           // durée d'une journée complète (jour + nuit), en minutes
   nuit: true,           // false = il fait toujours jour
+  perso: "fermier",     // "fermier" ou "fermiere"
   argent: 20            // pièces au début
 };
 // Les cultures : prix de la graine, prix de vente, secondes pour pousser, couleur
@@ -202,6 +205,7 @@ function charger(){
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
       s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
       s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
+      if(d.reg.perso==="fermier" || d.reg.perso==="fermiere") s.reg.perso = d.reg.perso;
     }
     s.argent = Math.floor(num(d.argent,0,1e9,s.argent));
     if(Array.isArray(d.cultures)) s.cultures = Object.keys(CULTURES).filter(k => k==="ble" || d.cultures.includes(k));
@@ -846,6 +850,18 @@ bloc(0.8,0.8,0.45, mChemise, 0,1.2,0, fermier);
 bloc(0.22,0.7,0.22, mChemise, -0.52,1.2,0, fermier); bloc(0.22,0.7,0.22, mChemise, 0.52,1.2,0, fermier);
 bloc(0.5,0.5,0.5, mPeau, 0,1.85,0, fermier);
 bloc(1.0,0.08,1.0, mPaille, 0,2.12,0, fermier); bloc(0.55,0.25,0.55, mPaille, 0,2.25,0, fermier);
+// la fermière : mêmes habits de travail, avec une longue tresse, un ruban au chapeau et une chemise violette
+const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
+{ const mCheveux = mat(0x6b3f1f), mRuban = mat(0xe84f8a);
+  bloc(0.56,0.42,0.14, mCheveux, 0,1.86,0.3, tenueFermiere);          // les cheveux derrière la tête
+  bloc(0.2,0.75,0.2, mCheveux, 0,1.3,0.33, tenueFermiere);            // la tresse dans le dos
+  bloc(0.24,0.12,0.24, mRuban, 0,0.95,0.33, tenueFermiere);           // le nœud au bout de la tresse
+  bloc(0.62,0.1,0.62, mRuban, 0,2.19,0, tenueFermiere); }             // le ruban du chapeau
+function habiller(){
+  const fille = S.reg.perso === "fermiere";
+  tenueFermiere.visible = fille; mChemise.color.set(fille ? 0x8e44ad : 0xc0392b);
+  for(const b of document.querySelectorAll("[data-perso]")) b.classList.toggle("on", b.dataset.perso === S.reg.perso);
+}
 V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
 const VITESSE_A_PIED = 5;   // mètres par seconde
 const FORCE_SAUT = 7.5;     // plus c'est grand, plus le fermier saute haut
@@ -1524,11 +1540,12 @@ function majCode(){
     'vitesse = ' + S.reg.vitesse + ';   // mètres par seconde\n' +
     'pousse  = ' + S.reg.pousse + ';   // fois plus vite\n' +
     'journee = ' + S.reg.journee + ';   // minutes\n' +
-    'nuit    = ' + S.reg.nuit + ';';
+    'nuit    = ' + S.reg.nuit + ';\n' +
+    'perso   = "' + S.reg.perso + '";';
 }
 function remplirAtelier(){
   $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
-  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; majCode();
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; habiller(); majCode();
 }
 $("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
 $("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
@@ -1536,6 +1553,7 @@ $("rCouleur").addEventListener("input", e => { if(/^#[0-9a-f]{6}$/i.test(e.targe
 let attente = 0;
 function repeindreBientot(){ cancelAnimationFrame(attente); attente = requestAnimationFrame(peindreTracteur); }
 $("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.max(3,parseFloat(e.target.value)||9)); majCode(); });
+for(const b of document.querySelectorAll("[data-perso]")) b.addEventListener("click", () => { S.reg.perso = b.dataset.perso; habiller(); majCode(); sauver(); });
 $("rJournee").addEventListener("input", e => { S.reg.journee = Math.min(30,Math.max(2,Math.round(parseFloat(e.target.value))||5)); majCode(); });
 $("rNuit").addEventListener("change", e => { S.reg.nuit = !!e.target.checked; eclairer(true); majCode(); });
 $("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
@@ -1562,10 +1580,10 @@ let confirmeZero = false;
 $("rZero").addEventListener("click", e => {
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; majEquipe(); eclairer(true); majBallots(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
-toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); appliquerDessin(); majHud(); filmer(0, true);
+toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
 requestAnimationFrame(boucle);
 </script>
 </body>
