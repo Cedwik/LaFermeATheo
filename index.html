@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Le jour et la nuit alternent, et on peut engager des ouvriers payés chaque matin. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -75,6 +75,19 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <h2>🛒 Magasin</h2>
   <div id="rayons"></div>
   <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+
+<style>
+#noir{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;z-index:6}
+#noir.ferme{opacity:1}
+#dodo .boite{text-align:center}
+#dodo .choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+</style>
+<div id="noir"></div>
+<div class="voile" id="dodo"><div class="boite">
+  <h2>🌙 Veux-tu passer la nuit ?</h2>
+  <p id="dodoTexte">Tu vas dormir dans ta maison jusqu'au lever du soleil.</p>
+  <div class="choix"><button id="dodoOui" class="on">😴 Oui, au lit !</button><button id="dodoNon">Non, je reste</button></div>
 </div></div>
 
 <div class="voile" id="atelier"><div class="boite">
@@ -298,7 +311,7 @@ function eclairer(force){
     });
     crayonCiel.fillStyle = d; crayonCiel.fillRect(0,0,4,256); texCiel.needsUpdate = true;
     const h = Math.floor((6 + S.heure*24) % 24);
-    $("horloge").textContent = (clarte > 0.5 ? "☀️" : "🌙") + " J" + S.jour + " " + h + "h";
+    $("horloge").textContent = ((!S.reg.nuit || S.heure < PART_DU_JOUR) ? "☀️" : "🌙") + " J" + S.jour + " " + h + "h";
   }
 }
 function tempsQuiPasse(dt){
@@ -1015,6 +1028,43 @@ function conduireCamion(dt){
 }
 majCamion(); phares(camion.g, -1, 3.6);
 
+/* ================= dormir à la maison ================= */
+// À pied, la nuit, on s'approche de la porte de la maison : le jeu propose de dormir jusqu'au matin.
+const PORTE_MAISON = { x: MAISON.x, z: MAISON.z - 4.6 };
+{
+  const tapis = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: 0xb48cff }));
+  tapis.rotation.x = -Math.PI/2; tapis.position.set(PORTE_MAISON.x, 0.06, PORTE_MAISON.z); scene.add(tapis);
+  const p = new THREE.Group(); p.position.set(PORTE_MAISON.x + 3.4, 0, PORTE_MAISON.z + 0.4); scene.add(p);
+  bloc(0.2,2.4,0.2, mat(0x7a5230), 0,1.2,0, p);
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), texte(["MAISON", "dormir la nuit"])); a.position.set(0,2.6,-0.06); a.rotation.y = Math.PI; p.add(a);
+}
+const faitNuit = () => S.reg.nuit && S.heure >= PART_DU_JOUR - 0.04;     // dès le coucher du soleil
+let dejaDemande = false;
+function porteMaison(){
+  const d = Math.hypot(tr.x-PORTE_MAISON.x, tr.z-PORTE_MAISON.z);
+  if(d > 5) dejaDemande = false;                     // il faut s'éloigner pour que la question revienne
+  if(d > 2.2 || dejaDemande) return;
+  dejaDemande = true;
+  if(faitNuit()){ lacher(); for(const k in touches) touches[k] = false; $("dodo").classList.add("ouvert"); }
+  else dire(S.reg.nuit ? "🏠 C'est ta maison. Reviens à la nuit tombée pour dormir." : "🏠 La nuit est éteinte dans l'atelier : pas besoin de dormir.");
+}
+function passerTemps(secondes){        // ce qui continue pendant qu'on dort : les plantes poussent, les arbres repoussent, les animaux produisent
+  for(const k of S.cases) if(k.e === "pousse") k.t += secondes*S.reg.pousse;
+  for(const a of foret) if(a.age < 1) a.age = Math.min(1, a.age + secondes/REPOUSSE_ARBRE);
+  for(const k in ANIMAUX){ const A = ANIMAUX[k]; S[A.produit] = Math.min(S[k]*RESERVE, S[A.produit] + Math.floor(secondes*S[k]/A.temps)); }
+}
+let dort = false;
+$("dodoNon").addEventListener("click", () => { $("dodo").classList.remove("ouvert"); });
+$("dodoOui").addEventListener("click", () => {
+  if(dort) return; dort = true;
+  $("noir").classList.add("ferme");                 // l'écran devient noir...
+  setTimeout(() => {
+    passerTemps((1 - S.heure)*S.reg.journee*60);
+    S.heure = 0; S.jour++; matin(); eclairer(true); majHud();
+    $("dodo").classList.remove("ouvert"); $("noir").classList.remove("ferme"); dort = false;   // ...puis c'est le matin
+  }, 900);
+});
+
 /* ================= les phares et les lampadaires ================= */
 phares(tracteur, -1, 2.1); phares(abatteuse, -1, 3.3);
 for(const v of garage) phares(v.g, 1, v.longueur/2);
@@ -1133,10 +1183,14 @@ function arrivee(o, p){
   }
 }
 function travaillerEquipe(dt){
+  const nuit = S.reg.nuit && S.heure >= PART_DU_JOUR;      // les ouvriers ne travaillent que de jour
   for(const o of equipe){
     if(!greve[clePoste(o.poste)]){
+      // la nuit, il rentre au bord de son champ (ou de la forêt) et attend le matin ; il finit quand même une vente commencée
+      if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? VERS_SILO[o.poste.f][0] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
+      if(!nuit) o.rentre = false;
       if(o.attente > 0) o.attente -= dt;
-      else if(!o.chemin.length){ if(o.poste.type === "champ") deciderChamp(o); else deciderForet(o); }
+      else if(!o.chemin.length){ if(nuit) o.etat = "repos"; else if(o.poste.type === "champ") deciderChamp(o); else deciderForet(o); }
       else {
         const p = o.chemin[0], dx = p.x-o.x, dz = p.z-o.z, d = Math.hypot(dx, dz), pas = VITESSE_OUVRIER*dt;
         if(d <= pas){ o.x = p.x; o.z = p.z; o.chemin.shift(); arrivee(o, p); }
@@ -1364,7 +1418,7 @@ function filmer(dt, direct){
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); if(actif===2) chercherVehicule(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); if(actif===2){ chercherVehicule(); porteMaison(); } }
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
