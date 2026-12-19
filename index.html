@@ -438,8 +438,8 @@ CHAMPS.forEach((ch, f) => {
     for(const [dx,dz,ry] of [[DEMI-2,0,Math.PI/2],[0,DEMI-2,0]]){
       const p = new THREE.Group(); p.position.set(dx,0,dz); p.rotation.y = ry; g.add(p);
       bloc(0.3,3,0.3, mat(0x7a5230), 0,1.5,0, p);
-      const a = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a.position.set(0,3.6,0.06); p.add(a);
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); b.position.set(0,3.6,-0.06); b.rotation.y = Math.PI; p.add(b);
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a.position.set(0,3.6,0.2); p.add(a);     // devant le poteau, pas dedans
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); b.position.set(0,3.6,-0.2); b.rotation.y = Math.PI; p.add(b);
     }
   }
 });
@@ -1042,7 +1042,8 @@ const PORTE_MAISON = { x: MAISON.x, z: MAISON.z - 4.6 };
   tapis.rotation.x = -Math.PI/2; tapis.position.set(PORTE_MAISON.x, 0.06, PORTE_MAISON.z); scene.add(tapis);
   const p = new THREE.Group(); p.position.set(PORTE_MAISON.x + 3.4, 0, PORTE_MAISON.z + 0.4); scene.add(p);
   bloc(0.2,2.4,0.2, mat(0x7a5230), 0,1.2,0, p);
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), texte(["MAISON", "dormir la nuit"])); a.position.set(0,2.6,-0.06); a.rotation.y = Math.PI; p.add(a);
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), texte(["MAISON", "dormir la nuit"])); a.position.set(0,2.6,-0.14); a.rotation.y = Math.PI; p.add(a);
+  const dos = new THREE.Mesh(a.geometry, a.material); dos.position.set(0,2.6,0.14); p.add(dos);     // la pancarte se lit des deux côtés
 }
 const faitNuit = () => S.reg.nuit && S.heure >= PART_DU_JOUR - 0.04;     // dès le coucher du soleil
 let dejaDemande = false;
