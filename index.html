@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Une petite ville au bout de la route réunit les boutiques : graines, machines, animaux, agence d'intérim et agence des terrains. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Une ville au bout de la route, avec parking, où l'on entre à pied dans les bâtiments : boutiques de graines, machines et animaux, agences d'intérim et des terrains, boulangerie, café, poste de police, mairie et hôpital. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -389,7 +389,7 @@ function relief(x, z){
   const VALLONS = 0.6;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ROUTE_Z = 58;                        // la route passe ici, derrière la ferme
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-142, -78, 34, 82));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const masque = doux(loin/14) * doux((Math.abs(z-ROUTE_Z)-6)/10);
   if(masque === 0) return 0;
@@ -397,18 +397,18 @@ function relief(x, z){
   return masque * vague * VALLONS * (1 + Math.min(3, loin/45));
 }
 const ROUTE = { z: 58, largeur: 7 };
-const gSol = new THREE.PlaneGeometry(400, 400, 160, 160);
-{ const p = gSol.attributes.position; for(let k=0;k<p.count;k++) p.setZ(k, relief(p.getX(k), -p.getY(k))); gSol.computeVertexNormals(); }
+const gSol = new THREE.PlaneGeometry(520, 400, 208, 160);     // le terrain va plus loin à l'ouest, pour la ville
+{ const p = gSol.attributes.position; for(let k=0;k<p.count;k++) p.setZ(k, relief(p.getX(k) - 40, -p.getY(k))); gSol.computeVertexNormals(); }
 const sol = new THREE.Mesh(gSol, matiere("#7cc65a", 70));
-sol.rotation.x = -Math.PI/2; sol.receiveShadow = true; scene.add(sol);
+sol.rotation.x = -Math.PI/2; sol.position.x = -40; sol.material.map.repeat.set(91, 70); sol.receiveShadow = true; scene.add(sol);
 { // la route goudronnée, avec ses lignes blanches, et le chemin de terre qui y mène depuis la cour
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const x = c.getContext("2d"); x.fillStyle = "#4b4e54"; x.fillRect(0,0,128,128);
   for(let n=0;n<1800;n++){ x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.07)"; x.fillRect(Math.random()*128, Math.random()*128, 2, 2); }
   x.fillStyle = "#f2f2ee"; x.fillRect(0,5,128,3); x.fillRect(0,120,128,3); x.fillRect(20,62,70,4);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(50, 1);
-  const route = new THREE.Mesh(new THREE.PlaneGeometry(400, ROUTE.largeur), new THREE.MeshLambertMaterial({ map: t }));
-  route.rotation.x = -Math.PI/2; route.position.set(0, 0.04, ROUTE.z); route.receiveShadow = true; scene.add(route);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(65, 1);
+  const route = new THREE.Mesh(new THREE.PlaneGeometry(520, ROUTE.largeur), new THREE.MeshLambertMaterial({ map: t }));
+  route.rotation.x = -Math.PI/2; route.position.set(-40, 0.04, ROUTE.z); route.receiveShadow = true; scene.add(route);
   const chemin = new THREE.Mesh(new THREE.PlaneGeometry(6, 21), matiere("#cdb98a", 5));
   chemin.rotation.x = -Math.PI/2; chemin.position.set(-18.5, 0.03, 44.5); chemin.receiveShadow = true; scene.add(chemin);
 }
@@ -915,6 +915,7 @@ function collisions(){
   rond(camion.x, camion.z, 1.9);                       // le camion de bois
   for(const m of murs){
     if(m.bas && actif===2 && saut.y > 0.7) continue;      // on saute par-dessus la clôture
+    if(m.pieton && actif===2) continue;                   // une porte : on y passe à pied, pas en véhicule
     const x0 = m.x-m.l/2, x1 = m.x+m.l/2, z0 = m.z-m.p/2, z1 = m.z+m.p/2;
     const px = Math.max(x0, Math.min(x1, tr.x)), pz = Math.max(z0, Math.min(z1, tr.z));
     const dx = tr.x-px, dz = tr.z-pz, d = Math.hypot(dx,dz);
@@ -972,7 +973,7 @@ function circuler(dt){
     if(trafic.length < CIRCULATION.maxi && libres.length){
       const v = libres[Math.floor(Math.random()*libres.length)];
       v.sens = Math.random()<0.5 ? 1 : -1;                    // 1 = vers l'est, -1 = vers l'ouest
-      v.z = ROUTE.z + v.sens*1.75; v.x = -v.sens*190;         // on roule à droite, comme en Belgique
+      v.z = ROUTE.z + v.sens*1.75; v.x = v.sens > 0 ? -292 : 212;         // on roule à droite, comme en Belgique
       if(!trafic.some(a => a.sens===v.sens && Math.abs(a.x-v.x) < 25)){
         v.v = CIRCULATION.vitesse*(0.85+Math.random()*0.4); v.vMax = v.v; v.libre = false; v.klaxon = 0;
         v.g.rotation.y = v.sens*Math.PI/2; v.g.visible = true; trafic.push(v);
@@ -998,7 +999,7 @@ function circuler(dt){
     v.x += v.sens*v.v*dt;
     for(const r of v.roues) r.rotation.x += v.v*dt/r.userData.rayon;
     v.g.position.set(v.x, 0.04, v.z);
-    if(Math.abs(v.x) > 195){ v.g.visible = false; v.libre = true; trafic.splice(n,1); }
+    if(v.x < -296 || v.x > 216){ v.g.visible = false; v.libre = true; trafic.splice(n,1); }
   }
 }
 
@@ -1099,62 +1100,154 @@ function lampadaire(x, z){
   const a = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), mAmpoule); a.position.set(x, 4.4, z); scene.add(a);
   halo(scene, x, z, 15, 15);
 }
-for(const [x,z] of [[-9,16.5],[9,16.5],[17.5,36.5],[-14.2,33.8]]) lampadaire(x, z);
+// les lampadaires de la ferme : dans les coins, contre les bâtiments, jamais au milieu du passage
+for(const [x,z] of [[-13.7,14.2],[13.5,35.0],[-13.4,35.0],[18.8,38.4]]) lampadaire(x, z);
 
 /* ================= la ville ================= */
-// Théoville, à l'ouest de la ferme, le long de la route. On y achète tout : chaque boutique a son cercle de couleur devant sa porte.
+// Théoville, à l'ouest de la ferme, le long de la route. On se gare, on descend, et on entre à pied dans les bâtiments.
 const NOM_VILLE = "THÉOVILLE";
-const BOUTIQUES = [
-  // x, z = où est le bâtiment ; face = 1 s'il regarde vers le sud (côté nord de la route), -1 sinon
-  { rayon: "graines",  nom: ["GRAINES"],             titre: "🌱 Le marchand de graines",  x: -94,  z: 41, face: 1,  mur: 0xf2d9a0, store: 0x2f8a3c, cercle: 0x58c46a },
-  { rayon: "machines", nom: ["MACHINES"],            titre: "🚛 Le marchand de machines", x: -108, z: 41, face: 1,  mur: 0xcfd8e3, store: 0xc0392b, cercle: 0xe05a4a },
-  { rayon: "animaux",  nom: ["ANIMAUX"],             titre: "🐄 Le marché aux animaux",   x: -122, z: 41, face: 1,  mur: 0xf5c9a8, store: 0x8a5a2b, cercle: 0xc58a4a },
-  { rayon: "interim",  nom: ["AGENCE", "INTÉRIM"],   titre: "👷 L'agence d'intérim",      x: -101, z: 75, face: -1, mur: 0xbfd9f2, store: 0x2a6fd6, cercle: 0x4a90e2 },
-  { rayon: "terrains", nom: ["AGENCE", "TERRAINS"],  titre: "🟩 L'agence des terrains",   x: -115, z: 75, face: -1, mur: 0xd9e8c4, store: 0x6b8e23, cercle: 0x9bc53d }
+// Pour chaque bâtiment : x, z = son centre ; face = 1 s'il regarde vers le sud (côté nord de la route), -1 sinon ;
+// l, p, h = largeur, profondeur, hauteur ; rayon = ce qu'il vend (sinon « dit » = ce que dit la personne au comptoir) ; deco = ses meubles
+const BATIMENTS = [
+  { rayon: "graines",  nom: ["GRAINES"],            titre: "🌱 Le marchand de graines",  x: -94,  z: 41, face: 1,  mur: 0xf2d9a0, store: 0x2f8a3c, deco: "etageres" },
+  { rayon: "machines", nom: ["MACHINES"],           titre: "🚛 Le marchand de machines", x: -108, z: 41, face: 1,  mur: 0xcfd8e3, store: 0xc0392b, deco: "etageres" },
+  { rayon: "animaux",  nom: ["ANIMAUX"],            titre: "🐄 Le marché aux animaux",   x: -122, z: 41, face: 1,  mur: 0xf5c9a8, store: 0x8a5a2b, deco: "etageres" },
+  { dit: "🥖 Bonjour ! Ça sent bon le pain chaud, non ?", nom: ["BOULANGERIE"],          x: -136, z: 41, face: 1,  mur: 0xf7e3b5, store: 0xd98a2b, deco: "four" },
+  { rayon: "interim",  nom: ["AGENCE", "INTÉRIM"],  titre: "👷 L'agence d'intérim",      x: -101, z: 75, face: -1, mur: 0xbfd9f2, store: 0x2a6fd6, deco: "bureau" },
+  { rayon: "terrains", nom: ["AGENCE", "TERRAINS"], titre: "🟩 L'agence des terrains",   x: -115, z: 75, face: -1, mur: 0xd9e8c4, store: 0x6b8e23, deco: "bureau" },
+  { dit: "☕ Un chocolat chaud pour la route ? Bonne journée !", nom: ["CAFÉ"],           x: -129, z: 75, face: -1, mur: 0xe8c9b0, store: 0x7a3b2e, deco: "tables" },
+  { dit: "👮 Bonjour ! Tout est calme à Théoville aujourd'hui.", nom: ["POLICE"],        x: -166, z: 41, face: 1,  l: 10, mur: 0x9db7d6, store: 0x1f3f8f, deco: "cellule", chapeau: 0x1f3f8f },
+  { dit: "🏛️ Bienvenue à la mairie de Théoville !", nom: ["MAIRIE"],                     x: -181, z: 40.5, face: 1, l: 12, p: 8, h: 6, mur: 0xf3ead2, store: 0x8e2a20, deco: "bureau" },
+  { dit: "🏥 Bonjour ! Tu es en pleine forme. Bon travail à la ferme !", nom: ["HÔPITAL"], x: -198, z: 40.5, face: 1, l: 13, p: 8, mur: 0xffffff, store: 0xd33a3a, deco: "lits", chapeau: 0xffffff, croix: true }
 ];
+const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
 {
-  // les trottoirs pavés de chaque côté de la route
-  for(const z of [45.25, 70.75]){
-    const pave = new THREE.Mesh(new THREE.PlaneGeometry(60, 18.5), matiere("#b9b2a3", 14));
-    pave.rotation.x = -Math.PI/2; pave.position.set(-110, 0.03, z); pave.receiveShadow = true; scene.add(pave);
-  }
-  const mToitVille = mat(0x5a4636), mPorte = mat(0x7a5230);
-  for(const b of BOUTIQUES){
+  const mToitVille = mat(0x5a4636), mBoisVille = mat(0x8a6238), mSombre = mat(0x3c4650);
+  const personnage = (g, x, z, chemise, chapeau) => {      // la personne debout derrière son comptoir
+    bloc(0.5,0.8,0.3, mJean, x,0.4,z, g); bloc(0.7,0.8,0.4, mat(chemise), x,1.2,z, g); bloc(0.45,0.45,0.45, mPeau, x,1.83,z, g);
+    if(chapeau !== undefined) bloc(0.55,0.2,0.55, mat(chapeau), x,2.15,z, g);
+  };
+  const MEUBLES = {
+    etageres(g, l, p){ for(const c of [-1, 1]){ bloc(0.6,2.2,3, mBoisVille, c*(l/2-0.75),1.1,-0.2, g); [0xd33a3a, 0xf2c230, 0x2f8a3c].forEach((k, n) => bloc(0.5,0.45,0.6, mat(k), c*(l/2-0.75), 2.45, -1.1+n*0.9, g)); } },
+    bureau(g, l, p){ bloc(1.8,0.8,0.9, mBoisVille, -(l/2-1.7),0.4,0.8, g); piece(gBoule, mat(0x3d8b37), l/2-1.1,1.0,0.9, g).scale.setScalar(0.55); bloc(0.5,0.6,0.5, mat(0xb5452b), l/2-1.1,0.3,0.9, g); },
+    four(g, l, p){ bloc(1.9,1.9,1.2, mat(0xa5523a), l/2-1.5,0.95,-p/2+1.1, g); bloc(1.0,0.7,0.1, mSombre, l/2-1.5,0.9,-p/2+1.72, g);
+      bloc(0.6,1.5,2.4, mBoisVille, -(l/2-0.75),0.75,-0.2, g); for(let n=0;n<3;n++) bloc(0.45,0.3,0.6, mat(0xd9a15a), -(l/2-0.75),1.65,-1+n*0.8, g); },
+    tables(g, l, p){ for(const x of [-2.4, 2.4]){ piece(new THREE.CylinderGeometry(0.7,0.7,0.12,16), mBoisVille, x,0.85,1.0, g); bloc(0.16,0.8,0.16, mSombre, x,0.4,1.0, g);
+      for(const d of [-1.05, 1.05]) bloc(0.4,0.5,0.4, mat(0xc0392b), x+d,0.25,1.0, g); } },
+    cellule(g, l, p){ const x0 = l/2-3.2, z1 = -p/2+3;       // les barreaux de la cellule, dans le coin
+      for(let n=0;n<=7;n++) bloc(0.1,2.6,0.1, mSombre, x0+n*0.4,1.3,z1, g);
+      for(let n=1;n<=6;n++) bloc(0.1,2.6,0.1, mSombre, x0,1.3,z1-n*0.4, g);
+      bloc(2.9,0.12,0.12, mSombre, x0+1.4,2.6,z1, g); bloc(0.12,0.12,2.5, mSombre, x0,2.6,z1-1.2, g); bloc(1.6,0.4,0.7, mat(0x8d99a6), x0+1.7,0.2,-p/2+0.9, g); },
+    lits(g, l, p){ for(const c of [-1, 1]){ const x = c*(l/2-1.5); bloc(1.1,0.5,2.2, mat(0xf4f6f8), x,0.45,0.4, g); bloc(1.1,0.2,1.4, mat(0x7fc4e8), x,0.75,0.75, g); bloc(0.8,0.2,0.5, mat(0xffffff), x,0.8,-0.4, g); } }
+  };
+  function construire(b){
+    const l = b.l || 9, p = b.p || 7, h = b.h || 5, e = 0.4, porte = 2.4, cote = (l-porte)/2;
     const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = b.face > 0 ? 0 : Math.PI; scene.add(g);   // la façade est du côté +z du groupe
-    bloc(9,5,7, mat(b.mur), 0,2.5,0, g); bloc(9.8,0.5,7.8, mToitVille, 0,5.25,0, g);
-    bloc(8.4,0.3,2.2, mat(b.store), 0,3.25,4.3, g);                         // le store au-dessus de la vitrine
-    bloc(1.6,2.6,0.2, mPorte, 0,1.3,3.5, g);
-    for(const x of [-2.8, 2.8]){ const v = new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.7), mFenetre); v.position.set(x, 1.95, 3.56); g.add(v); }
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(b.nom.length > 1 ? 5.2 : 6, b.nom.length > 1 ? 2.6 : 1.5), texte(b.nom)); e.position.set(0, b.nom.length > 1 ? 6.85 : 4.3, b.nom.length > 1 ? 3.3 : 3.62); g.add(e);     // une enseigne sur deux lignes se pose sur le toit
-    if(b.nom.length > 1) bloc(5.4,2.8,0.2, mToitVille, 0,6.85,3.15, g);
-    murs.push({ x: b.x, z: b.z, l: 9, p: 7 });
-    b.cx = b.x; b.cz = b.z + b.face*8.5;                                    // le cercle devant la porte
-    const rond = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.5, 28), new THREE.MeshBasicMaterial({ color: b.cercle }));
-    rond.rotation.x = -Math.PI/2; rond.position.set(b.cx, 0.07, b.cz); scene.add(rond);
+    const mMur = mat(b.mur);
+    const mur = (lx, lz, ll, lp, hauteur, y) => {             // un mur : on le dessine et on le rend solide
+      if(hauteur) bloc(ll, hauteur, lp, mMur, lx, (y || 0) + hauteur/2, lz, g);
+      murs.push({ x: b.x + b.face*lx, z: b.z + b.face*lz, l: ll, p: lp });
+    };
+    mur(0, -p/2+e/2, l, e, h); mur(-l/2+e/2, 0, e, p, h); mur(l/2-e/2, 0, e, p, h);            // le fond et les deux côtés
+    mur(-(porte+cote)/2, p/2-e/2, cote, e, h); mur((porte+cote)/2, p/2-e/2, cote, e, h);        // la façade, de chaque côté de la porte
+    bloc(porte, h-2.7, e, mMur, 0, 2.7+(h-2.7)/2, p/2-e/2, g);                                  // le dessus de la porte
+    murs.push({ x: b.x, z: b.z + b.face*(p/2-e/2), l: porte, p: e, pieton: true });                 // la porte : seul le fermier à pied passe
+    // le toit et ce qui est posé dessus : cachés quand on est à l'intérieur, pour voir dedans
+    b.toit = new THREE.Group(); g.add(b.toit);
+    bloc(l+0.8, 0.5, p+0.8, mToitVille, 0, h+0.25, 0, b.toit);
+    bloc(l-0.6, 0.3, 2.2, mat(b.store), 0, 3.25, p/2+0.9, g);                                   // le store
+    for(const c of [-1, 1]){ const v = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.4, cote-0.9), 1.6), mFenetre); v.position.set(c*(porte+cote)/2, 1.9, p/2+0.02); g.add(v); }
+    const deux = b.nom.length > 1, m = texte(b.nom);
+    if(deux){ bloc(5.4,2.8,0.2, mToitVille, 0,h+1.85,p/2-0.35, b.toit); const s = new THREE.Mesh(new THREE.PlaneGeometry(5.2,2.6), m); s.position.set(0, h+1.85, p/2-0.2); b.toit.add(s); }
+    else { const s = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(6, l-2.4), 1.5), m); s.position.set(0, h-0.7, p/2+0.12); g.add(s); }
+    if(b.croix){ bloc(2.6,2.6,0.16, mat(0xffffff), 0,h+1.8,p/2-0.3, b.toit); bloc(0.55,1.9,0.22, mat(0xd33a3a), 0,h+1.8,p/2-0.2, b.toit); bloc(1.9,0.55,0.22, mat(0xd33a3a), 0,h+1.8,p/2-0.2, b.toit); }
+    // l'intérieur : le sol, le comptoir, quelqu'un derrière, le rond où l'on se place, les meubles
+    const sol = new THREE.Mesh(new THREE.PlaneGeometry(l-2*e, p-2*e), matiere(b.rayon ? "#d8c7a0" : "#cfd3d6", 3));
+    sol.rotation.x = -Math.PI/2; sol.position.y = 0.06; sol.receiveShadow = true; g.add(sol);
+    const lc = Math.min(4, l-4.5), zc = -p/2+2.0;
+    bloc(lc, 1.05, 0.8, mBoisVille, 0, 0.52, zc, g); murs.push({ x: b.x, z: b.z + b.face*zc, l: lc, p: 0.8 });
+    personnage(g, 0, zc-0.95, b.store, b.chapeau);
+    const rond = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.15, 24), new THREE.MeshBasicMaterial({ color: b.store }));
+    rond.rotation.x = -Math.PI/2; rond.position.set(0, 0.09, zc+1.5); g.add(rond);
+    MEUBLES[b.deco](g, l, p);
+    halo(g, 0, 0, l+2, p+2);                                                                    // la lumière du plafond, la nuit
+    b.rect = { x0: b.x-l/2, x1: b.x+l/2, z0: b.z-p/2, z1: b.z+p/2 };
+    b.cx = b.x; b.cz = b.z + b.face*(zc+1.5);                                                   // le rond devant le comptoir
+    b.px = b.x; b.pz = b.z + b.face*(p/2+2);                                                    // juste devant la porte, dehors
   }
+  BATIMENTS.forEach(construire);
+
+  // les trottoirs, la rue qui croise la route, la place et sa fontaine
+  const dalle = (x0, x1, z0, z1, matiereSol, y) => {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), matiereSol); d.rotation.x = -Math.PI/2; d.position.set((x0+x1)/2, y || 0.03, (z0+z1)/2); d.receiveShadow = true; scene.add(d);
+  };
+  dalle(-208, -80, 36, 54.5, matiere("#b9b2a3", 26)); dalle(-146.5, -80, 61.5, 80, matiere("#b9b2a3", 14));
+  dalle(-153.5, -146.5, 20, 96, matiere("#4b4e54", 4), 0.035);
+  piece(new THREE.CylinderGeometry(2.3,2.5,0.7,20), mat(0x9aa0a6), -181,0.35,50.4, scene); piece(new THREE.CylinderGeometry(2.0,2.0,0.1,20), mat(0x58a8e0), -181,0.68,50.4, scene);
+  piece(new THREE.CylinderGeometry(0.3,0.4,1.6,10), mat(0x9aa0a6), -181,0.8,50.4, scene); piece(gBoule, mat(0x58a8e0), -181,1.75,50.4, scene).scale.setScalar(0.4); ronds.push({ x: -181, z: 50.4, r: 2.5 });
+
+  // le parking : des places tracées au sol, quelques voitures déjà garées
+  const PARKING = { x0: -203, x1: -159, z0: 62, z1: 93 };
+  { const c = document.createElement("canvas"); c.width = 704; c.height = 496; const x = c.getContext("2d");
+    x.fillStyle = "#565b62"; x.fillRect(0,0,704,496);
+    for(let n=0;n<6000;n++){ x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.06)"; x.fillRect(Math.random()*704, Math.random()*496, 2, 2); }
+    const versX = wx => (wx-PARKING.x0)/(PARKING.x1-PARKING.x0)*704, versY = wz => (wz-PARKING.z0)/(PARKING.z1-PARKING.z0)*496;
+    x.fillStyle = "#f2f2ee";
+    for(const [za, zb] of [[64.5, 71], [85, 91.5]]) for(let n=0;n<=10;n++) x.fillRect(versX(-201+n*3.4)-2, versY(za), 4, versY(zb)-versY(za));
+    dalle(PARKING.x0, PARKING.x1, PARKING.z0, PARKING.z1, new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c) }), 0.035); }
+  const voitureGaree = (nom, x, z, tour) => {
+    const d = VOITURES && VOITURES[nom]; if(!d || !Array.isArray(d.corps)) return;
+    const g = new THREE.Group(); assembler(d.corps, g);
+    for(const r of d.roues){ const gr = new THREE.Group(); gr.position.fromArray(r.pivot); assembler(r.pieces, gr); g.add(gr); }
+    g.position.set(x, 0.04, z); g.rotation.y = tour; scene.add(g); ronds.push({ x, z, r: 1.7 });
+  };
+  const place = (rangee, n) => [-201 + 3.4*(n+0.5), rangee ? 88.25 : 67.75];
+  voitureGaree("berline bleue", ...place(0, 1), 0); voitureGaree("4x4", ...place(0, 6), Math.PI);
+  voitureGaree("petite voiture", ...place(1, 3), Math.PI); voitureGaree("sportive blanche", ...place(1, 8), 0);
+  voitureGaree("police", -159.5, 49.5, Math.PI/2);                       // la voiture de police, devant le poste
+  { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");    // le panneau « P »
+    x.fillStyle = "#1f5fbf"; x.fillRect(0,0,128,128); x.strokeStyle = "#fff"; x.lineWidth = 8; x.strokeRect(6,6,116,116);
+    x.fillStyle = "#fff"; x.font = "bold 96px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("P", 64, 70);
+    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }); enseignes.push(m);
+    const p = new THREE.Group(); p.position.set(-157.2, 0, 62.6); scene.add(p); ronds.push({ x: -157.2, z: 62.6, r: 0.3 });
+    bloc(0.2,3.2,0.2, mSombre, 0,1.6,0, p);
+    for(const [z, t] of [[0.13, 0], [-0.13, Math.PI]]){ const a = new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5), m); a.position.set(0, 3.4, z); a.rotation.y = t; p.add(a); } }
+
   // quelques maisons, des arbres et des lampadaires
-  if(DECOR && DECOR.maison) for(const [x,z,t] of [[-135,41,0],[-88,75,Math.PI],[-129,75,Math.PI]]){ poserDecor("maison", x, z, t); murs.push({ x, z, l: 5.8, p: 5.3 }); }
-  if(DECOR) for(const [x,z,n] of [[-86.5,39,1],[-128.5,39.5,2],[-139,62.5,3],[-94.5,77,2],[-108,78,1],[-122,77.5,3]]){ poserDecor("arbre"+n, x, z, x); ronds.push({ x, z, r: 0.6 }); }
-  for(const x of [-87,-101,-115,-129]) lampadaire(x, 52.6);
-  for(const x of [-94,-108,-122,-136]) lampadaire(x, 63.4);
-  // les panneaux : le nom à l'entrée de la ville, et la direction à la sortie de la ferme
+  if(DECOR && DECOR.maison) for(const [x,z,t] of [[-88,75,Math.PI],[-141.5,27.5,Math.PI/2],[-158.5,27.5,-Math.PI/2],[-141.5,89,Math.PI/2]]){ poserDecor("maison", x, z, t); murs.push({ x, z, l: 5.8, p: 5.8 }); }
+  if(DECOR) for(const [x,z,n] of [[-86.5,39,1],[-128.9,38.5,2],[-139,63.5,3],[-94.5,77,2],[-108,78,1],[-122,77.5,3],[-173.3,38.5,3],[-189.4,38.5,1],[-206.5,64,2],[-206.5,91,1],[-156.5,95.5,3],[-143,22,2],[-160,21.5,1]]){ poserDecor("arbre"+n, x, z, x); ronds.push({ x, z, r: 0.6 }); }
+  for(const x of [-87,-101,-115,-129,-143,-158,-173.5,-189.5,-205.5]) lampadaire(x, 52.8);
+  for(const x of [-94,-108,-122,-136]) lampadaire(x, 63.2);
+  lampadaire(-205, 78); lampadaire(-157.5, 91);
+  // les panneaux : le nom aux deux entrées de la ville, et la direction à la sortie de la ferme
   const panneauRoute = (x, z, tour, lignes, l, h) => {
     const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = tour; scene.add(p);
-    bloc(0.22,3,0.22, mat(0x3c4650), 0,1.5,0, p); ronds.push({ x, z, r: 0.3 });
+    bloc(0.22,3,0.22, mSombre, 0,1.5,0, p); ronds.push({ x, z, r: 0.3 });
     const m = texte(lignes), a = new THREE.Mesh(new THREE.PlaneGeometry(l, h), m); a.position.set(0, 3.1, 0.14); p.add(a);
     const dos = new THREE.Mesh(a.geometry, m); dos.position.set(0, 3.1, -0.14); dos.rotation.y = Math.PI; p.add(dos);
   };
-  panneauRoute(-79, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5);
+  panneauRoute(-77.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(-210.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5);
   panneauRoute(-23.5, 52.6, Math.PI, ["← " + NOM_VILLE, "les magasins"], 5, 2.5);
 }
 let rayonCourant = "graines";
-function visiterVille(){        // quand on entre dans le cercle d'une boutique, elle ouvre son comptoir
-  for(const b of BOUTIQUES){
+function batimentAutour(){       // le bâtiment dans lequel se trouve le fermier (ou rien)
+  if(actif !== 2) return null;
+  for(const b of BATIMENTS) if(tr.x > b.rect.x0 && tr.x < b.rect.x1 && tr.z > b.rect.z0 && tr.z < b.rect.z1) return b;
+  return null;
+}
+function visiterVille(){
+  for(const b of BATIMENTS){
+    // à pied, devant le comptoir : la boutique ouvre son rayon, ou la personne dit bonjour
     const d = Math.hypot(tr.x-b.cx, tr.z-b.cz);
-    if(d > 6) b.vu = false;                       // il faut s'éloigner pour que la boutique rouvre
-    else if(d < 2.8 && !b.vu){
+    if(d > 3) b.vu = false;                       // il faut reculer pour que cela recommence
+    else if(actif === 2 && d < 1.3 && !b.vu){
       b.vu = true; tr.v = 0; for(const k in touches) touches[k] = false;
-      remplirMagasin(b.rayon); ouvrir("magasin");
+      if(b.rayon){ remplirMagasin(b.rayon); ouvrir("magasin"); } else dire(b.dit);
+    }
+    // en véhicule devant la porte : on rappelle qu'il faut descendre
+    if(actif !== 2){
+      const dp = Math.hypot(tr.x-b.px, tr.z-b.pz);
+      if(dp > 9) b.conseil = false; else if(dp < 4.5 && !b.conseil){ b.conseil = true; dire("🅿️ Gare-toi, descends et entre à pied !"); }
     }
   }
 }
@@ -1427,8 +1520,8 @@ function avancer(dt){
   if(Math.abs(tr.v) > 0.05){
     if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
     else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
-    tr.x = Math.max(-146, Math.min(116, tr.x - Math.sin(tr.cap)*tr.v*dt));
-    tr.z = Math.max(-96, Math.min(83, tr.z - Math.cos(tr.cap)*tr.v*dt));
+    tr.x = Math.max(-214, Math.min(116, tr.x - Math.sin(tr.cap)*tr.v*dt));
+    tr.z = Math.max(-96, Math.min(99, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
@@ -1486,6 +1579,17 @@ function filmer(dt, direct){
   // si on roule sans toucher la caméra depuis un moment, elle revient à sa place
   if(!cam.glisse && performance.now()-cam.dernier > 2500 && Math.abs(tr.v) > 1){
     cam.voulu = Math.atan2(Math.sin(cam.voulu), Math.cos(cam.voulu)) * (1 - Math.min(1, dt*1.5));
+  }
+  // à l'intérieur d'un bâtiment : on enlève son toit et on regarde d'en haut
+  const dedans = batimentAutour();
+  for(const b of BATIMENTS) b.toit.visible = b !== dedans;
+  if(dedans){
+    place.set(tr.x, 12.5, tr.z + dedans.face*3.2);
+    if(direct) camera.position.copy(place); else camera.position.lerp(place, Math.min(1, dt*5));
+    visee.set(tr.x, 1, tr.z); camera.lookAt(visee);
+    soleil.position.set(tr.x+dirSoleil.x, dirSoleil.y, tr.z+dirSoleil.z); soleil.target.position.set(tr.x, 0, tr.z);
+    etoiles.position.copy(camera.position); lune.position.set(camera.position.x-70, camera.position.y+150, camera.position.z-170);
+    return;
   }
   const but = cam.voulu;
   cam.tour = direct ? but : cam.tour + (but-cam.tour)*Math.min(1, dt*(cam.glisse ? 12 : 3));
