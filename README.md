@@ -13,6 +13,8 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.
 - Se promener dans un paysage vallonné et croiser les voitures sur la route derrière la ferme : elles s'arrêtent et klaxonnent si on bloque le passage.
 - Vivre le jour et la nuit (durée réglable, phares et lampadaires) et engager des ouvriers, payés chaque matin, qui cultivent un champ ou coupent du bois tout seuls.
+- Aller en ville par la route : Théoville réunit le marchand de graines, le marchand de machines, le marché aux animaux, l'agence d'intérim et l'agence des terrains.
+- Suivre l'abatteuse avec un camion qui se charge de troncs, dormir à la maison pour passer la nuit, jouer en fermier ou en fermière.
 - Tourner la caméra à la souris ou au doigt, zoomer à la molette ou en pinçant.
 
 ## Technique
