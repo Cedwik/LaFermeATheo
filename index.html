@@ -560,7 +560,7 @@ if(GRANGE3D){
 grange.add(panneau);
 if(DECOR && DECOR.maison) poserDecor("maison", MAISON.x, MAISON.z);   // la maison du fermier
 
-const SILO = { x: 17, z: 25 };
+const SILO = { x: 21, z: 12 };       // au bout du premier champ, loin du hangar à outils
 const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
 const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,20), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
 const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,20), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
@@ -1630,10 +1630,10 @@ const VITESSE_OUVRIER = 7, PLACE_BUCHERON = 8, TEMPS_COUPE = 4;   // mètres par
 const equipe = [], greve = {};                 // greve["champ0"] = true : pas payé ce matin, il ne travaille pas
 // le chemin de chaque champ jusqu'au silo, par les allées, pour ne pas rouler dans les autres champs
 const VERS_SILO = [
-  [[0,15.5],[13,17.5],[15.5,21]],
-  [[-32,15.5],[13,16],[15.5,21]],
-  [[0,-16],[15.5,-16],[15.5,15],[15.5,21]],
-  [[-32,-16],[15.5,-16],[15.5,15],[15.5,21]]
+  [[0,15.5],[13,16.5],[16.5,14]],
+  [[-32,15.5],[13,16],[16.5,14]],
+  [[0,-16],[15.5,-16],[15.5,9],[16.5,12]],
+  [[-32,-16],[15.5,-16],[15.5,9],[16.5,12]]
 ];
 const mOuvrier = new THREE.MeshLambertMaterial({ color: 0xffffff });
 if(MODELE){    // le tracteur des ouvriers : le même modèle, repeint en bleu
