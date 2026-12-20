@@ -22,11 +22,16 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #hud span.b{background:#fffaf0d9;border-radius:10px;padding:4px 7px;flex-shrink:0}
 #hud #nom{flex-shrink:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #hud #multiHud{pointer-events:auto;cursor:pointer}
+#vie{position:fixed;top:94px;right:8px;width:132px;height:18px;border-radius:9px;background:#fffaf0d9;border:2px solid #fffaf0;overflow:hidden;pointer-events:none}
+#vie.cache{display:none}
+#vieBarre{position:absolute;left:0;top:0;bottom:0;width:100%;background:#35b85a;transition:width .2s}
+#vieTexte{position:absolute;inset:0;text-align:center;font-size:12px;line-height:14px;color:#33291c}
 #msg{position:fixed;top:94px;left:0;right:0;text-align:center;font-size:15px;font-weight:600;pointer-events:none}
 #msg span{background:#fffaf0d9;border-radius:10px;padding:3px 10px;display:inline-block}
 </style>
 <canvas id="vue"></canvas>
 <div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b" id="horloge">☀️ J1 6h</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="multiHud" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
+<div id="vie" title="Santé du véhicule"><span id="vieBarre"></span><b id="vieTexte"></b></div>
 <div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
 
 <style>
@@ -204,6 +209,9 @@ const PRIX_BALLOT = 12;      // pièces par ballot de paille vendu au silo
 const PAILLE_PAR_BALLOT = 3; // cases de paille qu'il faut pour faire un ballot
 const PLACE_REMORQUE = 8;   // ballots que la remorque peut porter
 const PLACE_BETAILLERE = 4; // animaux que la bétaillère peut transporter
+const CHOC_SANS_DEGAT = 3;   // en dessous de cette vitesse (mètres par seconde), un choc n'abîme rien
+const DEGATS_PAR_CHOC = 2.5; // plus c'est grand, plus les chocs abîment vite les véhicules
+const PRIX_REPARATION = 0.5; // pièces par point de vie à réparer
 const PLACE_FOIN = 200;      // ballots que le hangar à foin peut garder
 const PRIX_FOIN = 15;        // pièces par ballot vendu depuis le hangar à foin (mieux payé qu'au silo)
 const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
@@ -225,6 +233,7 @@ function etatNeuf(){
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, paille: 0, foin: 0, nourris: 0,
+    vie: [100, 100],                                         // la santé du tracteur et de l'abatteuse, de 0 à 100
     betail: { vache: 0, mouton: 0 },                         // les animaux achetés, encore dans la bétaillère
     arbres: [],                                              // où en est chaque arbre de la forêt : 1 = adulte, 0 = tout juste coupé
     jour: 1, heure: 0.12,                                    // heure : 0 = lever du soleil, 1 = lever du lendemain
@@ -263,6 +272,7 @@ function charger(){
     if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
     if(d.betail && typeof d.betail==="object"){ s.betail.vache = Math.floor(num(d.betail.vache,0,PLACE_BETAILLERE,0)); s.betail.mouton = Math.floor(num(d.betail.mouton,0,PLACE_BETAILLERE-s.betail.vache,0)); }
+    if(Array.isArray(d.vie)) s.vie = [Math.round(num(d.vie[0],0,100,100)), Math.round(num(d.vie[1],0,100,100))];
     if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 400).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
     if(Array.isArray(d.cases) && d.cases.length<=s.cases.length){
@@ -282,7 +292,14 @@ let S = charger();
 let actif = 0;   // 0 = tracteur, 1 = abatteuse, 2 = à pied
 
 function dire(t){ $("msgT").textContent = t; }
+function majVie(){             // la barre de vie du véhicule qu'on conduit
+  const v = actif === 2 ? 100 : S.vie[actif];
+  $("vie").classList.toggle("cache", actif === 2);
+  $("vieBarre").style.width = v + "%"; $("vieBarre").style.background = v > 60 ? "#35b85a" : v > 30 ? "#f0a024" : "#d8343a";
+  $("vieTexte").textContent = v <= 0 ? "🛑 en panne" : "🔧 " + v + " %";
+}
 function majHud(){
+  majVie();
   $("nom").textContent = S.reg.nom;
   $("argent").textContent = S.argent;
   const betes = S.betail.vache + S.betail.mouton;
@@ -963,6 +980,10 @@ for(const [x,z] of [[-1.05,1.3],[1.05,1.3],[-1.05,-0.2],[1.05,-0.2],[-1.05,-1.4]
   const o = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,20), mNoir);
   o.rotation.z = Math.PI/2; o.position.set(x,0.7,z); o.castShadow = true; abatteuse.add(o); rouesA.push(o);
 }
+// un peu de fumée grise au-dessus du moteur quand un véhicule est très abîmé
+const fumees = [tracteur, abatteuse].map((g, n) => { const f = new THREE.Group(); f.position.set(0, n ? 2.2 : 1.9, n ? -0.9 : -1.5); f.visible = false; const m = new THREE.MeshLambertMaterial({ color: 0x555a60, transparent: true, opacity: 0.75 });
+  for(let k=0;k<4;k++){ const b = new THREE.Mesh(gBoule, m); b.scale.setScalar(0.3); f.add(b); } g.add(f); return f; });
+function fumer(dt){ fumees.forEach((f, n) => { f.visible = S.vie[n] < 30; if(!f.visible) return; f.userData.t = (f.userData.t || 0) + dt; f.children.forEach((b, k) => { const p = (f.userData.t*0.7 + k/4) % 1; b.position.set(Math.sin(k*2.1)*0.25*p, p*2.2, 0.3*p); b.scale.setScalar(0.22 + 0.4*p); }); }); }
 const V = [
   { x: 0,  z: DEMI+6, cap: 0,          v: 0, g: tracteur,  roues: roues },
   { x: 49, z: 31, cap: Math.PI/2, v: 0, g: abatteuse, roues: rouesA }     // garée le long du hangar à foin, le nez vers la ferme
@@ -1025,7 +1046,7 @@ if(DECOR && DECOR.maison) murs.push({ x: MAISON.x, z: MAISON.z, l: 5.8, p: 5.3 }
 const TRONC = { sapin: 0.6, feuillu: 0.55, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
 function collisions(){
   const r = actif===2 ? 0.45 : 1.4;   // la place que prend le fermier ou un véhicule
-  let choc = false;
+  let choc = false, doux = false; const elan = Math.abs(tr.v);
   const rond = (x, z, R) => {
     const dx = tr.x-x, dz = tr.z-z, d = Math.hypot(dx,dz), mini = R+r;
     if(d >= mini) return;
@@ -1033,7 +1054,7 @@ function collisions(){
     choc = true;
   };
   for(const o of ronds) rond(o.x, o.z, o.r);
-  for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]);
+  { const avant = choc; for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]); if(actif === 1 && choc && !avant) doux = true; }   // l'abatteuse a le droit de toucher les arbres : c'est son travail
   for(let n=0;n<2;n++) if(n!==actif) rond(V[n].x, V[n].z, 1.4);
   for(const v of trafic) rond(v.x, v.z, 1.7);          // les voitures de la route
   for(const o of equipe) rond(o.x, o.z, 1.5);          // les ouvriers et leurs machines
@@ -1053,8 +1074,21 @@ function collisions(){
     }
     choc = true;
   }
+  if(choc && !doux && actif !== 2) abimer(elan);
   if(choc) tr.v *= 0.8;
 }
+let dernierContact = 0;
+function abimer(elan){            // un choc trop rapide abîme le véhicule ; rester appuyé contre un obstacle ne compte qu'une fois
+  const t = performance.now(), nouveau = t - dernierContact > 500; dernierContact = t;
+  if(!nouveau || elan <= CHOC_SANS_DEGAT) return;
+  const avant = S.vie[actif]; if(avant <= 0) return;
+  S.vie[actif] = Math.max(0, Math.round(avant - (elan - CHOC_SANS_DEGAT + 1)*DEGATS_PAR_CHOC)); majVie();
+  const quoi = actif === 0 ? "Ton tracteur" : "Ton abatteuse";
+  if(S.vie[actif] <= 0) dire("🛑 " + quoi + " est en panne ! Va en ville chez le marchand de machines pour la réparation.");
+  else if(S.vie[actif] < 30) dire("⚠️ " + quoi + " fume ! Fais réparer chez le marchand de machines, en ville.");
+  else dire("💥 Aïe ! Roule plus doucement près des obstacles.");
+}
+function forme(n){ return S.vie[n] <= 0 ? 0.25 : S.vie[n] < 30 ? 0.6 : 1; }     // un véhicule abîmé roule moins vite
 
 /* ================= les voitures sur la route ================= */
 const CIRCULATION = { attenteMini: 6, attenteMaxi: 18, vitesse: 13, maxi: 3 };   // secondes entre deux voitures, mètres par seconde
@@ -1915,7 +1949,7 @@ function avancer(dt){
   if(touches.g) volant = 1; if(touches.d) volant = -1;
   if(Math.abs(gaz) < 0.15) gaz = 0;
   if(tour){ gaz = 0; volant = 0; tr.v = 0; }      // sur un manège, on se laisse porter
-  const voulu = gaz * (actif===2 ? VITESSE_A_PIED : actif===1 ? S.reg.vitesse*VITESSE_ABATTEUSE : S.reg.vitesse) * (gaz<0 ? 0.5 : 1);
+  const voulu = gaz * (actif===2 ? VITESSE_A_PIED : (actif===1 ? S.reg.vitesse*VITESSE_ABATTEUSE : S.reg.vitesse)*forme(actif)) * (gaz<0 ? 0.5 : 1);
   if(actif===2) tr.cap += volant * 2.4 * dt;
   tr.v += (voulu - tr.v) * Math.min(1, dt*4);
   if(Math.abs(tr.v) > 0.05){
@@ -2010,7 +2044,7 @@ function filmer(dt, direct){
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); fumer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
@@ -2126,6 +2160,12 @@ function remplirMagasin(rayon){
   };
   if(rayon === "interim") CHAMPS.forEach((ch, f) => { if(S.champs[f]) posteOuvrier("👷 Ouvrier du champ n°" + (f+1), S.ouvriers.champs[f], v => { S.ouvriers.champs[f] = v; greve["champ"+f] = false; }); });
   if(rayon === "interim") posteOuvrier("🪓 Bûcheron pour la forêt", S.ouvriers.foret, v => { S.ouvriers.foret = v; greve.foret = false; });
+  if(rayon === "machines"){       // le mécanicien répare les véhicules, où qu'ils soient
+    ["le tracteur", "l'abatteuse"].forEach((nom, n) => {
+      if(S.vie[n] >= 100){ const p = document.createElement("p"); p.textContent = "🔧 " + (n ? "L'abatteuse" : "Le tracteur") + " est en parfait état."; r.append(p); return; }
+      r.append(ligneMagasin("🔧 Réparer " + nom + " (santé " + S.vie[n] + " %)", Math.max(1, Math.ceil((100 - S.vie[n])*PRIX_REPARATION)), false, () => { S.vie[n] = 100; majVie(); dire("🔧 Comme neuf ! Roule doucement près des obstacles."); }));
+    });
+  }
   if(rayon === "machines") r.append(ligneMagasin("🚛 Plus grande remorque ("+capacite(S)+" → "+(capacite(S)+15)+")", 60*(S.nivRemorque+1), S.nivRemorque>=5,
     () => { S.nivRemorque++; }));
 }
@@ -2400,7 +2440,7 @@ function brancher(lien){             // l'invité est relié au chef
 function entrerChezUnAmi(m){
   invite = true; reseau.moi = m.i; reseau.chef = nomPropre(m.chef); reseau.attente = []; reseau.seq = 0;
   if(tour) descendre();
-  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 };      // ce qu'on transporte reste chez soi
+  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = [100, 100];      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
   appliquerPhoto(m.s); toutRedessiner(); majAnimaux(); majEquipe();
   // chaque joueur a sa place dans la cour, pour ne pas arriver les uns sur les autres
   V[0].x = -5*m.i; V[0].z = DEMI+6; V[0].cap = 0; V[1].x = 49; V[1].z = 31 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
