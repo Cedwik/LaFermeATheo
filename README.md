@@ -14,6 +14,7 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Réglages de l'atelier : temps de coupe d'un arbre, temps de repousse des arbres, vitesse de pousse des cultures.
 - Jouer à plusieurs en ligne (atelier → « Jouer à plusieurs ») : un joueur crée la partie dans sa ferme et donne un code à 6 caractères, jusqu'à 4 joueurs dans la même ferme. Le chef accepte chaque arrivée. Les appareils se parlent directement (WebRTC, chiffré) ; la mise en relation passe par le service public PeerJS (0.peerjs.com). La sauvegarde d'un invité n'est jamais modifiée.
 - Barre de vie des véhicules : un choc rapide abîme le tracteur ou l'abatteuse ; sous 30 % il fume et ralentit, à 0 % il est en panne. Réparation en ville, chez le marchand de machines.
+- Essence : le réservoir du tracteur et de l'abatteuse baisse très lentement en roulant (un plein dure près d'une demi-heure). Deux pompes, à la sortie de la ferme et en ville : on roule dans le rond bleu pour faire le plein (25 pièces le plein complet).
 - Le hangar à foin (dessin de Théo), à côté de la scierie le long de la route : on dépose les ballots dans le rond rouge avec la remorque, il en garde 200. Les animaux en mangent 1 chacun par jour et donnent alors deux fois plus vite ; à pied dans le rond rouge, on revend le foin (15 pièces le ballot).
 - Acheter d'autres champs, des vaches et des moutons.
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.

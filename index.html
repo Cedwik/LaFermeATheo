@@ -22,8 +22,11 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #hud span.b{background:#fffaf0d9;border-radius:10px;padding:4px 7px;flex-shrink:0}
 #hud #nom{flex-shrink:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #hud #multiHud{pointer-events:auto;cursor:pointer}
-#vie{position:fixed;top:94px;right:8px;width:132px;height:18px;border-radius:9px;background:#fffaf0d9;border:2px solid #fffaf0;overflow:hidden;pointer-events:none}
-#vie.cache{display:none}
+#vie{position:fixed;top:142px;left:8px;width:118px;height:18px;border-radius:9px;background:#fffaf0d9;border:2px solid #fffaf0;overflow:hidden;pointer-events:none}
+#vie.cache,#essence.cache{display:none}
+#essence{position:fixed;top:164px;left:8px;width:118px;height:18px;border-radius:9px;background:#fffaf0d9;border:2px solid #fffaf0;overflow:hidden;pointer-events:none}
+#essenceBarre{position:absolute;left:0;top:0;bottom:0;width:100%;background:#3a8fe0;transition:width .2s}
+#essenceTexte{position:absolute;inset:0;text-align:center;font-size:12px;line-height:14px;color:#33291c}
 #vieBarre{position:absolute;left:0;top:0;bottom:0;width:100%;background:#35b85a;transition:width .2s}
 #vieTexte{position:absolute;inset:0;text-align:center;font-size:12px;line-height:14px;color:#33291c}
 #msg{position:fixed;top:94px;left:0;right:0;text-align:center;font-size:15px;font-weight:600;pointer-events:none}
@@ -32,6 +35,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 <canvas id="vue"></canvas>
 <div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b" id="horloge">☀️ J1 6h</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="multiHud" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
 <div id="vie" title="Santé du véhicule"><span id="vieBarre"></span><b id="vieTexte"></b></div>
+<div id="essence" title="Essence du véhicule"><span id="essenceBarre"></span><b id="essenceTexte"></b></div>
 <div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
 
 <style>
@@ -212,6 +216,8 @@ const PLACE_BETAILLERE = 4; // animaux que la bétaillère peut transporter
 const CHOC_SANS_DEGAT = 3;   // en dessous de cette vitesse (mètres par seconde), un choc n'abîme rien
 const DEGATS_PAR_CHOC = 2.5; // plus c'est grand, plus les chocs abîment vite les véhicules
 const PRIX_REPARATION = 0.5; // pièces par point de vie à réparer
+const MINUTES_PLEIN = 25;    // minutes de conduite à fond avant que le réservoir soit vide (plus c'est grand, plus l'essence baisse lentement)
+const PRIX_ESSENCE = 0.25;   // pièces par point d'essence : un plein complet coûte 25 pièces
 const PLACE_FOIN = 200;      // ballots que le hangar à foin peut garder
 const PRIX_FOIN = 15;        // pièces par ballot vendu depuis le hangar à foin (mieux payé qu'au silo)
 const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
@@ -233,6 +239,7 @@ function etatNeuf(){
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, paille: 0, foin: 0, nourris: 0,
+    essence: [100, 100],                                     // le réservoir du tracteur et de l'abatteuse, de 0 à 100
     vie: [100, 100],                                         // la santé du tracteur et de l'abatteuse, de 0 à 100
     betail: { vache: 0, mouton: 0 },                         // les animaux achetés, encore dans la bétaillère
     arbres: [],                                              // où en est chaque arbre de la forêt : 1 = adulte, 0 = tout juste coupé
@@ -272,6 +279,7 @@ function charger(){
     if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
     if(d.betail && typeof d.betail==="object"){ s.betail.vache = Math.floor(num(d.betail.vache,0,PLACE_BETAILLERE,0)); s.betail.mouton = Math.floor(num(d.betail.mouton,0,PLACE_BETAILLERE-s.betail.vache,0)); }
+    if(Array.isArray(d.essence)) s.essence = [num(d.essence[0],0,100,100), num(d.essence[1],0,100,100)];
     if(Array.isArray(d.vie)) s.vie = [Math.round(num(d.vie[0],0,100,100)), Math.round(num(d.vie[1],0,100,100))];
     if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 400).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
@@ -297,6 +305,10 @@ function majVie(){             // la barre de vie du véhicule qu'on conduit
   $("vie").classList.toggle("cache", actif === 2);
   $("vieBarre").style.width = v + "%"; $("vieBarre").style.background = v > 60 ? "#35b85a" : v > 30 ? "#f0a024" : "#d8343a";
   $("vieTexte").textContent = v <= 0 ? "🛑 en panne" : "🔧 " + v + " %";
+  const e = actif === 2 ? 100 : Math.ceil(S.essence[actif]);
+  $("essence").classList.toggle("cache", actif === 2);
+  $("essenceBarre").style.width = e + "%"; $("essenceBarre").style.background = e > 15 ? "#3a8fe0" : "#d8343a";
+  $("essenceTexte").textContent = e <= 0 ? "⛽ réservoir vide" : "⛽ " + e + " %";
 }
 function majHud(){
   majVie();
@@ -664,6 +676,33 @@ const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["SCIERIE"
 enseigne.position.set(0, 5.9, -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
 const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
 zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
+
+// les pompes à essence : une à la sortie de la ferme, une en ville. On roule dans le rond pour faire le plein.
+const POMPES = [ { x: -21, z: 46, px: -25.2, pz: 46 }, { x: -143.6, z: 70, px: -139.6, pz: 70 } ];
+for(const p of POMPES){
+  const g = new THREE.Group(); g.position.set(p.px, 0, p.pz); scene.add(g); ronds.push({ x: p.px, z: p.pz, r: 1.3 });
+  bloc(2.6,0.25,3.4, mat(0x9aa0a6), 0,0.12,0, g);                                              // le socle
+  bloc(1.1,1.9,0.8, mat(0xd8343a), 0,1.2,0, g); bloc(1.15,0.5,0.85, mat(0xf4f1e6), 0,2.35,0, g);   // la pompe
+  bloc(0.7,0.45,0.06, mat(0x22303c), 0,1.75,p.x > p.px ? -0.0 : 0, g).position.x = p.x > p.px ? 0.56 : -0.56;
+  bloc(0.12,1.0,0.12, mat(0x22303c), p.x > p.px ? 0.62 : -0.62, 1.0, 0.25, g);                 // le tuyau
+  for(const z of [-1.5, 1.5]) bloc(0.18,3.6,0.18, mat(0x3c4650), 0,1.8,z, g);
+  bloc(3.6,0.2,3.8, mat(0xf4f1e6), 0,3.7,0, g);                                                // le petit toit
+  const m = texte(["ESSENCE", "plein = " + Math.round(100*PRIX_ESSENCE) + " pièces"]);
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.7), m); a.position.set(0, 4.75, 0.06); g.add(a);
+  const b = new THREE.Mesh(a.geometry, m); b.position.set(0, 4.75, -0.06); b.rotation.y = Math.PI; g.add(b);
+  bloc(3.6,1.9,0.1, mat(0x3c4650), 0,4.75,0, g);
+  g.rotation.y = Math.PI/2;                                                                     // les panneaux regardent le chemin
+  const rond = new THREE.Mesh(new THREE.RingGeometry(2.7,3.2,28), new THREE.MeshBasicMaterial({ color: 0x3a8fe0 }));
+  rond.rotation.x = -Math.PI/2; rond.position.set(p.x, 0.06, p.z); scene.add(rond);
+}
+function faireLePlein(){
+  const manque = 100 - S.essence[actif]; let points = manque;
+  if(S.argent < Math.ceil(manque*PRIX_ESSENCE)) points = Math.floor(S.argent/PRIX_ESSENCE);
+  if(points < 1){ dire("⛽ Pas assez de pièces pour l'essence. Vends quelque chose au silo d'abord."); return; }
+  const prix = Math.ceil(points*PRIX_ESSENCE);
+  S.argent -= prix; S.essence[actif] = Math.min(100, S.essence[actif] + points); majHud(); sauver();
+  dire(points >= manque ? "⛽ Le plein est fait ! −" + prix + " 💰" : "⛽ Un peu d'essence, avec les pièces qu'il restait. −" + prix + " 💰");
+}
 
 // le hangar à foin, dessiné par Théo : trois murs, une entrée, et un rond rouge de dépose devant
 const FOIN = { x: 58.5, z: 42, l: 34, p: 10 };             // centre, longueur, profondeur
@@ -1088,7 +1127,7 @@ function abimer(elan){            // un choc trop rapide abîme le véhicule ; r
   else if(S.vie[actif] < 30) dire("⚠️ " + quoi + " fume ! Fais réparer chez le marchand de machines, en ville.");
   else dire("💥 Aïe ! Roule plus doucement près des obstacles.");
 }
-function forme(n){ return S.vie[n] <= 0 ? 0.25 : S.vie[n] < 30 ? 0.6 : 1; }     // un véhicule abîmé roule moins vite
+function forme(n){ return S.vie[n] <= 0 || S.essence[n] <= 0 ? 0.25 : S.vie[n] < 30 ? 0.6 : 1; }     // un véhicule abîmé ou sans essence roule moins vite
 
 /* ================= les voitures sur la route ================= */
 const CIRCULATION = { attenteMini: 6, attenteMaxi: 18, vitesse: 13, maxi: 3 };   // secondes entre deux voitures, mètres par seconde
@@ -1880,6 +1919,7 @@ function scier(dt){
 }
 function travailler(){
   if(actif===2) return;   // à pied, on ne travaille pas
+  for(const p of POMPES) if(S.essence[actif] < 95 && Math.hypot(tr.x-p.x, tr.z-p.z) < 3.2){ faireLePlein(); return; }
   if(actif===1){ couper(); return; }
   for(const b of BAIES) if(b.k!==outil && Math.hypot(tr.x-b.rx, tr.z-b.rz) < 2){
     atteler(b.k); dire("Outil attelé : " + OUTILS[b.k].nom + " !"); return;
@@ -1958,6 +1998,12 @@ function avancer(dt){
     tr.x = Math.max(-214, Math.min(116, tr.x - Math.sin(tr.cap)*tr.v*dt));
     tr.z = Math.max(-96, Math.min(tr.x < -112 ? 186 : 99, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
+    if(actif !== 2 && S.essence[actif] > 0){        // l'essence baisse très lentement, seulement quand on roule
+      const avant = Math.ceil(S.essence[actif]);
+      S.essence[actif] = Math.max(0, S.essence[actif] - dt*100/(MINUTES_PLEIN*60)*Math.min(1, Math.abs(tr.v)/S.reg.vitesse));
+      const apres = Math.ceil(S.essence[actif]);
+      if(apres !== avant){ majVie(); if(apres === 15) dire("⛽ Il reste peu d'essence. Passe à la pompe : à la sortie de la ferme ou en ville."); if(apres === 0) dire("⛽ Réservoir vide ! Le moteur tourne au ralenti. Va doucement jusqu'à une pompe."); }
+    }
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
   }
@@ -2440,7 +2486,7 @@ function brancher(lien){             // l'invité est relié au chef
 function entrerChezUnAmi(m){
   invite = true; reseau.moi = m.i; reseau.chef = nomPropre(m.chef); reseau.attente = []; reseau.seq = 0;
   if(tour) descendre();
-  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = [100, 100];      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
+  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = [100, 100]; S.essence = [100, 100];      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
   appliquerPhoto(m.s); toutRedessiner(); majAnimaux(); majEquipe();
   // chaque joueur a sa place dans la cour, pour ne pas arriver les uns sur les autres
   V[0].x = -5*m.i; V[0].z = DEMI+6; V[0].cap = 0; V[1].x = 49; V[1].z = 31 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
