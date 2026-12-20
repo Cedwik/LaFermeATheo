@@ -9,6 +9,8 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 
 - Conduire le tracteur : labourer, semer, récolter, vendre au silo.
 - Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque.
+- Le parc de Théo, derrière le parking agrandi de la ville : grande roue, carrousel et montagnes russes qui tournent, piscine avec un grand toboggan (on patauge dedans), plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. On y entre à pied.
+- Réglages de l'atelier : temps de coupe d'un arbre, temps de repousse des arbres, vitesse de pousse des cultures.
 - Le hangar à foin (dessin de Théo), à côté de la scierie le long de la route : on dépose les ballots dans le rond rouge avec la remorque, il en garde 100. Les animaux en mangent 1 chacun par jour et donnent alors deux fois plus vite ; à pied dans le rond rouge, on revend le foin (15 pièces le ballot).
 - Acheter d'autres champs, des vaches et des moutons.
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.

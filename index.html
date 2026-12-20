@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Un hangar à foin garde jusqu'à cent ballots, pour nourrir les animaux et les revendre. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Une ville au bout de la route, avec parking, où l'on entre à pied dans les bâtiments : boutiques de graines, machines et animaux, agences d'intérim et des terrains, boulangerie, café, poste de police, mairie et hôpital. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Un hangar à foin garde jusqu'à cent ballots, pour nourrir les animaux et les revendre. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Derrière la ville, le parc de Théo : une grande roue, un carrousel et des montagnes russes qui tournent, une piscine avec un grand toboggan où l'on patauge, et une plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. Une ville au bout de la route, avec un grand parking, où l'on entre à pied dans les bâtiments : boutiques de graines, machines et animaux, agences d'intérim et des terrains, boulangerie, café, poste de police, mairie et hôpital. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -399,7 +399,7 @@ function relief(x, z){
   const VALLONS = 0.6;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ROUTE_Z = 58;                        // la route passe ici, derrière la ferme
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 66, 34, 50));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 66, 34, 50), ecart(-214, -116, 98, 188));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const masque = doux(loin/14) * doux((Math.abs(z-ROUTE_Z)-6)/10);
   if(masque === 0) return 0;
@@ -1246,18 +1246,18 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     const d = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), matiereSol); d.rotation.x = -Math.PI/2; d.position.set((x0+x1)/2, y || 0.03, (z0+z1)/2); d.receiveShadow = true; scene.add(d);
   };
   dalle(-208, -80, 36, 54.5, matiere("#b9b2a3", 26)); dalle(-146.5, -80, 61.5, 80, matiere("#b9b2a3", 14));
-  dalle(-153.5, -146.5, 20, 96, matiere("#4b4e54", 4), 0.035);
+  dalle(-153.5, -146.5, 20, 117.8, matiere("#4b4e54", 4), 0.035);
   piece(new THREE.CylinderGeometry(2.3,2.5,0.7,20), mat(0x9aa0a6), -181,0.35,50.4, scene); piece(new THREE.CylinderGeometry(2.0,2.0,0.1,20), mat(0x58a8e0), -181,0.68,50.4, scene);
   piece(new THREE.CylinderGeometry(0.3,0.4,1.6,10), mat(0x9aa0a6), -181,0.8,50.4, scene); piece(gBoule, mat(0x58a8e0), -181,1.75,50.4, scene).scale.setScalar(0.4); ronds.push({ x: -181, z: 50.4, r: 2.5 });
 
   // le parking : des places tracées au sol, quelques voitures déjà garées
-  const PARKING = { x0: -203, x1: -159, z0: 62, z1: 93 };
-  { const c = document.createElement("canvas"); c.width = 704; c.height = 496; const x = c.getContext("2d");
-    x.fillStyle = "#565b62"; x.fillRect(0,0,704,496);
-    for(let n=0;n<6000;n++){ x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.06)"; x.fillRect(Math.random()*704, Math.random()*496, 2, 2); }
-    const versX = wx => (wx-PARKING.x0)/(PARKING.x1-PARKING.x0)*704, versY = wz => (wz-PARKING.z0)/(PARKING.z1-PARKING.z0)*496;
+  const PARKING = { x0: -203, x1: -159, z0: 62, z1: 114 };
+  { const c = document.createElement("canvas"); c.width = 704; c.height = 832; const x = c.getContext("2d");
+    x.fillStyle = "#565b62"; x.fillRect(0,0,704,832);
+    for(let n=0;n<10000;n++){ x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.06)"; x.fillRect(Math.random()*704, Math.random()*832, 2, 2); }
+    const versX = wx => (wx-PARKING.x0)/(PARKING.x1-PARKING.x0)*704, versY = wz => (wz-PARKING.z0)/(PARKING.z1-PARKING.z0)*832;
     x.fillStyle = "#f2f2ee";
-    for(const [za, zb] of [[64.5, 71], [85, 91.5]]) for(let n=0;n<=10;n++) x.fillRect(versX(-201+n*3.4)-2, versY(za), 4, versY(zb)-versY(za));
+    for(const [za, zb] of [[64.5, 71], [85, 91.5], [91.5, 98], [105.5, 112]]) for(let n=0;n<=10;n++) x.fillRect(versX(-201+n*3.4)-2, versY(za), 4, versY(zb)-versY(za));
     dalle(PARKING.x0, PARKING.x1, PARKING.z0, PARKING.z1, new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c) }), 0.035); }
   const voitureGaree = (nom, x, z, tour) => {
     const d = VOITURES && VOITURES[nom]; if(!d || !Array.isArray(d.corps)) return;
@@ -1265,9 +1265,10 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     for(const r of d.roues){ const gr = new THREE.Group(); gr.position.fromArray(r.pivot); assembler(r.pieces, gr); g.add(gr); }
     g.position.set(x, 0.04, z); g.rotation.y = tour; scene.add(g); ronds.push({ x, z, r: 1.7 });
   };
-  const place = (rangee, n) => [-201 + 3.4*(n+0.5), rangee ? 88.25 : 67.75];
+  const place = (rangee, n) => [-201 + 3.4*(n+0.5), [67.75, 88.25, 94.75, 108.75][rangee]];
   voitureGaree("berline bleue", ...place(0, 1), 0); voitureGaree("4x4", ...place(0, 6), Math.PI);
   voitureGaree("petite voiture", ...place(1, 3), Math.PI); voitureGaree("sportive blanche", ...place(1, 8), 0);
+  voitureGaree("4x4", ...place(2, 2), 0); voitureGaree("berline bleue", ...place(3, 5), 0); voitureGaree("petite voiture", ...place(3, 9), Math.PI);
   voitureGaree("police", -159.5, 49.5, Math.PI/2);                       // la voiture de police, devant le poste
   { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");    // le panneau « P »
     x.fillStyle = "#1f5fbf"; x.fillRect(0,0,128,128); x.strokeStyle = "#fff"; x.lineWidth = 8; x.strokeRect(6,6,116,116);
@@ -1282,7 +1283,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
   if(DECOR) for(const [x,z,n] of [[-86.5,39,1],[-128.9,38.5,2],[-139,63.5,3],[-94.5,77,2],[-108,78,1],[-122,77.5,3],[-173.3,38.5,3],[-189.4,38.5,1],[-206.5,64,2],[-206.5,91,1],[-156.5,95.5,3],[-143,22,2],[-160,21.5,1]]){ poserDecor("arbre"+n, x, z, x); ronds.push({ x, z, r: 0.6 }); }
   for(const x of [-87,-101,-115,-129,-143,-158,-173.5,-189.5,-205.5]) lampadaire(x, 52.8);
   for(const x of [-94,-108,-122,-136]) lampadaire(x, 63.2);
-  lampadaire(-205, 78); lampadaire(-157.5, 91);
+  lampadaire(-205, 78); lampadaire(-157.5, 91); lampadaire(-205, 103); lampadaire(-157.5, 110);
   // les panneaux : le nom aux deux entrées de la ville, et la direction à la sortie de la ferme
   const panneauRoute = (x, z, tour, lignes, l, h) => {
     const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = tour; scene.add(p);
@@ -1292,6 +1293,182 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
   };
   panneauRoute(-77.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(-210.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5);
   panneauRoute(-23.5, 52.6, Math.PI, ["← " + NOM_VILLE, "les magasins"], 5, 2.5);
+}
+
+/* ================= le parc de Théo : parc d'attractions, piscine et plaine de jeux ================= */
+// Au sud de la ville, juste derrière le parking. On se gare et on y entre à pied par les deux portails.
+const PARC = { x0: -210, x1: -120, z0: 118, z1: 184 };
+const BASSIN = { x0: -152, x1: -130, z0: 128, z1: 146 };          // la piscine
+function dansPiscine(x, z){ return x > BASSIN.x0 && x < BASSIN.x1 && z > BASSIN.z0 && z < BASSIN.z1; }
+const pt = (x, y, z) => new THREE.Vector3(x, y, z);
+function tige(a, b, r, m, parent){        // un tube entre deux points
+  const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
+  o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.clone().normalize());
+  o.castShadow = true; (parent || scene).add(o); return o;
+}
+const mBarriere = mat(0xf4f1e6);
+function cloture(x0, x1, z0, z1, portes){   // une barrière basse autour d'un rectangle ; portes = [milieu, largeur] sur le côté nord
+  const cote = (ax, az, bx, bz, porte) => {
+    const l = Math.abs(bx-ax) || 0.3, p = Math.abs(bz-az) || 0.3, x = (ax+bx)/2, z = (az+bz)/2;
+    if(porte){ murs.push({ x, z, l, p, pieton: true }); return; }
+    murs.push({ x, z, l, p, bas: true });
+    for(const h of [0.45, 0.95]) bloc(Math.max(l, 0.1), 0.1, Math.max(p, 0.1), mBarriere, x, h, z);
+    const n = Math.max(1, Math.round(Math.max(l, p)/5));
+    for(let k=0;k<=n;k++) bloc(0.2, 1.2, 0.2, mBarriere, ax+(bx-ax)*k/n, 0.6, az+(bz-az)*k/n);
+  };
+  let x = x0;
+  for(const [m, l] of (portes || []).slice().sort((a,b) => a[0]-b[0])){ cote(x, z0, m-l/2, z0); cote(m-l/2, z0, m+l/2, z0, true); x = m+l/2; }
+  cote(x, z0, x1, z0); cote(x0, z1, x1, z1); cote(x0, z0, x0, z1); cote(x1, z0, x1, z1);
+}
+const grandeRoue = new THREE.Group(), manege = new THREE.Group(), nacelles = [], chevaux = [], wagons = [], balancoires = [];
+let railGrand8 = null, longueurGrand8 = 1;
+{
+  const sol = (x0, x1, z0, z1, m, y) => { const d = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), m); d.rotation.x = -Math.PI/2; d.position.set((x0+x1)/2, y || 0.03, (z0+z1)/2); d.receiveShadow = true; scene.add(d); return d; };
+  const mAcier = mat(0xcfd6dd), mRouge = mat(0xd8343a), mJaune = mat(0xf2c21c), mBleu = mat(0x2a7de1), mVert = mat(0x38a852), mViolet = mat(0x8e4fc4), mOrange = mat(0xf08a24), mBoisParc = mat(0x9b6b3d), mSombre = mat(0x3c4650);
+  const COULEURS = [mRouge, mJaune, mBleu, mVert, mViolet, mOrange];
+  sol(PARC.x0, PARC.x1, PARC.z0, PARC.z1, matiere("#d8cdaa", 30));                               // l'allée de gravier clair
+  sol(-184, -178, 114, 118, matiere("#d8cdaa", 3));                                              // le petit chemin depuis le parking
+  cloture(PARC.x0, PARC.x1, PARC.z0, PARC.z1, [[-181, 6], [-150, 7]]);
+  const portail = (x, lignes) => {                                                                // un portail avec le nom du parc
+    for(const c of [-1, 1]){ bloc(0.5, 5, 0.5, mRouge, x+c*3.6, 2.5, PARC.z0); ronds.push({ x: x+c*3.6, z: PARC.z0, r: 0.4 }); }
+    const m = texte(lignes), a = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.2), m); a.position.set(x, 5.2, PARC.z0-0.3); a.rotation.y = Math.PI; scene.add(a);
+    const d = new THREE.Mesh(a.geometry, m); d.position.set(x, 5.2, PARC.z0+0.3); scene.add(d);
+    bloc(7.8, 2.4, 0.4, mJaune, x, 5.2, PARC.z0);
+  };
+  portail(-181, ["PARC DE THÉO"]); portail(-150, ["PISCINE", "PLAINE DE JEUX"]);
+  const pancarte = (x, z, tour, lignes) => {
+    const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = tour; scene.add(p); ronds.push({ x, z, r: 0.3 });
+    bloc(0.2, 2.6, 0.2, mSombre, 0, 1.3, 0, p);
+    const m = texte(lignes), a = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), m); a.position.set(0, 3.2, 0.14); p.add(a);
+    const d = new THREE.Mesh(a.geometry, m); d.position.set(0, 3.2, -0.14); d.rotation.y = Math.PI; p.add(d);
+  };
+
+  // ---- la grande roue ----
+  const RX = -196, RY = 13, RZ = 134, RR = 11;
+  grandeRoue.position.set(RX, RY, RZ); scene.add(grandeRoue);
+  for(const z of [-1.3, 1.3]){ const c = new THREE.Mesh(new THREE.TorusGeometry(RR, 0.2, 6, 48), mRouge); c.position.z = z; grandeRoue.add(c);
+    const c2 = new THREE.Mesh(new THREE.TorusGeometry(RR*0.55, 0.12, 6, 36), mJaune); c2.position.z = z; grandeRoue.add(c2); }
+  for(let n=0;n<12;n++){
+    const a = n*Math.PI/6, x = Math.cos(a)*RR, y = Math.sin(a)*RR;
+    for(const z of [-1.3, 1.3]) tige(pt(0,0,z), pt(x,y,z), 0.09, mAcier, grandeRoue);
+    tige(pt(x,y,-1.3), pt(x,y,1.3), 0.1, mAcier, grandeRoue);
+    const g = new THREE.Group(); g.position.set(x, y, 0); grandeRoue.add(g); nacelles.push(g);       // la nacelle reste toujours droite
+    bloc(1.7, 1.1, 1.9, COULEURS[n%6], 0, -1.45, 0, g); bloc(1.9, 0.14, 2.1, mAcier, 0, -0.35, 0, g);
+    for(const [px, pz] of [[-0.75,-0.85],[0.75,-0.85],[-0.75,0.85],[0.75,0.85]]) bloc(0.08, 0.6, 0.08, mAcier, px, -0.65, pz, g);
+  }
+  tige(pt(RX, RY, RZ-2.6), pt(RX, RY, RZ+2.6), 0.45, mSombre);
+  for(const cx of [-1, 1]) for(const cz of [-1, 1]){ tige(pt(RX+cx*7, 0, RZ+cz*2.9), pt(RX, RY, RZ+cz*2.2), 0.32, mBleu); ronds.push({ x: RX+cx*7, z: RZ+cz*2.9, r: 0.5 }); }
+  bloc(9, 0.5, 5, mat(0x8d99a6), RX, 0.25, RZ); murs.push({ x: RX, z: RZ, l: 12, p: 5.2 });
+  pancarte(RX+9.5, RZ-7, Math.PI, ["GRANDE", "ROUE"]);
+
+  // ---- le carrousel ----
+  const CX = -172, CZ = 136;
+  manege.position.set(CX, 0, CZ); scene.add(manege); ronds.push({ x: CX, z: CZ, r: 5.3 });
+  piece(new THREE.CylinderGeometry(5, 5.2, 0.4, 28), mRouge, 0, 0.2, 0, manege);
+  piece(new THREE.CylinderGeometry(0.45, 0.45, 4.6, 12), mJaune, 0, 2.7, 0, manege);
+  piece(new THREE.CylinderGeometry(5.5, 5.5, 0.5, 28, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2c21c, side: THREE.DoubleSide }), 0, 4.75, 0, manege);
+  piece(new THREE.ConeGeometry(5.6, 2.2, 28), mRouge, 0, 6.1, 0, manege); piece(gBoule, mJaune, 0, 7.4, 0, manege).scale.setScalar(0.35);
+  for(let n=0;n<8;n++){
+    const a = n*Math.PI/4, g = new THREE.Group(); g.position.set(Math.cos(a)*3.7, 1.5, Math.sin(a)*3.7); g.rotation.y = -a; manege.add(g); chevaux.push(g);
+    const robe = n%2 ? mat(0xfafafa) : mat(0x9b6b3d);
+    bloc(0.5, 0.6, 1.3, robe, 0, 0, 0, g); bloc(0.34, 0.75, 0.4, robe, 0, 0.5, -0.62, g); bloc(0.3, 0.3, 0.55, robe, 0, 0.75, -0.95, g);
+    bloc(0.16, 0.7, 0.16, robe, 0, -0.6, -0.42, g); bloc(0.16, 0.7, 0.16, robe, 0, -0.6, 0.42, g); bloc(0.54, 0.16, 0.5, COULEURS[n%6], 0, 0.34, 0.05, g);
+    piece(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), mAcier, 0, 1.1, 0.1, g);
+  }
+  pancarte(CX+6.5, CZ-6.5, Math.PI, ["CARROUSEL"]);
+
+  // ---- les montagnes russes ----
+  railGrand8 = new THREE.CatmullRomCurve3([[-168,1.5,159],[-180,1.5,159],[-192,5,159],[-202,11,161],[-206,12,168],[-203,9,175],[-194,3,178],[-186,7,177],[-178,2.5,178],[-170,5,176],[-165,4,170],[-164,2,163]].map(p => pt(p[0], p[1], p[2])), true);
+  longueurGrand8 = railGrand8.getLength();
+  { const rail = new THREE.Mesh(new THREE.TubeGeometry(railGrand8, 220, 0.24, 6, true), mRouge); rail.castShadow = true; scene.add(rail); }
+  for(let n=0;n<26;n++){ const p = railGrand8.getPointAt(n/26); if(p.y > 0.9) tige(pt(p.x, 0, p.z), pt(p.x, p.y-0.2, p.z), 0.14, mAcier); }
+  for(let n=0;n<4;n++){ const w = new THREE.Group(); scene.add(w); wagons.push(w);
+    bloc(1.1, 0.7, 1.7, COULEURS[(n+2)%6], 0, 0.6, 0, w); bloc(1.0, 0.5, 0.2, mSombre, 0, 1.0, 0.75, w); }
+  bloc(12, 0.3, 3.4, mBoisParc, -174, 0.8, 156.4); bloc(12, 0.2, 0.3, mAcier, -174, 4.2, 155); for(const x of [-179.6, -168.4]) bloc(0.3, 4.2, 0.3, mAcier, x, 2.1, 155);   // le quai de départ
+  bloc(12.4, 0.25, 6.6, mBleu, -174, 4.4, 157.7); for(const x of [-179.6, -168.4]) bloc(0.3, 4.2, 0.3, mAcier, x, 2.1, 160.6);
+  cloture(-208.6, -161.6, 153.4, 181.6);
+  pancarte(-160.4, 151.6, Math.PI, ["MONTAGNES", "RUSSES"]);
+
+  // ---- la piscine et son GRAND toboggan ----
+  sol(-157, -123, 121, 151, matiere("#ece6d6", 14), 0.045);                                      // le carrelage
+  { const eau = new THREE.Mesh(new THREE.PlaneGeometry(BASSIN.x1-BASSIN.x0, BASSIN.z1-BASSIN.z0), new THREE.MeshLambertMaterial({ color: 0x3fb4e6, transparent: true, opacity: 0.86 }));
+    eau.rotation.x = -Math.PI/2; eau.position.set((BASSIN.x0+BASSIN.x1)/2, 0.09, (BASSIN.z0+BASSIN.z1)/2); scene.add(eau);
+    const fond = sol(BASSIN.x0, BASSIN.x1, BASSIN.z0, BASSIN.z1, mat(0x8fdcf5), 0.06); fond.receiveShadow = false;
+    const mBord = mat(0xffffff), lx = BASSIN.x1-BASSIN.x0, lz = BASSIN.z1-BASSIN.z0, mx = (BASSIN.x0+BASSIN.x1)/2, mz = (BASSIN.z0+BASSIN.z1)/2;
+    bloc(lx+1.2, 0.14, 0.6, mBord, mx, 0.07, BASSIN.z0-0.3); bloc(lx+1.2, 0.14, 0.6, mBord, mx, 0.07, BASSIN.z1+0.3);
+    bloc(0.6, 0.14, lz, mBord, BASSIN.x0-0.3, 0.07, mz); bloc(0.6, 0.14, lz, mBord, BASSIN.x1+0.3, 0.07, mz); }
+  { const TX = -132, TZ = 125.2, HAUT = 11.5, AX = -132, AZ = 130.2, R = 5;                      // la tour, puis le tube qui tourne autour du poteau
+    const pts = []; for(let k=0;k<=42;k++){ const a = -Math.PI/2 + k/42*Math.PI*3.5; pts.push(pt(AX+Math.cos(a)*R, HAUT - (HAUT-1.0)*k/42, AZ+Math.sin(a)*R)); }
+    pts.push(pt(-138.6, 0.55, 133.2), pt(-141.5, 0.3, 136.5));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.85, 10, false), new THREE.MeshLambertMaterial({ color: 0xf2c21c, side: THREE.DoubleSide })); tube.castShadow = true; scene.add(tube);
+    piece(new THREE.CylinderGeometry(0.4, 0.5, HAUT, 12), mBleu, AX, HAUT/2, AZ, scene); ronds.push({ x: AX, z: AZ, r: 0.7 });
+    for(let k=4;k<42;k+=5){ const a = -Math.PI/2 + k/42*Math.PI*3.5, y = HAUT - (HAUT-1.0)*k/42; tige(pt(AX, y-0.9, AZ), pt(AX+Math.cos(a)*R, y-0.9, AZ+Math.sin(a)*R), 0.1, mBleu); }
+    for(const [dx, dz] of [[-1.5,-1.5],[1.5,-1.5],[-1.5,1.5],[1.5,1.5]]) bloc(0.3, HAUT+2.4, 0.3, mBleu, TX+dx, (HAUT+2.4)/2, TZ-1.6+dz);
+    bloc(3.4, 0.3, 3.4, mBoisParc, TX, HAUT-1.0, TZ-1.6); piece(new THREE.ConeGeometry(2.9, 1.8, 4), mRouge, TX, HAUT+3.3, TZ-1.6, scene).rotation.y = Math.PI/4;
+    for(let n=0;n<4;n++){ const y0 = n*(HAUT-1)/4, sens = n%2 ? -1 : 1;                          // l'escalier en zigzag
+      tige(pt(TX-1.2*sens, y0+0.15, TZ-3.3), pt(TX+1.2*sens, y0+(HAUT-1)/4+0.15, TZ-3.3), 0.16, mBoisParc); }
+    murs.push({ x: TX, z: TZ-1.7, l: 3.6, p: 3.8 });
+    for(const [x, z, m] of [[-155, 131, mRouge], [-155, 137, mBleu], [-155, 143, mVert]]){       // des transats et des parasols
+      bloc(0.9, 0.25, 2.1, m, x, 0.35, z); bloc(0.9, 0.7, 0.2, m, x, 0.7, z-1.0);
+      piece(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), mAcier, x+1.1, 1.3, z-0.6, scene); piece(new THREE.ConeGeometry(1.5, 0.6, 12), m, x+1.1, 2.7, z-0.6, scene);
+    }
+    pancarte(-143, 122.6, Math.PI, ["PISCINE"]);
+  }
+
+  // ---- la plaine de jeux ----
+  sol(-157, -123, 154, 182, matiere("#8fce73", 12), 0.045);                                      // un sol souple, vert
+  { const sx = -148, sz = 161;                                                                    // le bac à sable
+    sol(sx-3.5, sx+3.5, sz-3.5, sz+3.5, matiere("#ecd9a0", 4), 0.07);
+    bloc(7.4, 0.35, 0.3, mBoisParc, sx, 0.17, sz-3.6); bloc(7.4, 0.35, 0.3, mBoisParc, sx, 0.17, sz+3.6); bloc(0.3, 0.35, 7.4, mBoisParc, sx-3.6, 0.17, sz); bloc(0.3, 0.35, 7.4, mBoisParc, sx+3.6, 0.17, sz);
+    piece(new THREE.CylinderGeometry(0.28, 0.2, 0.4, 10), mRouge, sx+1.2, 0.27, sz-0.8, scene); piece(new THREE.ConeGeometry(0.7, 0.6, 10), mat(0xe2c98a), sx-1, 0.37, sz+1, scene); }
+  { const x = -132, z = 161, H = 2.3;                                                             // le toboggan, avec sa cabane au départ
+    for(const [dx, dz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) bloc(0.22, H+1.7, 0.22, mBoisParc, x+dx, (H+1.7)/2, z+dz);
+    bloc(2.4, 0.2, 2.4, mBoisParc, x, H, z);
+    bloc(2.2, 1.2, 0.12, mJaune, x, H+0.7, z-1.05); bloc(2.2, 1.2, 0.12, mJaune, x, H+0.7, z+1.05); bloc(0.12, 1.2, 2.2, mJaune, x+1.05, H+0.7, z);   // les murs de la cabane
+    piece(new THREE.ConeGeometry(2.1, 1.3, 4), mRouge, x, H+2.35, z, scene).rotation.y = Math.PI/4;
+    const glisse = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 1.1), mBleu); glisse.position.set(x-3.35, H/2+0.1, z); glisse.rotation.z = Math.atan2(H-0.2, 4.7); glisse.castShadow = true; scene.add(glisse);
+    for(const c of [-0.6, 0.6]) tige(pt(x-1.05, H+0.45, z+c), pt(x-5.75, 0.6, z+c), 0.07, mRouge);
+    for(const c of [-0.45, 0.45]) tige(pt(x+1.2, H+0.9, z+c), pt(x+2.5, 0, z+c), 0.07, mBoisParc);                                                     // l'échelle
+    for(let n=1;n<6;n++) tige(pt(x+2.5-n*0.21, n*0.5, z-0.45), pt(x+2.5-n*0.21, n*0.5, z+0.45), 0.05, mBoisParc);
+    ronds.push({ x, z, r: 1.7 }); murs.push({ x: x-3.4, z, l: 4.4, p: 1.1, bas: true }); }
+  { const x = -147, z = 174;                                                                      // les anneaux pour se déplacer en se balançant
+    for(const c of [-3.4, 3.4]){ tige(pt(x+c, 0, z-0.9), pt(x+c, 2.9, z), 0.1, mBleu); tige(pt(x+c, 0, z+0.9), pt(x+c, 2.9, z), 0.1, mBleu); ronds.push({ x: x+c, z, r: 0.5 }); }
+    tige(pt(x-3.4, 2.9, z), pt(x+3.4, 2.9, z), 0.09, mBleu);
+    for(let n=0;n<7;n++){ const ax = x-2.7+n*0.9; tige(pt(ax, 2.9, z), pt(ax, 2.35, z), 0.025, mAcier);
+      const a = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 14), COULEURS[n%6]); a.position.set(ax, 2.16, z); a.rotation.y = Math.PI/2; scene.add(a); } }
+  { const x = -132, z = 174;                                                                      // la balançoire
+    for(const c of [-2.4, 2.4]){ tige(pt(x+c, 0, z-1.2), pt(x+c, 3.1, z), 0.1, mRouge); tige(pt(x+c, 0, z+1.2), pt(x+c, 3.1, z), 0.1, mRouge); ronds.push({ x: x+c, z, r: 0.5 }); }
+    tige(pt(x-2.4, 3.1, z), pt(x+2.4, 3.1, z), 0.1, mRouge);
+    for(const c of [-1, 1]){ const g = new THREE.Group(); g.position.set(x+c*1.05, 3.1, z); scene.add(g); balancoires.push(g);
+      for(const d of [-0.32, 0.32]) tige(pt(d, 0, 0), pt(d, -2.4, 0), 0.025, mAcier, g);
+      bloc(0.85, 0.08, 0.34, c<0 ? mJaune : mVert, 0, -2.4, 0, g); } }
+  pancarte(-140, 155.6, Math.PI, ["PLAINE", "DE JEUX"]);
+  for(const [x, z] of [[-186, 120.5], [-145, 120.5], [-158.5, 152.5], [-158.5, 180], [-122.5, 152.5], [-184, 151]]) lampadaire(x, z);
+}
+let tempsParc = 0, tourGrand8 = 0, parcVu = false, portailVu = false, ploufVu = false;
+function animerParc(dt){
+  if(!(dt > 0)) return;           // jamais de temps à l'envers : le train sortirait de ses rails
+  tempsParc += dt;
+  grandeRoue.rotation.z += dt*0.22; for(const g of nacelles) g.rotation.z = -grandeRoue.rotation.z;         // la grande grandeRoue tourne, les nacelles restent droites
+  manege.rotation.y -= dt*0.7; chevaux.forEach((g, n) => { g.position.y = 1.5 + Math.sin(tempsParc*2.2 + n*1.6)*0.35; });
+  const tete = railGrand8.getPointAt(tourGrand8);                                                 // le train va plus vite en bas des descentes
+  tourGrand8 = (tourGrand8 + dt*Math.max(3, 5 + 1.3*(12-tete.y))/longueurGrand8) % 1; if(!(tourGrand8 >= 0 && tourGrand8 < 1)) tourGrand8 = 0;
+  wagons.forEach((w, n) => {
+    const u = (tourGrand8 - n*2.1/longueurGrand8 + 1) % 1, p = railGrand8.getPointAt(u), q = railGrand8.getPointAt((u+0.004) % 1);
+    w.position.copy(p); w.lookAt(q); w.rotateY(Math.PI);
+  });
+  balancoires.forEach((g, n) => { g.rotation.x = Math.sin(tempsParc*2.1 + n*1.3)*0.55; });
+}
+function visiterParc(){
+  const dedans = tr.x > PARC.x0 && tr.x < PARC.x1 && tr.z > PARC.z0 && tr.z < PARC.z1;
+  if(dedans && !parcVu){ parcVu = true; dire("🎡 Bienvenue au parc de Théo ! Grande roue, carrousel, montagnes russes, piscine et plaine de jeux."); }
+  if(!dedans && tr.z < PARC.z0-12) parcVu = false;
+  const pres = tr.z > PARC.z0-6 && tr.z < PARC.z0 && tr.x > PARC.x0 && tr.x < PARC.x1;
+  if(actif !== 2 && pres && !portailVu){ portailVu = true; dire("🅿️ Le parc se visite à pied : gare-toi au parking et descends !"); }
+  if(!pres) portailVu = false;
+  const eau = actif === 2 && dansPiscine(tr.x, tr.z);
+  if(eau && !ploufVu){ ploufVu = true; dire("🏊 Plouf ! L'eau est bonne."); }
+  if(!eau) ploufVu = false;
 }
 let rayonCourant = "graines";
 function batimentAutour(){       // le bâtiment dans lequel se trouve le fermier (ou rien)
@@ -1615,7 +1792,7 @@ function avancer(dt){
     if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
     else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
     tr.x = Math.max(-214, Math.min(116, tr.x - Math.sin(tr.cap)*tr.v*dt));
-    tr.z = Math.max(-96, Math.min(99, tr.z - Math.cos(tr.cap)*tr.v*dt));
+    tr.z = Math.max(-96, Math.min(tr.x < -112 ? 186 : 99, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
@@ -1625,7 +1802,7 @@ function avancer(dt){
     saut.y += saut.vy*dt; saut.vy -= 22*dt;
     if(saut.y <= 0){ saut.y = 0; saut.vy = 0; }
   }
-  tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y : 0), tr.z); tr.g.rotation.y = tr.cap;
+  tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y - (dansPiscine(tr.x, tr.z) && saut.y < 0.3 ? 0.8 : 0) : 0), tr.z); tr.g.rotation.y = tr.cap;
   if(actif!==2){     // le véhicule se penche dans les montées et les descentes
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
@@ -1702,7 +1879,7 @@ function filmer(dt, direct){
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); circuler(dt); travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); animerParc(dt); circuler(dt); travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
