@@ -8,7 +8,8 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 ## Ce qu'on peut faire
 
 - Conduire le tracteur : labourer, semer, récolter, vendre au silo.
-- Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque.
+- Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque, bétaillère.
+- La bétaillère : il faut venir avec elle au marché aux animaux de la ville ; les animaux achetés montent dedans (4 places) et on les ramène au cercle bleu de l'enclos.
 - Le parc de Théo, derrière le parking agrandi de la ville : grande roue, carrousel et montagnes russes qui tournent, piscine avec un grand toboggan (on patauge dedans), plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. On y entre à pied, et on marche dans un rond vert pour monter : tour de grande roue, carrousel, montagnes russes, glissade dans le grand toboggan, toboggan de la cabane, anneaux, balançoire.
 - Réglages de l'atelier : temps de coupe d'un arbre, temps de repousse des arbres, vitesse de pousse des cultures.
 - Jouer à plusieurs en ligne (atelier → « Jouer à plusieurs ») : un joueur crée la partie dans sa ferme et donne un code à 6 caractères, jusqu'à 4 joueurs dans la même ferme. Le chef accepte chaque arrivée. Les appareils se parlent directement (WebRTC, chiffré) ; la mise en relation passe par le service public PeerJS (0.peerjs.com). La sauvegarde d'un invité n'est jamais modifiée.
