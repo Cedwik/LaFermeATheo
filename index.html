@@ -222,6 +222,7 @@ function etatNeuf(){
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, paille: 0, foin: 0, nourris: 0,
+    arbres: [],                                              // où en est chaque arbre de la forêt : 1 = adulte, 0 = tout juste coupé
     jour: 1, heure: 0.12,                                    // heure : 0 = lever du soleil, 1 = lever du lendemain
     ouvriers: { champs: CHAMPS.map(() => false), foret: false },
     dessin: ""
@@ -257,6 +258,7 @@ function charger(){
     s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
     if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
+    if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 400).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
     if(Array.isArray(d.cases) && d.cases.length<=s.cases.length){
       d.cases.forEach((c,i)=>{
@@ -270,7 +272,7 @@ function charger(){
   return s;
 }
 let invite = false;      // true quand on joue dans la ferme d'un ami : on ne touche alors jamais à sa propre sauvegarde
-function sauver(){ if(invite) return; try{ localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
+function sauver(){ if(invite) return; try{ S.arbres = foret.map(a => Math.round(a.age*100)/100); localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
 let S = charger();
 let actif = 0;   // 0 = tracteur, 1 = abatteuse, 2 = à pied
 
@@ -628,6 +630,7 @@ const foret = [];
     foret.push({ x, z, g, sorte, age: 1 });   // age 1 = arbre adulte
   }
 }
+foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n]; });     // les arbres coupés avant de quitter le jeu le sont toujours
 // la scierie, où on vend le bois
 const SCIERIE = { x: 30, z: 20 };
 const scierie = new THREE.Group(); scierie.position.set(SCIERIE.x, 0, SCIERIE.z+8); scene.add(scierie);
@@ -2490,7 +2493,7 @@ $("rZero").addEventListener("click", e => {
   if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  tour = null; tourY = 0; S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
 toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majFoin(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
