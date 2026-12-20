@@ -2109,7 +2109,7 @@ function photoFerme(){
     nm: S.reg.nom, a: S.argent, c: S.cases.map(codeCase).join(""), t: pousses,
     ch: S.champs.map(b => b ? 1 : 0), cu: S.cultures.slice(), an: [S.vache, S.mouton, S.lait, S.laine], f: [S.foin, S.nourris],
     h: [S.jour, Math.round(S.heure*10000)/10000], o: [S.ouvriers.champs.map(b => b ? 1 : 0), S.ouvriers.foret ? 1 : 0],
-    b: S.ballots.map(b => [arrondi(b.x), arrondi(b.z)]), cm: S.camion, nv: S.nivRemorque,
+    b: S.ballots.map(b => [b.x, b.z]), cm: S.camion,          // les positions exactes : c'est à elles qu'on reconnaît un ballot nv: S.nivRemorque,
     ar: foret.map(a => a.age >= 1 ? "z" : String.fromCharCode(97 + Math.max(0, Math.min(24, Math.floor(a.age*25))))).join(""),
     r: [S.reg.pousse, S.reg.journee, S.reg.nuit ? 1 : 0, S.reg.coupe, S.reg.repousse]
   };
@@ -2199,8 +2199,8 @@ function appliquerDelta(d){          // le chef l'applique à sa ferme ; l'invit
   if(Array.isArray(d.o)) for(const e of d.o) if(Array.isArray(e) && estEntier(e[0], 0, CHAMPS.length-1)) S.ouvriers.champs[e[0]] = e[1] === 1;
   if(d.of === 0 || d.of === 1) S.ouvriers.foret = d.of === 1;
   if(Array.isArray(d.b) && Array.isArray(d.b[0]) && Array.isArray(d.b[1])){
-    for(const e of d.b[1]) if(Array.isArray(e)){ const n = S.ballots.findIndex(q => q.x === e[0] && q.z === e[1]); if(n >= 0) S.ballots.splice(n, 1); }
-    for(const e of d.b[0]) if(Array.isArray(e) && estNombre(e[0], -70, 70) && estNombre(e[1], -70, 70) && S.ballots.length < 40 && !S.ballots.some(q => q.x === e[0] && q.z === e[1])) S.ballots.push({ x: e[0], z: e[1] });
+    for(const e of d.b[1]) if(Array.isArray(e)){ const n = S.ballots.findIndex(q => Math.abs(q.x - e[0]) < 0.05 && Math.abs(q.z - e[1]) < 0.05); if(n >= 0) S.ballots.splice(n, 1); }
+    for(const e of d.b[0]) if(Array.isArray(e) && estNombre(e[0], -70, 70) && estNombre(e[1], -70, 70) && S.ballots.length < 40 && !S.ballots.some(q => Math.abs(q.x - e[0]) < 0.05 && Math.abs(q.z - e[1]) < 0.05)) S.ballots.push({ x: e[0], z: e[1] });
   }
   if(estEntier(d.cm, -PLACE_CAMION, PLACE_CAMION)) S.camion = Math.max(0, Math.min(PLACE_CAMION, S.camion + d.cm));
   if(Array.isArray(d.ar) && d.ar.length <= foret.length) for(const n of d.ar) if(estEntier(n, 0, foret.length-1)) foret[n].age = 0;
@@ -2321,7 +2321,11 @@ function brancher(lien){             // l'invité est relié au chef
     if(m.t === "refus"){ etatMulti(m.r === "plein" ? "La partie est complète (4 joueurs)." : "Le chef de la ferme a dit non."); arreterReseau(); }
     else if(m.t === "bienvenue" && !invite && estEntier(m.i, 1, MAX_JOUEURS-1)) entrerChezUnAmi(m);
     else if(!invite) return;
-    else if(m.t === "e"){ if(estEntier(m.ack, 0, 1e9)) reseau.attente = reseau.attente.filter(d => d.n > m.ack); appliquerPhoto(m.s); }
+    else if(m.t === "e"){
+      envoyerMonTravail();                // d'abord ce qu'on vient de faire, sinon la photo l'effacerait (un ballot ramassé reviendrait)
+      if(estEntier(m.ack, 0, 1e9)) reseau.attente = reseau.attente.filter(d => d.n > m.ack);
+      appliquerPhoto(m.s);
+    }
     else if(m.t === "p"){
       if(Array.isArray(m.j) && m.j.length <= MAX_JOUEURS){ const vus = []; for(const j of m.j){ recevoirJoueur(j); if(j && estEntier(j.i, 0, 3)) vus.push(j.i); } for(const id of [...autres.keys()]) if(!vus.includes(id)) retirerAutre(id); majMulti(); }
       if(Array.isArray(m.cam) && estNombre(m.cam[0], -400, 400) && estNombre(m.cam[1], -400, 400) && estNombre(m.cam[2], -100, 100)){
@@ -2354,6 +2358,7 @@ function entrerChezUnAmi(m){
   majMulti();
 }
 
+function envoyerMonTravail(){ if(!reseau.base) return; const d = calculerDelta(); if(d){ d.n = ++reseau.seq; reseau.attente.push(d); envoyer(reseau.lien, d); } }
 // ---- les messages réguliers ----
 function ticReseau(){
   reseau.tic++;
@@ -2370,7 +2375,7 @@ function ticReseau(){
     for(const a of [...autres.values()]) if(maintenant - a.vu > 8000 && !reseau.liens.some(q => q.ok && q.id === a.id)) retirerAutre(a.id);
   } else if(invite){
     envoyer(reseau.lien, { t: "p", j: monEtat() });
-    if(reseau.tic % 2 === 0 && reseau.base){ const d = calculerDelta(); if(d){ d.n = ++reseau.seq; reseau.attente.push(d); envoyer(reseau.lien, d); } }
+    if(reseau.tic % 2 === 0) envoyerMonTravail();
   }
 }
 
