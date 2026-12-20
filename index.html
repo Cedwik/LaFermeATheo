@@ -932,7 +932,8 @@ V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
 const VITESSE_A_PIED = 5;   // mètres par seconde
 const FORCE_SAUT = 7.5;     // plus c'est grand, plus le fermier saute haut
 const saut = { y: 0, vy: 0 };
-function sauter(){ if(actif===2 && saut.y===0 && !document.querySelector(".voile.ouvert")) saut.vy = FORCE_SAUT; }
+function sauter(){ if(tour){ if(tour.m.type !== "glisse" && tour.m.type !== "toboggan"){ descendre(); dire("Tu es descendu."); } return; }
+  if(actif===2 && saut.y===0 && !document.querySelector(".voile.ouvert")) saut.vy = FORCE_SAUT; }
 const NOMS = ["🚜 Tracteur", "🌲 Abatteuse"];
 let tr = V[0], proche = -1;  // proche = le véhicule juste à côté du fermier
 
@@ -1301,6 +1302,16 @@ const PARC = { x0: -210, x1: -120, z0: 118, z1: 184 };
 const BASSIN = { x0: -152, x1: -130, z0: 128, z1: 146 };          // la piscine
 function dansPiscine(x, z){ return x > BASSIN.x0 && x < BASSIN.x1 && z > BASSIN.z0 && z < BASSIN.z1; }
 const pt = (x, y, z) => new THREE.Vector3(x, y, z);
+// Les jeux où le fermier peut monter : x, z = le rond vert où l'on marche pour commencer ; sx, sz = où l'on redescend
+const MANEGES = [
+  { type: "roue",       x: -196,   z: 129.4, dit: "🎡 En route pour un tour de grande roue !" },
+  { type: "carrousel",  x: -172,   z: 129.2, dit: "🎠 Hue ! Deux tours de carrousel." },
+  { type: "grand8",     x: -174,   z: 151.6, dit: "🎢 Accroche-toi !" },
+  { type: "glisse",     x: -135.8, z: 123.6, sx: -141.5, sz: 137.2, dit: "🛝 Tout en haut… et c'est parti pour la grande glissade !" },
+  { type: "toboggan",   x: -128.6, z: 161,   sx: -138.9, sz: 161, dit: "🛝 On grimpe dans la cabane…" },
+  { type: "anneaux",    x: -151.7, z: 174,   sx: -142.2, sz: 174, dit: "🐒 D'un anneau à l'autre !" },
+  { type: "balancoire", x: -133.05, z: 170.6, dit: "Et hop, on se balance !" }
+];
 function tige(a, b, r, m, parent){        // un tube entre deux points
   const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
   o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.clone().normalize());
@@ -1321,7 +1332,7 @@ function cloture(x0, x1, z0, z1, portes){   // une barrière basse autour d'un r
   cote(x, z0, x1, z0); cote(x0, z1, x1, z1); cote(x0, z0, x0, z1); cote(x1, z0, x1, z1);
 }
 const grandeRoue = new THREE.Group(), manege = new THREE.Group(), nacelles = [], chevaux = [], wagons = [], balancoires = [];
-let railGrand8 = null, longueurGrand8 = 1;
+let railGrand8 = null, longueurGrand8 = 1, glissePiscine = null;
 {
   const sol = (x0, x1, z0, z1, m, y) => { const d = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), m); d.rotation.x = -Math.PI/2; d.position.set((x0+x1)/2, y || 0.03, (z0+z1)/2); d.receiveShadow = true; scene.add(d); return d; };
   const mAcier = mat(0xcfd6dd), mRouge = mat(0xd8343a), mJaune = mat(0xf2c21c), mBleu = mat(0x2a7de1), mVert = mat(0x38a852), mViolet = mat(0x8e4fc4), mOrange = mat(0xf08a24), mBoisParc = mat(0x9b6b3d), mSombre = mat(0x3c4650);
@@ -1369,7 +1380,7 @@ let railGrand8 = null, longueurGrand8 = 1;
   piece(new THREE.CylinderGeometry(5.5, 5.5, 0.5, 28, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2c21c, side: THREE.DoubleSide }), 0, 4.75, 0, manege);
   piece(new THREE.ConeGeometry(5.6, 2.2, 28), mRouge, 0, 6.1, 0, manege); piece(gBoule, mJaune, 0, 7.4, 0, manege).scale.setScalar(0.35);
   for(let n=0;n<8;n++){
-    const a = n*Math.PI/4, g = new THREE.Group(); g.position.set(Math.cos(a)*3.7, 1.5, Math.sin(a)*3.7); g.rotation.y = -a; manege.add(g); chevaux.push(g);
+    const a = n*Math.PI/4, g = new THREE.Group(); g.position.set(Math.cos(a)*3.7, 1.5, Math.sin(a)*3.7); g.rotation.y = Math.PI - a; manege.add(g); chevaux.push(g);   // le nez dans le sens où le carrousel tourne
     const robe = n%2 ? mat(0xfafafa) : mat(0x9b6b3d);
     bloc(0.5, 0.6, 1.3, robe, 0, 0, 0, g); bloc(0.34, 0.75, 0.4, robe, 0, 0.5, -0.62, g); bloc(0.3, 0.3, 0.55, robe, 0, 0.75, -0.95, g);
     bloc(0.16, 0.7, 0.16, robe, 0, -0.6, -0.42, g); bloc(0.16, 0.7, 0.16, robe, 0, -0.6, 0.42, g); bloc(0.54, 0.16, 0.5, COULEURS[n%6], 0, 0.34, 0.05, g);
@@ -1400,7 +1411,8 @@ let railGrand8 = null, longueurGrand8 = 1;
   { const TX = -132, TZ = 125.2, HAUT = 11.5, AX = -132, AZ = 130.2, R = 5;                      // la tour, puis le tube qui tourne autour du poteau
     const pts = []; for(let k=0;k<=42;k++){ const a = -Math.PI/2 + k/42*Math.PI*3.5; pts.push(pt(AX+Math.cos(a)*R, HAUT - (HAUT-1.0)*k/42, AZ+Math.sin(a)*R)); }
     pts.push(pt(-138.6, 0.55, 133.2), pt(-141.5, 0.3, 136.5));
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.85, 10, false), new THREE.MeshLambertMaterial({ color: 0xf2c21c, side: THREE.DoubleSide })); tube.castShadow = true; scene.add(tube);
+    glissePiscine = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(glissePiscine, 150, 0.85, 10, false), new THREE.MeshLambertMaterial({ color: 0xf2c21c, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })); tube.castShadow = true; scene.add(tube);
     piece(new THREE.CylinderGeometry(0.4, 0.5, HAUT, 12), mBleu, AX, HAUT/2, AZ, scene); ronds.push({ x: AX, z: AZ, r: 0.7 });
     for(let k=4;k<42;k+=5){ const a = -Math.PI/2 + k/42*Math.PI*3.5, y = HAUT - (HAUT-1.0)*k/42; tige(pt(AX, y-0.9, AZ), pt(AX+Math.cos(a)*R, y-0.9, AZ+Math.sin(a)*R), 0.1, mBleu); }
     for(const [dx, dz] of [[-1.5,-1.5],[1.5,-1.5],[-1.5,1.5],[1.5,1.5]]) bloc(0.3, HAUT+2.4, 0.3, mBleu, TX+dx, (HAUT+2.4)/2, TZ-1.6+dz);
@@ -1444,6 +1456,50 @@ let railGrand8 = null, longueurGrand8 = 1;
       bloc(0.85, 0.08, 0.34, c<0 ? mJaune : mVert, 0, -2.4, 0, g); } }
   pancarte(-140, 155.6, Math.PI, ["PLAINE", "DE JEUX"]);
   for(const [x, z] of [[-186, 120.5], [-145, 120.5], [-158.5, 152.5], [-158.5, 180], [-122.5, 152.5], [-184, 151]]) lampadaire(x, z);
+  for(const m of MANEGES){ const r = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.25, 24), new THREE.MeshBasicMaterial({ color: 0x2fd06a })); r.rotation.x = -Math.PI/2; r.position.set(m.x, 0.1, m.z); scene.add(r); }
+}
+let tour = null, tourY = 0;       // le jeu sur lequel le fermier est monté, et sa hauteur au-dessus du sol
+const vTour = new THREE.Vector3(), HAUT_Y = new THREE.Vector3(0, 1, 0);
+function monter(m){
+  tour = { m, t: 0, reste: 0, parti: false, u: 0 }; tr.v = 0; saut.y = saut.vy = 0;
+  if(m.type === "carrousel"){ let mieux = 1e9; chevaux.forEach((g, n) => { g.getWorldPosition(vTour); const d = Math.hypot(vTour.x-m.x, vTour.z-m.z); if(d < mieux){ mieux = d; tour.n = n; } }); tour.reste = Math.PI*4; tour.parti = true; }
+  if(m.type === "roue" || m.type === "grand8") dire(m.type === "roue" ? "⏳ Une nacelle arrive…" : "⏳ Le train arrive…"); else dire(m.dit);
+}
+function descendre(){
+  const m = tour.m; tour = null; tourY = 0;
+  tr.x = m.sx === undefined ? m.x : m.sx; tr.z = m.sz === undefined ? m.z : m.sz; tr.v = 0; m.vu = true;
+  tr.g.rotation.set(0, tr.cap, 0);
+}
+function faireTour(dt){          // place le fermier sur le manège, image après image
+  const T = tour, m = T.m, p = vTour; let cap = tr.cap, penche = 0, fini = false, couche = null;
+  T.t += dt; p.set(tr.x, 0, tr.z);
+  if(m.type === "roue"){
+    if(!T.parti){ for(let n=0;n<12;n++){ const a = grandeRoue.rotation.z + n*Math.PI/6; if(Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.07){ T.n = n; T.parti = true; T.reste = Math.PI*2; dire(m.dit); } } }
+    if(T.parti){ nacelles[T.n].getWorldPosition(p); p.y -= 1.95; cap = 0; T.reste -= dt*0.22; fini = T.reste <= 0; }
+  } else if(m.type === "carrousel"){
+    chevaux[T.n].getWorldPosition(p); p.y -= 0.2; cap = manege.rotation.y + Math.PI - T.n*Math.PI/4; T.reste -= dt*0.7; fini = T.reste <= 0;
+  } else if(m.type === "grand8"){
+    if(!T.parti && tourGrand8 > 0.01 && tourGrand8 < 0.07){ T.parti = true; T.reste = 2; T.u = tourGrand8; dire(m.dit); }
+    if(T.parti){
+      T.reste -= (tourGrand8 - T.u + 1) % 1; T.u = tourGrand8;
+      p.copy(wagons[0].position); p.y += 0.5; const d = railGrand8.getTangentAt(tourGrand8); cap = Math.atan2(-d.x, -d.z); fini = T.reste <= 0;
+    }
+  } else if(m.type === "glisse"){
+    T.u = Math.min(1, T.u + dt*(0.07 + 0.16*T.u));
+    p.copy(glissePiscine.getPointAt(T.u)); p.y -= 0.4; const d = glissePiscine.getTangentAt(T.u); cap = Math.atan2(-d.x, -d.z); couche = d.negate(); fini = T.u >= 1;
+  } else if(m.type === "toboggan"){
+    const k = Math.max(0, (T.t-0.8)/1.5); cap = Math.PI/2;
+    if(k <= 0) p.set(-132.2, 2.4, 161); else p.set(-133.05 - 4.85*k*k, 2.55 - 2.25*k*k, 161);
+    if(k > 0) penche = -0.45; fini = k >= 1;
+  } else if(m.type === "anneaux"){
+    const k = T.t/7; p.set(-149.7 + 5.4*k, 0.3 + Math.abs(Math.sin(T.t*4.5))*0.15, 174); cap = -Math.PI/2; penche = Math.sin(T.t*4.5)*0.3; fini = k >= 1;
+  } else if(m.type === "balancoire"){
+    const a = balancoires[0].rotation.x; p.set(-133.05, 3.1 - 2.4*Math.cos(a) - 0.75, 174 - 2.4*Math.sin(a)); cap = 0; penche = a; fini = T.t >= 14;
+  }
+  tr.x = p.x; tr.z = p.z; tr.cap = cap; tourY = p.y; tr.v = 0;
+  tr.g.position.copy(p); tr.g.rotation.order = "YXZ";
+  if(couche) tr.g.quaternion.setFromUnitVectors(HAUT_Y, couche); else tr.g.rotation.set(penche, cap, 0);
+  if(fini){ descendre(); if(m.type !== "glisse") dire("C'était super ! On recommence ?"); }
 }
 let tempsParc = 0, tourGrand8 = 0, parcVu = false, portailVu = false, ploufVu = false;
 function animerParc(dt){
@@ -1466,7 +1522,11 @@ function visiterParc(){
   const pres = tr.z > PARC.z0-6 && tr.z < PARC.z0 && tr.x > PARC.x0 && tr.x < PARC.x1;
   if(actif !== 2 && pres && !portailVu){ portailVu = true; dire("🅿️ Le parc se visite à pied : gare-toi au parking et descends !"); }
   if(!pres) portailVu = false;
-  const eau = actif === 2 && dansPiscine(tr.x, tr.z);
+  for(const m of MANEGES){                                   // à pied dans un rond vert : on monte
+    const d = Math.hypot(tr.x-m.x, tr.z-m.z);
+    if(d > 2.6) m.vu = false; else if(actif === 2 && !tour && d < 1.1 && !m.vu){ m.vu = true; monter(m); }
+  }
+  const eau = actif === 2 && !tour && dansPiscine(tr.x, tr.z);
   if(eau && !ploufVu){ ploufVu = true; dire("🏊 Plouf ! L'eau est bonne."); }
   if(!eau) ploufVu = false;
 }
@@ -1785,6 +1845,7 @@ function avancer(dt){
   if(touches.h) gaz = 1; if(touches.b) gaz = -1;
   if(touches.g) volant = 1; if(touches.d) volant = -1;
   if(Math.abs(gaz) < 0.15) gaz = 0;
+  if(tour){ gaz = 0; volant = 0; tr.v = 0; }      // sur un manège, on se laisse porter
   const voulu = gaz * (actif===2 ? VITESSE_A_PIED : actif===1 ? S.reg.vitesse*VITESSE_ABATTEUSE : S.reg.vitesse) * (gaz<0 ? 0.5 : 1);
   if(actif===2) tr.cap += volant * 2.4 * dt;
   tr.v += (voulu - tr.v) * Math.min(1, dt*4);
@@ -1802,7 +1863,8 @@ function avancer(dt){
     saut.y += saut.vy*dt; saut.vy -= 22*dt;
     if(saut.y <= 0){ saut.y = 0; saut.vy = 0; }
   }
-  tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y - (dansPiscine(tr.x, tr.z) && saut.y < 0.3 ? 0.8 : 0) : 0), tr.z); tr.g.rotation.y = tr.cap;
+  if(tour && actif===2 && dt > 0) faireTour(dt);
+  else if(!tour){ tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y - (dansPiscine(tr.x, tr.z) && saut.y < 0.3 ? 0.8 : 0) : 0), tr.z); tr.g.rotation.y = tr.cap; }
   if(actif!==2){     // le véhicule se penche dans les montées et les descentes
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
@@ -1866,8 +1928,8 @@ function filmer(dt, direct){
   const but = cam.voulu;
   cam.tour = direct ? but : cam.tour + (but-cam.tour)*Math.min(1, dt*(cam.glisse ? 12 : 3));
   const angle = tr.cap + cam.tour, dx = Math.sin(angle), dz = Math.cos(angle);
-  const recul = (actif===2 ? 7 : 11) * cam.zoom;
-  const sol0 = relief(tr.x, tr.z);
+  const recul = (actif===2 ? 7 : 11) * cam.zoom * (tour ? 1.9 : 1);
+  const sol0 = relief(tr.x, tr.z) + (tour ? tourY : 0);
   place.set(tr.x + dx*recul, sol0 + (actif===2 ? 4.5 : 7) * cam.haut * cam.zoom, tr.z + dz*recul);
   if(direct) camera.position.copy(place); else camera.position.lerp(place, Math.min(1, dt*6));
   camera.position.y = Math.max(camera.position.y, relief(camera.position.x, camera.position.z) + 1.2);   // jamais sous la colline
@@ -2040,7 +2102,7 @@ let confirmeZero = false;
 $("rZero").addEventListener("click", e => {
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
 toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majFoin(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
