@@ -11,7 +11,8 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Changer d'outil au hangar : charrue, semoir, faucheuse, presse à ballots, remorque.
 - Le parc de Théo, derrière le parking agrandi de la ville : grande roue, carrousel et montagnes russes qui tournent, piscine avec un grand toboggan (on patauge dedans), plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. On y entre à pied, et on marche dans un rond vert pour monter : tour de grande roue, carrousel, montagnes russes, glissade dans le grand toboggan, toboggan de la cabane, anneaux, balançoire.
 - Réglages de l'atelier : temps de coupe d'un arbre, temps de repousse des arbres, vitesse de pousse des cultures.
-- Le hangar à foin (dessin de Théo), à côté de la scierie le long de la route : on dépose les ballots dans le rond rouge avec la remorque, il en garde 100. Les animaux en mangent 1 chacun par jour et donnent alors deux fois plus vite ; à pied dans le rond rouge, on revend le foin (15 pièces le ballot).
+- Jouer à plusieurs en ligne (atelier → « Jouer à plusieurs ») : un joueur crée la partie dans sa ferme et donne un code à 6 caractères, jusqu'à 4 joueurs dans la même ferme. Le chef accepte chaque arrivée. Les appareils se parlent directement (WebRTC, chiffré) ; la mise en relation passe par le service public PeerJS (0.peerjs.com). La sauvegarde d'un invité n'est jamais modifiée.
+- Le hangar à foin (dessin de Théo), à côté de la scierie le long de la route : on dépose les ballots dans le rond rouge avec la remorque, il en garde 200. Les animaux en mangent 1 chacun par jour et donnent alors deux fois plus vite ; à pied dans le rond rouge, on revend le foin (15 pièces le ballot).
 - Acheter d'autres champs, des vaches et des moutons.
 - Descendre du véhicule, marcher, sauter, monter dans l'abatteuse pour couper du bois.
 - Se promener dans un paysage vallonné et croiser les voitures sur la route derrière la ferme : elles s'arrêtent et klaxonnent si on bloque le passage.
@@ -38,3 +39,4 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
 - Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
 - Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermier, cultures) est dessiné par le code du jeu.
+- Bibliothèque PeerJS 1.5.5 (licence MIT, https://github.com/peers/peerjs), fichier `peerjs.min.js` fourni avec le jeu, version fixée.

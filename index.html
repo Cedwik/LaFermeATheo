@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La ferme de Théo 3D</title>
-<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Un hangar à foin garde jusqu'à cent ballots, pour nourrir les animaux et les revendre. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Derrière la ville, le parc de Théo : une grande roue, un carrousel et des montagnes russes qui tournent, une piscine avec un grand toboggan où l'on patauge, et une plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. Une ville au bout de la route, avec un grand parking, où l'on entre à pied dans les bâtiments : boutiques de graines, machines et animaux, agences d'intérim et des terrains, boulangerie, café, poste de police, mairie et hôpital. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
+<meta name="claude:search" content="Petit jeu de ferme en 3D, vue derrière le tracteur, jouable au doigt avec une manette à l'écran ou au clavier. On conduit pour labourer, semer, récolter puis vendre au silo, on achète de nouvelles cultures et d'autres champs au magasin, et on change de véhicule pour couper du bois en forêt avec une abatteuse. On peut jouer à plusieurs en ligne, jusqu'à quatre dans la même ferme, avec un code de partie. On peut descendre du véhicule, marcher à pied et sauter, en fermier ou en fermière. Un grand hangar range la charrue, le semoir, la faucheuse, la presse à ballots de paille et la remorque : on roule devant pour changer d'outil. Un grand hangar à foin garde jusqu'à deux cents ballots, pour nourrir les animaux et les revendre. Il y a une éolienne, un paysage vallonné et une route où passent des voitures qui s'arrêtent et klaxonnent si on bloque le passage. Un camion suit l'abatteuse dans la grande forêt et se charge de troncs. Derrière la ville, le parc de Théo : une grande roue, un carrousel et des montagnes russes qui tournent, une piscine avec un grand toboggan où l'on patauge, et une plaine de jeux avec bac à sable, toboggan à cabane, anneaux et balançoire. Une ville au bout de la route, avec un grand parking, où l'on entre à pied dans les bâtiments : boutiques de graines, machines et animaux, agences d'intérim et des terrains, boulangerie, café, poste de police, mairie et hôpital. Le jour et la nuit alternent, on peut dormir à la maison pour passer la nuit, et engager des ouvriers payés chaque matin, qui ne travaillent que le jour. On peut aussi acheter des vaches et des moutons qui donnent du lait et de la laine. Un atelier permet de changer la couleur, la vitesse et de coller son propre dessin sur le toit du tracteur et sur la grange. Genre : simulation agricole pour enfants, formes arrondies, style jouet.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 :root{--ink:#33291c;--panel:#fffaf0;--line:#c9b98f;--accent:#2f8a3c}
@@ -21,11 +21,12 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #hud{position:fixed;top:6px;left:6px;right:6px;display:flex;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;justify-content:space-between;gap:6px;font-weight:700;font-size:16px;pointer-events:none}
 #hud span.b{background:#fffaf0d9;border-radius:10px;padding:4px 7px;flex-shrink:0}
 #hud #nom{flex-shrink:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#hud #multiHud{pointer-events:auto;cursor:pointer}
 #msg{position:fixed;top:94px;left:0;right:0;text-align:center;font-size:15px;font-weight:600;pointer-events:none}
 #msg span{background:#fffaf0d9;border-radius:10px;padding:3px 10px;display:inline-block}
 </style>
 <canvas id="vue"></canvas>
-<div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b" id="horloge">☀️ J1 6h</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
+<div id="hud"><span class="b" id="nom">La ferme de Théo</span><span class="b" id="horloge">☀️ J1 6h</span><span class="b">💰 <span id="argent">0</span></span><span class="b" id="stock" hidden></span><span class="b" id="multiHud" hidden></span><span class="b" id="charge">🚜 0/0</span></div>
 <div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
 
 <style>
@@ -81,7 +82,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 #noir{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;z-index:6}
 #noir.ferme{opacity:1}
 #dodo .boite{text-align:center}
-#dodo .choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 </style>
 <div id="noir"></div>
 <div class="voile" id="dodo"><div class="boite">
@@ -90,8 +91,34 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <div class="choix"><button id="dodoOui" class="on">😴 Oui, au lit !</button><button id="dodoNon">Non, je reste</button></div>
 </div></div>
 
+<div class="voile" id="multi"><div class="boite">
+  <h2>👥 Jouer à plusieurs</h2>
+  <div id="multiAccueil">
+    <p>Jusqu'à 4 joueurs dans la même ferme, chacun sur son appareil. Il faut internet.</p>
+    <label class="reg" for="mNom">Ton prénom</label>
+    <input type="text" id="mNom" maxlength="12" autocomplete="off">
+    <button id="mCreer" style="margin-top:10px;width:100%">🏡 Créer une partie dans ma ferme</button>
+    <label class="reg" for="mCode">Ou entre le code d'un ami</label>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:6px"><input type="text" id="mCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:3px;font-weight:700"><button id="mRejoindre">Rejoindre</button></div>
+  </div>
+  <div id="multiPartie" hidden>
+    <p id="mTitre"></p>
+    <p id="mCodeAffiche" style="font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;margin:6px 0"></p>
+    <div id="mJoueurs"></div>
+    <button id="mQuitter" style="margin-top:10px;width:100%">Quitter la partie</button>
+  </div>
+  <p id="mEtat" style="font-weight:600;min-height:1.2em"></p>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
+<div class="voile" id="demande"><div class="boite" style="text-align:center">
+  <h2>👋 Quelqu'un frappe à la porte</h2>
+  <p id="demandeTexte"></p>
+  <div class="choix"><button id="demandeOui" class="on">Oui, entre !</button><button id="demandeNon">Non</button></div>
+</div></div>
+
 <div class="voile" id="atelier"><div class="boite">
   <h2>🔧 L'atelier de Théo</h2>
+  <button id="bMulti" style="width:100%;margin-bottom:6px">👥 Jouer à plusieurs</button>
   <label class="reg" for="rNom">Nom de la ferme</label>
   <input type="text" id="rNom" maxlength="24">
   <label class="reg">Mon personnage</label>
@@ -120,6 +147,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
 <!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
 <script src="tracteur-modele.js"></script>
 <!-- les modèles 3D du décor : arbres, brouette, éolienne (s'il manque, le jeu garde ses formes d'origine) -->
@@ -173,7 +201,7 @@ const ANIMAUX = {
 const PRIX_BALLOT = 12;      // pièces par ballot de paille vendu au silo
 const PAILLE_PAR_BALLOT = 3; // cases de paille qu'il faut pour faire un ballot
 const PLACE_REMORQUE = 8;   // ballots que la remorque peut porter
-const PLACE_FOIN = 100;      // ballots que le hangar à foin peut garder
+const PLACE_FOIN = 200;      // ballots que le hangar à foin peut garder
 const PRIX_FOIN = 15;        // pièces par ballot vendu depuis le hangar à foin (mieux payé qu'au silo)
 const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
 const MAX_ANIMAUX = 6;      // nombre maximum de chaque sorte
@@ -241,7 +269,8 @@ function charger(){
   }catch(e){}
   return s;
 }
-function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
+let invite = false;      // true quand on joue dans la ferme d'un ami : on ne touche alors jamais à sa propre sauvegarde
+function sauver(){ if(invite) return; try{ localStorage.setItem(CLE, JSON.stringify(S)); }catch(e){} }
 let S = charger();
 let actif = 0;   // 0 = tracteur, 1 = abatteuse, 2 = à pied
 
@@ -399,7 +428,7 @@ function relief(x, z){
   const VALLONS = 0.6;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ROUTE_Z = 58;                        // la route passe ici, derrière la ferme
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 66, 27, 50), ecart(-214, -116, 98, 188));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 80, 27, 50), ecart(-214, -116, 98, 188));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const masque = doux(loin/14) * doux((Math.abs(z-ROUTE_Z)-6)/10);
   if(masque === 0) return 0;
@@ -611,7 +640,7 @@ const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.Me
 zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
 
 // le hangar à foin, dessiné par Théo : trois murs, une entrée, et un rond rouge de dépose devant
-const FOIN = { x: 52.5, z: 42, l: 22, p: 10 };             // centre, longueur, profondeur
+const FOIN = { x: 58.5, z: 42, l: 34, p: 10 };             // centre, longueur, profondeur
 const DEPOSE = { x: FOIN.x - FOIN.l/2 - 5.5, z: FOIN.z };  // le rond rouge, devant l'entrée
 const pFoin = [texte(["HANGAR À FOIN", "0 / " + PLACE_FOIN]), texte(["HANGAR À FOIN", "0 / " + PLACE_FOIN])];
 const tasFoin = new THREE.InstancedMesh(gBallotFoin(), new THREE.MeshLambertMaterial({ color: 0xe3c552 }), PLACE_FOIN);
@@ -637,7 +666,7 @@ function gBallotFoin(){ return new THREE.CylinderGeometry(0.62,0.62,0.95,16); }
   bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z-2.2); bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z+2.2);
   const rond = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xe0202a }));
   rond.rotation.x = -Math.PI/2; rond.position.set(DEPOSE.x, 0.05, DEPOSE.z); scene.add(rond);
-  // les 100 places des ballots : on remplit depuis le fond, rangée après rangée, sur deux étages
+  // les 200 places des ballots : on remplit depuis le fond, rangée après rangée, sur deux étages
   const o = new THREE.Object3D(); o.rotation.x = Math.PI/2;
   for(let n=0;n<PLACE_FOIN;n++){
     o.position.set(x1 - 1.3 - Math.floor(n/10)*1.52, 0.66 + Math.floor(n%10/5)*1.26, FOIN.z + (n%5 - 2)*1.7);
@@ -650,6 +679,7 @@ function majFoin(){              // montre les ballots rangés et le compte sur 
   for(const m of pFoin) reecrire(m, ["HANGAR À FOIN", S.foin + " / " + PLACE_FOIN]);
 }
 function nourrir(){              // chaque animal mange un ballot par jour ; nourri, il donne deux fois plus vite
+  if(invite) return 0;
   const total = S.vache + S.mouton; S.nourris = Math.min(S.nourris, total);
   const mange = Math.min(total - S.nourris, S.foin);
   if(mange > 0){ S.foin -= mange; S.nourris += mange; majFoin(); }
@@ -733,7 +763,7 @@ function animer(dt){
     a.pas += dt*8; a.g.position.y = Math.abs(Math.sin(a.pas))*0.06;
   }
   let change = false;
-  for(const k in ANIMAUX){       // ils fabriquent du lait et de la laine
+  if(!invite) for(const k in ANIMAUX){       // ils fabriquent du lait et de la laine (chez un ami, c'est sa ferme qui compte)
     const A = ANIMAUX[k], p = A.produit;
     if(!S[k] || S[p] >= S[k]*RESERVE){ fabrique[p] = 0; continue; }
     fabrique[p] += dt*S[k]/A.temps*appetit();
@@ -978,6 +1008,7 @@ function collisions(){
   for(const v of trafic) rond(v.x, v.z, 1.7);          // les voitures de la route
   for(const o of equipe) rond(o.x, o.z, 1.5);          // les ouvriers et leurs machines
   rond(camion.x, camion.z, 1.9);                       // le camion de bois
+  for(const a of autres.values()){ rond(a.v[0], a.v[1], 1.4); rond(a.v[3], a.v[4], 1.4); if(a.actif === 2) rond(a.v[6], a.v[7], 0.45); }   // les autres joueurs
   for(const m of murs){
     if(m.bas && actif===2 && saut.y > 0.7) continue;      // on saute par-dessus la clôture
     if(m.pieton && actif===2) continue;                   // une porte : on y passe à pied, pas en véhicule
@@ -1133,6 +1164,7 @@ const PORTE_MAISON = { x: MAISON.x, z: MAISON.z - 4.6 };
 const faitNuit = () => S.reg.nuit && S.heure >= PART_DU_JOUR - 0.04;     // dès le coucher du soleil
 let dejaDemande = false;
 function porteMaison(){
+  if(invite) return;                                 // seul le chef de la ferme peut passer la nuit
   const d = Math.hypot(tr.x-PORTE_MAISON.x, tr.z-PORTE_MAISON.z);
   if(d > 5) dejaDemande = false;                     // il faut s'éloigner pour que la question revienne
   if(d > 2.2 || dejaDemande) return;
@@ -1822,11 +1854,12 @@ function travailler(){
   const k = S.cases[idx];
   if(outil==="labour" && (k.e==="herbe" || k.e==="paille")){ k.e="labour"; majCase(idx); }
   else if(outil==="presse" && k.e==="paille"){
+    // il ne peut pas y avoir plus de 40 ballots posés dans les champs : on le dit, et on garde la paille pour plus tard
+    if(S.ballots.length >= 40 && S.paille >= PAILLE_PAR_BALLOT-1){ dire("🟡 Il y a déjà 40 ballots dans les champs ! Ramasse-les avec la remorque avant d'en faire d'autres."); return; }
     k.e = "herbe"; majCase(idx); S.paille++;
     if(S.paille >= PAILLE_PAR_BALLOT){
-      S.paille = 0;
-      if(S.ballots.length < 40){ S.ballots.push({ x: mailles[idx].position.x, z: mailles[idx].position.z }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser."); }
-    }
+      S.paille = 0; S.ballots.push({ x: mailles[idx].position.x, z: mailles[idx].position.z }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser.");
+    } else dire("🟡 Paille ramassée : " + S.paille + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
   }
   else if(outil==="semis" && k.e==="labour"){
     const c = CULTURES[S.graine];
@@ -1941,7 +1974,8 @@ function filmer(dt, direct){
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); animerParc(dt); circuler(dt); travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
+  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
+  animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
@@ -2045,6 +2079,354 @@ function remplirMagasin(rayon){
 }
 $("bMagasin").addEventListener("click", () => { remplirMagasin("graines"); ouvrir("magasin"); });   // le bouton du haut ne vend que les graines ; le reste s'achète en ville
 
+
+/* ================= jouer à plusieurs ================= */
+// Un joueur (le chef) crée la partie dans sa ferme et donne son code. Les autres le rejoignent : ils voient et
+// modifient la même ferme. Les appareils se parlent directement (WebRTC, chiffré) ; la mise en relation passe
+// par le service public PeerJS. Tout ce qui arrive d'un autre appareil est vérifié avant d'être utilisé.
+const MAX_JOUEURS = 4, ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", PREFIXE_PARTIE = "fermetheo-";
+const reseau = { role: null, peer: null, liens: [], lien: null, code: "", moi: 0, nom: "", chef: "", seq: 0, attente: [], base: null, demandes: [], tic: 0, minuteur: 0 };
+const autres = new Map();          // les autres joueurs : numéro -> ce qu'on dessine d'eux
+const CLES_CULTURES = Object.keys(CULTURES), CLES_OUTILS = Object.keys(OUTILS);
+const estNombre = (v, min, max) => typeof v === "number" && isFinite(v) && v >= min && v <= max;
+const estEntier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const arrondi = v => Math.round(v*100)/100;
+function nomPropre(t){ const n = String(t == null ? "" : t).replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 12); return n || "Joueur"; }
+function codeCase(k){ return k.e === "pousse" ? String(CLES_CULTURES.indexOf(k.c)) : k.e === "labour" ? "l" : k.e === "paille" ? "p" : "h"; }
+function caseDuCode(c){
+  if(c === "h") return { e: "herbe", c: "" }; if(c === "l") return { e: "labour", c: "" }; if(c === "p") return { e: "paille", c: "" };
+  const n = typeof c === "string" && c.length === 1 ? c.charCodeAt(0) - 48 : -1;
+  return n >= 0 && n < CLES_CULTURES.length ? { e: "pousse", c: CLES_CULTURES[n] } : null;
+}
+function envoyer(lien, message){     // un message trop gros ne partirait pas : on ne l'envoie pas
+  try{ if(lien && lien.open && JSON.stringify(message).length < 15000) lien.send(message); }catch(e){}
+}
+
+// ---- la photo de la ferme, envoyée par le chef ----
+function photoFerme(){
+  const pousses = []; for(const k of S.cases) if(k.e === "pousse") pousses.push(Math.round(k.t*10)/10);
+  return {
+    nm: S.reg.nom, a: S.argent, c: S.cases.map(codeCase).join(""), t: pousses,
+    ch: S.champs.map(b => b ? 1 : 0), cu: S.cultures.slice(), an: [S.vache, S.mouton, S.lait, S.laine], f: [S.foin, S.nourris],
+    h: [S.jour, Math.round(S.heure*10000)/10000], o: [S.ouvriers.champs.map(b => b ? 1 : 0), S.ouvriers.foret ? 1 : 0],
+    b: S.ballots.map(b => [arrondi(b.x), arrondi(b.z)]), cm: S.camion, nv: S.nivRemorque,
+    ar: foret.map(a => a.age >= 1 ? "z" : String.fromCharCode(97 + Math.max(0, Math.min(24, Math.floor(a.age*25))))).join(""),
+    r: [S.reg.pousse, S.reg.journee, S.reg.nuit ? 1 : 0, S.reg.coupe, S.reg.repousse]
+  };
+}
+function partagee(){                 // ce que tous les joueurs ont en commun, pour repérer ce qu'on vient de changer
+  return { a: S.argent, c: S.cases.map(codeCase), an: [S.vache, S.mouton, S.lait, S.laine], f: S.foin, cu: S.cultures.slice(), ch: S.champs.slice(),
+    nv: S.nivRemorque, o: S.ouvriers.champs.slice(), of: S.ouvriers.foret, b: S.ballots.map(b => b.x + "," + b.z), cm: S.camion, ar: foret.map(a => a.age) };
+}
+function appliquerPhoto(p){          // chez un invité : la ferme du chef remplace ce qu'on voit (après vérification)
+  if(!p || typeof p !== "object") return;
+  const avant = { champs: S.champs.join(), betes: S.vache + "," + S.mouton, ouv: JSON.stringify(S.ouvriers), cm: S.camion, foin: S.foin, bal: S.ballots.length };
+  if(typeof p.nm === "string") S.reg.nom = p.nm.slice(0, 24);
+  if(estNombre(p.a, 0, 1e9)) S.argent = Math.floor(p.a);
+  if(typeof p.c === "string" && p.c.length === S.cases.length && Array.isArray(p.t)){
+    let n = 0;
+    for(let i=0;i<S.cases.length;i++){
+      const k = caseDuCode(p.c[i]); if(!k) continue;
+      const t = k.e === "pousse" ? p.t[n++] : 0, vieux = S.cases[i], change = vieux.e !== k.e || vieux.c !== k.c;
+      vieux.e = k.e; vieux.c = k.c; vieux.t = estNombre(t, 0, 1e5) ? t : 0;
+      if(change){ if(plantes[i]){ scene.remove(plantes[i]); plantes[i] = null; } majCase(i); }
+    }
+  }
+  if(Array.isArray(p.ch) && p.ch.length === CHAMPS.length) S.champs = CHAMPS.map((c, i) => i === 0 || p.ch[i] === 1);
+  if(Array.isArray(p.cu)) S.cultures = CLES_CULTURES.filter(k => k === "ble" || p.cu.includes(k));
+  if(!S.cultures.includes(S.graine)) S.graine = "ble";
+  if(Array.isArray(p.an) && estEntier(p.an[0], 0, MAX_ANIMAUX) && estEntier(p.an[1], 0, MAX_ANIMAUX)){
+    S.vache = p.an[0]; S.mouton = p.an[1];
+    if(estEntier(p.an[2], 0, S.vache*RESERVE)) S.lait = p.an[2]; if(estEntier(p.an[3], 0, S.mouton*RESERVE)) S.laine = p.an[3];
+  }
+  if(Array.isArray(p.f) && estEntier(p.f[0], 0, PLACE_FOIN)){ S.foin = p.f[0]; if(estEntier(p.f[1], 0, 2*MAX_ANIMAUX)) S.nourris = p.f[1]; }
+  if(Array.isArray(p.h) && estEntier(p.h[0], 1, 1e6) && estNombre(p.h[1], 0, 0.9999)){ S.jour = p.h[0]; S.heure = p.h[1]; }
+  if(Array.isArray(p.o) && Array.isArray(p.o[0]) && p.o[0].length === CHAMPS.length){ S.ouvriers.champs = p.o[0].map(v => v === 1); S.ouvriers.foret = p.o[1] === 1; }
+  if(Array.isArray(p.b) && p.b.length <= 40) S.ballots = p.b.filter(b => Array.isArray(b) && estNombre(b[0], -70, 70) && estNombre(b[1], -70, 70)).map(b => ({ x: b[0], z: b[1] }));
+  if(estEntier(p.cm, 0, PLACE_CAMION)) S.camion = p.cm;
+  if(estEntier(p.nv, 0, 5)) S.nivRemorque = p.nv;
+  if(typeof p.ar === "string" && p.ar.length === foret.length) for(let n=0;n<foret.length;n++){ const c = p.ar.charCodeAt(n); if(c === 122) foret[n].age = 1; else if(c >= 97 && c <= 121) foret[n].age = (c-97)/25; }
+  if(Array.isArray(p.r)){
+    if(estNombre(p.r[0], 0.05, 5)) S.reg.pousse = p.r[0]; if(estEntier(p.r[1], 2, 30)) S.reg.journee = p.r[1]; S.reg.nuit = p.r[2] !== 0;
+    if(estNombre(p.r[3], 0, 5)) S.reg.coupe = p.r[3]; if(estEntier(p.r[4], 1, 60)) S.reg.repousse = p.r[4];
+  }
+  for(const d of reseau.attente) appliquerDelta(d);          // ce qu'on vient de faire et que le chef n'a pas encore vu
+  if(avant.champs !== S.champs.join()) toutRedessiner();
+  if(avant.betes !== S.vache + "," + S.mouton) majAnimaux();
+  if(avant.ouv !== JSON.stringify(S.ouvriers)) majEquipe();
+  majCamion(); majBallots(); majFoin(); majHud();
+  reseau.base = partagee();
+}
+
+// ---- ce qu'un invité a changé dans la ferme : il l'envoie au chef ----
+function calculerDelta(){
+  const b = reseau.base, m = partagee(), d = { t: "d", n: 0 }; let plein = false;
+  const c = []; for(let i=0;i<m.c.length;i++) if(m.c[i] !== b.c[i]) c.push([i, m.c[i]]);
+  if(c.length){ d.c = c; plein = true; }
+  if(m.a !== b.a){ d.a = m.a - b.a; plein = true; }
+  if(m.an.some((v, i) => v !== b.an[i])){ d.an = m.an.map((v, i) => v - b.an[i]); plein = true; }
+  if(m.f !== b.f){ d.f = m.f - b.f; plein = true; }
+  const cu = m.cu.filter(k => !b.cu.includes(k)); if(cu.length){ d.cu = cu; plein = true; }
+  const ch = []; m.ch.forEach((v, i) => { if(v && !b.ch[i]) ch.push(i); }); if(ch.length){ d.ch = ch; plein = true; }
+  if(m.nv !== b.nv){ d.nv = m.nv - b.nv; plein = true; }
+  const o = []; m.o.forEach((v, i) => { if(v !== b.o[i]) o.push([i, v ? 1 : 0]); }); if(o.length){ d.o = o; plein = true; }
+  if(m.of !== b.of){ d.of = m.of ? 1 : 0; plein = true; }
+  const plus = m.b.filter(k => !b.b.includes(k)), moins = b.b.filter(k => !m.b.includes(k));
+  if(plus.length || moins.length){ d.b = [plus.map(k => k.split(",").map(Number)), moins.map(k => k.split(",").map(Number))]; plein = true; }
+  if(m.cm !== b.cm){ d.cm = m.cm - b.cm; plein = true; }
+  const ar = []; m.ar.forEach((v, i) => { if(v < b.ar[i] - 0.5) ar.push(i); }); if(ar.length){ d.ar = ar; plein = true; }
+  reseau.base = m;
+  return plein ? d : null;
+}
+function appliquerDelta(d){          // le chef l'applique à sa ferme ; l'invité le rejoue par-dessus une photo. Tout est vérifié et borné.
+  if(!d || typeof d !== "object") return;
+  if(Array.isArray(d.c) && d.c.length <= S.cases.length) for(const e of d.c){
+    if(!Array.isArray(e) || !estEntier(e[0], 0, S.cases.length-1)) continue;
+    const k = caseDuCode(e[1]); if(!k) continue;
+    const vieux = S.cases[e[0]]; if(vieux.e === k.e && vieux.c === k.c) continue;
+    vieux.e = k.e; vieux.c = k.c; vieux.t = 0;
+    if(plantes[e[0]]){ scene.remove(plantes[e[0]]); plantes[e[0]] = null; } majCase(e[0]);
+  }
+  if(estNombre(d.a, -1e6, 1e6)) S.argent = Math.max(0, Math.min(1e9, Math.floor(S.argent + d.a)));
+  if(Array.isArray(d.an) && d.an.length === 4 && d.an.every(v => estEntier(v, -200, 200))){
+    S.vache = Math.max(0, Math.min(MAX_ANIMAUX, S.vache + Math.max(0, d.an[0]))); S.mouton = Math.max(0, Math.min(MAX_ANIMAUX, S.mouton + Math.max(0, d.an[1])));
+    S.lait = Math.max(0, Math.min(S.vache*RESERVE, S.lait + d.an[2])); S.laine = Math.max(0, Math.min(S.mouton*RESERVE, S.laine + d.an[3]));
+  }
+  if(estEntier(d.f, -PLACE_FOIN, PLACE_FOIN)) S.foin = Math.max(0, Math.min(PLACE_FOIN, S.foin + d.f));
+  if(Array.isArray(d.cu)) for(const k of d.cu) if(CLES_CULTURES.includes(k) && !S.cultures.includes(k)) S.cultures.push(k);
+  if(Array.isArray(d.ch)) for(const f of d.ch) if(estEntier(f, 0, CHAMPS.length-1)) S.champs[f] = true;
+  if(estEntier(d.nv, 0, 5)) S.nivRemorque = Math.min(5, S.nivRemorque + d.nv);
+  if(Array.isArray(d.o)) for(const e of d.o) if(Array.isArray(e) && estEntier(e[0], 0, CHAMPS.length-1)) S.ouvriers.champs[e[0]] = e[1] === 1;
+  if(d.of === 0 || d.of === 1) S.ouvriers.foret = d.of === 1;
+  if(Array.isArray(d.b) && Array.isArray(d.b[0]) && Array.isArray(d.b[1])){
+    for(const e of d.b[1]) if(Array.isArray(e)){ const n = S.ballots.findIndex(q => q.x === e[0] && q.z === e[1]); if(n >= 0) S.ballots.splice(n, 1); }
+    for(const e of d.b[0]) if(Array.isArray(e) && estNombre(e[0], -70, 70) && estNombre(e[1], -70, 70) && S.ballots.length < 40 && !S.ballots.some(q => q.x === e[0] && q.z === e[1])) S.ballots.push({ x: e[0], z: e[1] });
+  }
+  if(estEntier(d.cm, -PLACE_CAMION, PLACE_CAMION)) S.camion = Math.max(0, Math.min(PLACE_CAMION, S.camion + d.cm));
+  if(Array.isArray(d.ar) && d.ar.length <= foret.length) for(const n of d.ar) if(estEntier(n, 0, foret.length-1)) foret[n].age = 0;
+}
+
+// ---- les autres joueurs à l'écran ----
+function copier(o, autreMatiere){     // recopie un véhicule ou le fermier, sans refaire ses formes
+  let c;
+  if(o.isMesh){ c = new THREE.Mesh(o.geometry, (autreMatiere && autreMatiere.get(o.material)) || o.material); c.castShadow = o.castShadow; c.renderOrder = o.renderOrder; }
+  else c = new THREE.Group();
+  c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.visible = o.visible;
+  for(const e of o.children) c.add(copier(e, autreMatiere));
+  return c;
+}
+for(const k of CLES_OUTILS) OUTILS[k].attele.name = "outil:" + k;
+OUTILS.remorque.attele.userData.balles.forEach((m, n) => { m.name = "balle:" + n; });
+tenueFermiere.name = "tenue";
+function etiquette(nom){
+  const c = document.createElement("canvas"); c.width = 256; c.height = 64; const x = c.getContext("2d");
+  x.fillStyle = "rgba(255,250,240,0.92)"; x.fillRect(0, 8, 256, 48); x.fillStyle = "#33291c"; x.font = "bold 34px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(nom, 128, 33, 240);
+  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); e.scale.set(3.2, 0.8, 1); return e;
+}
+function nouvelAutre(id, nom){
+  const chemise = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const a = { id, nom, actif: 0, outil: "", balles: 0, fille: false, chemise, v: [0,0,0, 0,0,0, 0,0,0, 0], but: null,
+    g: [copier(tracteur), copier(abatteuse), copier(fermier, new Map([[mChemise, chemise]]))], nomVu: etiquette(nom) };
+  a.g[2].visible = false; a.g[2].rotation.set(0, 0, 0);
+  for(const g of a.g){ g.rotation.set(0, 0, 0); scene.add(g); } scene.add(a.nomVu);
+  autres.set(id, a); return a;
+}
+function retirerAutre(id){ const a = autres.get(id); if(!a) return; for(const g of a.g) scene.remove(g); scene.remove(a.nomVu); autres.delete(id); }
+function recevoirJoueur(j){          // la position d'un autre joueur, vérifiée
+  if(!j || !estEntier(j.i, 0, MAX_JOUEURS-1) || j.i === reseau.moi || !Array.isArray(j.v) || j.v.length !== 10) return;
+  for(let n=0;n<10;n++) if(!estNombre(j.v[n], -400, 400)) return;
+  const nom = nomPropre(j.n);
+  let a = autres.get(j.i);
+  if(a && a.nom !== nom){ retirerAutre(j.i); a = null; }
+  if(!a){ a = nouvelAutre(j.i, nom); a.v = j.v.slice(); }
+  a.but = j.v.slice(); a.actif = estEntier(j.a, 0, 2) ? j.a : 0;
+  a.outil = CLES_OUTILS.includes(j.o) ? j.o : ""; a.balles = estEntier(j.r, 0, PLACE_REMORQUE) ? j.r : 0; a.fille = j.k === 1;
+  a.vu = performance.now();
+}
+function animerAutres(dt){
+  const k = Math.min(1, Math.max(0, dt)*10);
+  for(const a of autres.values()){
+    if(a.but) for(let n=0;n<10;n++){
+      if(n === 2 || n === 5 || n === 8){ const e = a.but[n] - a.v[n]; a.v[n] += Math.atan2(Math.sin(e), Math.cos(e))*k; }   // les caps tournent par le plus court chemin
+      else a.v[n] += (a.but[n] - a.v[n])*k;
+    }
+    for(let n=0;n<2;n++){ a.g[n].position.set(a.v[n*3], relief(a.v[n*3], a.v[n*3+1]), a.v[n*3+1]); a.g[n].rotation.y = a.v[n*3+2]; }
+    a.g[2].visible = a.actif === 2; a.g[2].position.set(a.v[6], a.v[9], a.v[7]); a.g[2].rotation.y = a.v[8];
+    a.g[0].traverse(o => { if(o.name.startsWith("outil:")) o.visible = o.name === "outil:" + a.outil; else if(o.name.startsWith("balle:")) o.visible = Number(o.name.slice(6)) < a.balles; });
+    a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
+    const n = a.actif; a.nomVu.position.set(a.v[n*3], (n === 2 ? a.v[9] + 3 : relief(a.v[n*3], a.v[n*3+1]) + 4.3), a.v[n*3+1]);
+  }
+}
+function monEtat(){
+  return { i: reseau.moi, n: reseau.nom, k: S.reg.perso === "fermiere" ? 1 : 0, a: actif, o: outil, r: S.remorque,
+    v: [V[0].x, V[0].z, V[0].cap, V[1].x, V[1].z, V[1].cap, V[2].x, V[2].z, V[2].cap, fermier.position.y].map(arrondi) };
+}
+
+// ---- le chef de la ferme ----
+function joueursDuChef(sauf){ const l = [monEtat()]; for(const q of reseau.liens) if(q.ok && q !== sauf && q.etat) l.push(q.etat); return l; }
+function accueillir(lien){           // un appareil vient de se connecter : on attend qu'il dise bonjour
+  const q = { lien, ok: false, id: -1, nom: "", etat: null, ack: 0, compte: 0, seconde: 0 };
+  lien.on("data", m => {
+    const t = Math.floor(performance.now()/1000); if(t !== q.seconde){ q.seconde = t; q.compte = 0; }
+    if(++q.compte > 80){ try{ lien.close(); }catch(e){} return; }                    // beaucoup trop de messages : on coupe
+    if(!m || typeof m !== "object") return;
+    if(!q.ok){
+      if(m.t !== "bonjour" || q.nom) return;
+      q.nom = nomPropre(m.nom);
+      if(reseau.liens.filter(x => x.ok).length >= MAX_JOUEURS-1 || reseau.demandes.length >= 6){ envoyer(lien, { t: "refus", r: "plein" }); setTimeout(() => { try{ lien.close(); }catch(e){} }, 400); return; }
+      reseau.demandes.push(q); prochaineDemande(); return;
+    }
+    if(m.t === "p"){ if(m.j && typeof m.j === "object"){ m.j.i = q.id; m.j.n = q.nom; recevoirJoueur(m.j); if(autres.has(q.id)) q.etat = { i: q.id, n: q.nom, k: m.j.k === 1 ? 1 : 0, a: autres.get(q.id).actif, o: autres.get(q.id).outil, r: autres.get(q.id).balles, v: autres.get(q.id).but.slice() }; } }
+    else if(m.t === "d" && estEntier(m.n, 1, 1e9) && m.n > q.ack){
+      const avant = { champs: S.champs.join(), betes: S.vache + "," + S.mouton, ouv: JSON.stringify(S.ouvriers), foin: S.foin };
+      appliquerDelta(m); q.ack = m.n;
+      if(avant.champs !== S.champs.join()) toutRedessiner();
+      if(avant.betes !== S.vache + "," + S.mouton) majAnimaux();
+      if(avant.ouv !== JSON.stringify(S.ouvriers)) majEquipe();
+      if(S.foin > avant.foin) nourrir();
+      majCamion(); majBallots(); majFoin(); majHud();
+    }
+  });
+  lien.on("close", () => {
+    reseau.demandes = reseau.demandes.filter(x => x !== q); reseau.liens = reseau.liens.filter(x => x !== q);
+    if(q.ok){ retirerAutre(q.id); dire("👋 " + q.nom + " a quitté la partie."); }
+    majMulti();
+  });
+  reseau.liens.push(q);
+}
+function prochaineDemande(){
+  if($("demande").classList.contains("ouvert") || !reseau.demandes.length) return;
+  $("demandeTexte").textContent = reseau.demandes[0].nom + " veut jouer dans ta ferme. Tu es d'accord ?";
+  ouvrir("demande");
+}
+function repondreDemande(oui){
+  const q = reseau.demandes.shift(); $("demande").classList.remove("ouvert");
+  if(q && q.lien.open){
+    const pris = reseau.liens.filter(x => x.ok).map(x => x.id); let id = 1; while(pris.includes(id)) id++;
+    if(oui && id < MAX_JOUEURS){ q.ok = true; q.id = id; envoyer(q.lien, { t: "bienvenue", i: id, chef: reseau.nom, s: photoFerme() }); dire("👋 " + q.nom + " arrive dans ta ferme !"); }
+    else { envoyer(q.lien, { t: "refus", r: oui ? "plein" : "non" }); setTimeout(() => { try{ q.lien.close(); }catch(e){} }, 400); reseau.liens = reseau.liens.filter(x => x !== q); }
+  }
+  majMulti(); prochaineDemande();
+}
+$("demandeOui").addEventListener("click", () => repondreDemande(true));
+$("demandeNon").addEventListener("click", () => repondreDemande(false));
+
+// ---- l'invité ----
+function brancher(lien){             // l'invité est relié au chef
+  reseau.lien = lien;
+  const bonjour = () => envoyer(lien, { t: "bonjour", nom: reseau.nom });
+  if(lien.open) bonjour(); else lien.on("open", bonjour);
+  lien.on("data", m => {
+    if(!m || typeof m !== "object") return;
+    if(m.t === "refus"){ etatMulti(m.r === "plein" ? "La partie est complète (4 joueurs)." : "Le chef de la ferme a dit non."); arreterReseau(); }
+    else if(m.t === "bienvenue" && !invite && estEntier(m.i, 1, MAX_JOUEURS-1)) entrerChezUnAmi(m);
+    else if(!invite) return;
+    else if(m.t === "e"){ if(estEntier(m.ack, 0, 1e9)) reseau.attente = reseau.attente.filter(d => d.n > m.ack); appliquerPhoto(m.s); }
+    else if(m.t === "p"){
+      if(Array.isArray(m.j) && m.j.length <= MAX_JOUEURS){ const vus = []; for(const j of m.j){ recevoirJoueur(j); if(j && estEntier(j.i, 0, 3)) vus.push(j.i); } for(const id of [...autres.keys()]) if(!vus.includes(id)) retirerAutre(id); majMulti(); }
+      if(Array.isArray(m.cam) && estNombre(m.cam[0], -400, 400) && estNombre(m.cam[1], -400, 400) && estNombre(m.cam[2], -100, 100)){
+        camion.x = m.cam[0]; camion.z = m.cam[1]; camion.cap = m.cam[2]; camion.etat = m.cam[3] === 1 ? "livre" : "suit";
+        camion.g.position.set(camion.x, relief(camion.x, camion.z), camion.z); camion.g.rotation.y = camion.cap;
+      }
+      if(Array.isArray(m.eq) && m.eq.length <= 8) for(const e of m.eq){
+        if(!Array.isArray(e) || !estNombre(e[1], -400, 400) || !estNombre(e[2], -400, 400) || !estNombre(e[3], -100, 100)) continue;
+        const o = equipe.find(x => clePoste(x.poste) === e[0]); if(!o) continue;
+        o.x = e[1]; o.z = e[2]; o.cap = e[3]; if(typeof e[4] === "string" && /^[a-z]{1,12}$/.test(e[4])) o.etat = e[4];
+        for(const k in o.outils) o.outils[k].visible = k === (o.etat === "vente" || o.etat === "repos" ? "recolte" : o.etat);
+        o.g.position.set(o.x, relief(o.x, o.z), o.z); o.g.rotation.y = o.cap;
+      }
+    }
+  });
+  lien.on("close", () => { if(invite){ dire("La partie est terminée. Retour dans ta ferme…"); setTimeout(() => location.reload(), 2500); } else if(reseau.role === "invite"){ etatMulti("Impossible de rejoindre cette partie."); arreterReseau(); } });
+}
+function entrerChezUnAmi(m){
+  invite = true; reseau.moi = m.i; reseau.chef = nomPropre(m.chef); reseau.attente = []; reseau.seq = 0;
+  if(tour) descendre();
+  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0;      // ce qu'on transporte reste chez soi
+  appliquerPhoto(m.s); toutRedessiner(); majAnimaux(); majEquipe();
+  // chaque joueur a sa place dans la cour, pour ne pas arriver les uns sur les autres
+  V[0].x = -5*m.i; V[0].z = DEMI+6; V[0].cap = 0; V[1].x = 49; V[1].z = 31 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
+  for(const v of V){ v.v = 0; v.g.position.set(v.x, relief(v.x, v.z), v.z); v.g.rotation.set(0, v.cap, 0); }
+  actif = 0; tr = V[0]; fermier.visible = false; $("outils").classList.remove("cache"); $("saut").classList.add("cache");
+  atteler("labour"); majBallots(); majBouton(); majHud(); filmer(0, true);
+  document.querySelectorAll(".voile").forEach(v => v.classList.remove("ouvert"));
+  dire("👋 Te voilà dans la ferme de " + reseau.chef + " ! Tout ce que vous faites compte pour la même ferme.");
+  majMulti();
+}
+
+// ---- les messages réguliers ----
+function ticReseau(){
+  reseau.tic++;
+  if(reseau.role === "chef"){
+    const eq = equipe.map(o => [clePoste(o.poste), arrondi(o.x), arrondi(o.z), arrondi(o.cap), o.etat]);
+    const cam = [arrondi(camion.x), arrondi(camion.z), arrondi(camion.cap), camion.etat === "livre" ? 1 : 0];
+    const photo = reseau.tic % 4 === 0 ? photoFerme() : null;
+    for(const q of reseau.liens){
+      if(!q.ok) continue;
+      envoyer(q.lien, { t: "p", j: joueursDuChef(q), eq, cam });
+      if(photo) envoyer(q.lien, { t: "e", s: photo, ack: q.ack });
+    }
+    const maintenant = performance.now();
+    for(const a of [...autres.values()]) if(maintenant - a.vu > 8000 && !reseau.liens.some(q => q.ok && q.id === a.id)) retirerAutre(a.id);
+  } else if(invite){
+    envoyer(reseau.lien, { t: "p", j: monEtat() });
+    if(reseau.tic % 2 === 0 && reseau.base){ const d = calculerDelta(); if(d){ d.n = ++reseau.seq; reseau.attente.push(d); envoyer(reseau.lien, d); } }
+  }
+}
+
+// ---- créer, rejoindre, quitter ----
+function nouveauCode(){ const h = new Uint32Array(6); crypto.getRandomValues(h); let c = ""; for(const v of h) c += ALPHABET_CODE[v % ALPHABET_CODE.length]; return c; }
+function etatMulti(t){ $("mEtat").textContent = t || ""; }
+function majMulti(){
+  const enJeu = reseau.role === "chef" || invite;
+  $("multiAccueil").hidden = enJeu; $("multiPartie").hidden = !enJeu;
+  $("multiHud").hidden = !enJeu; $("multiHud").textContent = "👥 " + (autres.size + 1);
+  if(!enJeu) return;
+  $("mTitre").textContent = reseau.role === "chef" ? "Donne ce code à tes amis. Ils jouent dans ta ferme :" : "Tu joues dans la ferme de " + reseau.chef + ".";
+  $("mCodeAffiche").textContent = reseau.code; $("mQuitter").textContent = reseau.role === "chef" ? "Arrêter la partie" : "Quitter la partie";
+  const l = $("mJoueurs"); l.textContent = "";
+  const ligne = t => { const d = document.createElement("div"); d.className = "ligne"; const s = document.createElement("span"); s.textContent = t; d.append(s); l.append(d); };
+  ligne("🧑‍🌾 " + reseau.nom + " (toi)"); for(const a of autres.values()) ligne("🧑‍🌾 " + a.nom);
+}
+function arreterReseau(){
+  clearInterval(reseau.minuteur); reseau.minuteur = 0;
+  try{ if(reseau.peer) reseau.peer.destroy(); }catch(e){}
+  for(const id of [...autres.keys()]) retirerAutre(id);
+  reseau.role = null; reseau.peer = null; reseau.liens = []; reseau.lien = null; reseau.demandes = []; reseau.code = "";
+  $("demande").classList.remove("ouvert"); majMulti();
+}
+function erreurReseau(e){
+  const t = e && e.type;
+  if(t === "peer-unavailable") etatMulti("Ce code ne correspond à aucune partie ouverte.");
+  else if(t === "browser-incompatible") etatMulti("Ce navigateur ne sait pas jouer à plusieurs.");
+  else etatMulti("Connexion impossible. Vérifie internet, puis réessaie.");
+  if(!invite && reseau.role !== "chef") arreterReseau();
+}
+function creerPartie(essai){
+  if(typeof Peer !== "function"){ etatMulti("Le jeu à plusieurs n'est pas disponible ici."); return; }
+  reseau.nom = nomPropre($("mNom").value); reseau.moi = 0; reseau.code = nouveauCode(); etatMulti("Ouverture de la partie…");
+  const peer = new Peer(PREFIXE_PARTIE + reseau.code); reseau.peer = peer; reseau.role = "creation";
+  peer.on("open", () => { reseau.role = "chef"; reseau.minuteur = setInterval(ticReseau, 100); etatMulti(""); majMulti(); dire("👥 Partie ouverte ! Code : " + reseau.code); });
+  peer.on("connection", lien => { if(reseau.role === "chef") accueillir(lien); else lien.close(); });
+  peer.on("disconnected", () => { try{ if(reseau.role === "chef" && !peer.destroyed) peer.reconnect(); }catch(e){} });
+  peer.on("error", e => { if(e && e.type === "unavailable-id" && (essai || 0) < 3){ try{ peer.destroy(); }catch(x){} creerPartie((essai || 0) + 1); } else if(reseau.role !== "chef") erreurReseau(e); });
+}
+function rejoindrePartie(){
+  if(typeof Peer !== "function"){ etatMulti("Le jeu à plusieurs n'est pas disponible ici."); return; }
+  const code = $("mCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if(code.length !== 6){ etatMulti("Le code fait 6 lettres ou chiffres."); return; }
+  reseau.nom = nomPropre($("mNom").value); reseau.code = code; reseau.role = "invite"; etatMulti("Connexion à la partie…");
+  const peer = new Peer(); reseau.peer = peer;
+  peer.on("open", () => { const lien = peer.connect(PREFIXE_PARTIE + code, { reliable: true, serialization: "json" }); brancher(lien); reseau.minuteur = setInterval(ticReseau, 100); etatMulti("En attente de l'accord du chef de la ferme…"); });
+  peer.on("error", erreurReseau);
+  setTimeout(() => { if(reseau.role === "invite" && !invite && reseau.peer === peer){ etatMulti("Pas de réponse. Vérifie le code et réessaie."); arreterReseau(); } }, 30000);
+}
+$("bMulti").addEventListener("click", () => { $("atelier").classList.remove("ouvert"); etatMulti(""); majMulti(); ouvrir("multi"); });
+$("multiHud").addEventListener("click", () => { majMulti(); ouvrir("multi"); });
+$("mCreer").addEventListener("click", () => { if(!reseau.role) creerPartie(0); });
+$("mRejoindre").addEventListener("click", () => { if(!reseau.role) rejoindrePartie(); });
+$("mQuitter").addEventListener("click", () => { if(invite) location.reload(); else { arreterReseau(); etatMulti("La partie est arrêtée."); } });
+
 /* ================= atelier ================= */
 const POUSSES = [0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 5];     // les crans du réglage de pousse : 0.05 = 20 fois moins vite
 function majCode(){
@@ -2100,6 +2482,7 @@ $("rDessin").addEventListener("change", e => {
 $("rSansDessin").addEventListener("click", () => { S.dessin = ""; appliquerDessin(); sauver(); });
 let confirmeZero = false;
 $("rZero").addEventListener("click", e => {
+  if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
   tour = null; tourY = 0; S = etatNeuf(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
