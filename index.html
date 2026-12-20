@@ -101,7 +101,11 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
   <input type="range" id="rVitesse" min="3" max="20" step="1">
   <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
-  <input type="range" id="rPousse" min="0.5" max="5" step="0.5">
+  <input type="range" id="rPousse" min="0" max="9" step="1">
+  <label class="reg" for="rCoupe">Temps pour couper un arbre : <span id="vCoupe"></span></label>
+  <input type="range" id="rCoupe" min="0" max="5" step="0.5">
+  <label class="reg" for="rRepousse">Temps pour qu'un arbre repousse : <span id="vRepousse"></span></label>
+  <input type="range" id="rRepousse" min="1" max="60" step="1">
   <label class="reg" for="rJournee">Durée d'une journée : <span id="vJournee"></span></label>
   <input type="range" id="rJournee" min="2" max="30" step="1">
   <label class="reg"><input type="checkbox" id="rNuit"> Faire la nuit (décoche pour qu'il fasse toujours jour)</label>
@@ -133,7 +137,9 @@ const REGLAGES_DEPART = {
   nom: "La ferme de Théo",
   couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
-  pousse: 1,            // 2 = les plantes poussent 2 fois plus vite
+  pousse: 1,            // 2 = les plantes poussent 2 fois plus vite ; 0.05 = 20 fois moins vite
+  coupe: 1,             // secondes que met l'abatteuse pour couper un arbre
+  repousse: 15,         // minutes pour qu'un arbre coupé repousse
   journee: 5,           // durée d'une journée complète (jour + nuit), en minutes
   nuit: true,           // false = il fait toujours jour
   perso: "fermier",     // "fermier" ou "fermiere"
@@ -158,7 +164,7 @@ const CHAMPS = [
 const PRIX_BOIS = 10;       // pièces par tronc vendu à la scierie
 const PLACE_CAMION = 20;     // troncs que le camion peut porter sur son plateau
 const PLACE_BOIS = 10;      // troncs que l'abatteuse peut porter
-const REPOUSSE_ARBRE = 45;  // secondes pour qu'un arbre repousse
+const VITESSE_ABATTEUSE = 0.6;  // l'abatteuse roule moins vite que le tracteur : 0.6 = à 60 % de sa vitesse
 // Les animaux : prix d'achat, ce qu'ils donnent, prix de vente, secondes pour en donner 1
 const ANIMAUX = {
   vache:  { nom: "vache",  dessin: "🐄", prix: 80, produit: "lait",  icone: "🥛", vente: 6, temps: 20 },
@@ -205,7 +211,8 @@ function charger(){
       if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
       if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur.toLowerCase()==="#d6322b" ? REGLAGES_DEPART.couleur : d.reg.couleur;
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
-      s.reg.pousse = num(d.reg.pousse,0.5,5,s.reg.pousse);
+      s.reg.pousse = num(d.reg.pousse,0.05,5,s.reg.pousse);
+      s.reg.coupe = num(d.reg.coupe,0,5,s.reg.coupe); s.reg.repousse = Math.round(num(d.reg.repousse,1,60,s.reg.repousse));
       s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
       if(d.reg.perso==="fermier" || d.reg.perso==="fermiere") s.reg.perso = d.reg.perso;
     }
@@ -1134,7 +1141,7 @@ function porteMaison(){
 }
 function passerTemps(secondes){        // ce qui continue pendant qu'on dort : les plantes poussent, les arbres repoussent, les animaux produisent
   for(const k of S.cases) if(k.e === "pousse") k.t += secondes*S.reg.pousse;
-  for(const a of foret) if(a.age < 1) a.age = Math.min(1, a.age + secondes/REPOUSSE_ARBRE);
+  for(const a of foret) if(a.age < 1) a.age = Math.min(1, a.age + secondes/(S.reg.repousse*60));
   for(const k in ANIMAUX){ const A = ANIMAUX[k]; S[A.produit] = Math.min(S[k]*RESERVE, S[A.produit] + Math.floor(secondes*S[k]/A.temps*appetit())); }
 }
 let dort = false;
@@ -1512,18 +1519,29 @@ function couper(){
       majHud(); sauver(); return;
     }
   }
+}
+// La scie de l'abatteuse : il faut rester contre l'arbre le temps de la coupe (réglable dans l'atelier)
+const scie = { arbre: null, t: 0 };
+function lacherScie(){ if(scie.arbre) scie.arbre.g.rotation.z = 0; scie.arbre = null; scie.t = 0; }
+function scier(dt){
+  if(actif !== 1){ if(scie.arbre) lacherScie(); return; }
   const fx = tr.x - Math.sin(tr.cap)*3.1, fz = tr.z - Math.cos(tr.cap)*3.1;
-  for(const a of foret){
-    if(a.age < 1 || Math.hypot(a.x-fx, a.z-fz) > 2.2) continue;
-    // le tronc va sur le plateau du camion s'il est là ; sinon dans l'abatteuse
-    const pret = camion.etat === "suit" && S.camion < PLACE_CAMION && Math.hypot(camion.x-tr.x, camion.z-tr.z) < 30;
-    if(pret){
-      a.age = 0; S.camion++; majCamion(); majHud();
-      if(S.camion >= PLACE_CAMION){ camion.etat = "livre"; dire("🚚 Camion plein ! Il part tout seul à la scierie."); } else dire("Tronc chargé sur le camion ! 🪵");
-      continue;
-    }
-    if(S.bois >= PLACE_BOIS){ dire("Abatteuse pleine ! Attends le camion ou va à la scierie."); return; }
-    a.age = 0; S.bois++; majHud();
+  let a = null;
+  if(scie.arbre && scie.arbre.age >= 1 && Math.hypot(scie.arbre.x-fx, scie.arbre.z-fz) <= 2.2) a = scie.arbre;     // on continue le même arbre
+  else for(const b of foret) if(b.age >= 1 && Math.hypot(b.x-fx, b.z-fz) <= 2.2){ a = b; break; }
+  if(!a){ if(scie.arbre) lacherScie(); return; }
+  // le tronc ira sur le plateau du camion s'il est là ; sinon dans l'abatteuse
+  const pret = camion.etat === "suit" && S.camion < PLACE_CAMION && Math.hypot(camion.x-tr.x, camion.z-tr.z) < 30;
+  if(!pret && S.bois >= PLACE_BOIS){ if(scie.arbre) lacherScie(); dire("Abatteuse pleine ! Attends le camion ou va à la scierie."); return; }
+  if(a !== scie.arbre){ lacherScie(); scie.arbre = a; }
+  scie.t += dt;
+  if(scie.t < S.reg.coupe){ a.g.rotation.z = Math.sin(scie.t*45)*0.05; dire("🪚 Ça coupe… reste contre l'arbre !"); return; }
+  lacherScie(); a.age = 0;
+  if(pret){
+    S.camion++; majCamion(); majHud();
+    if(S.camion >= PLACE_CAMION){ camion.etat = "livre"; dire("🚚 Camion plein ! Il part tout seul à la scierie."); } else dire("Tronc chargé sur le camion ! 🪵");
+  } else {
+    S.bois++; majHud();
     dire(S.bois===PLACE_BOIS ? "Abatteuse pleine ! Attends le camion ou va à la scierie." : "Tronc coupé ! 🪵");
   }
 }
@@ -1590,7 +1608,7 @@ function avancer(dt){
   if(touches.h) gaz = 1; if(touches.b) gaz = -1;
   if(touches.g) volant = 1; if(touches.d) volant = -1;
   if(Math.abs(gaz) < 0.15) gaz = 0;
-  const voulu = gaz * (actif===2 ? VITESSE_A_PIED : S.reg.vitesse) * (gaz<0 ? 0.5 : 1);
+  const voulu = gaz * (actif===2 ? VITESSE_A_PIED : actif===1 ? S.reg.vitesse*VITESSE_ABATTEUSE : S.reg.vitesse) * (gaz<0 ? 0.5 : 1);
   if(actif===2) tr.cap += volant * 2.4 * dt;
   tr.v += (voulu - tr.v) * Math.min(1, dt*4);
   if(Math.abs(tr.v) > 0.05){
@@ -1602,6 +1620,7 @@ function avancer(dt){
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     travailler();
   }
+  scier(dt);
   if(actif===2 && (saut.vy || saut.y)){      // le saut : on monte puis on retombe
     saut.y += saut.vy*dt; saut.vy -= 22*dt;
     if(saut.y <= 0){ saut.y = 0; saut.vy = 0; }
@@ -1612,7 +1631,7 @@ function avancer(dt){
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
   }
   for(const a of foret){
-    if(a.age < 1) a.age = Math.min(1, a.age + dt/REPOUSSE_ARBRE);
+    if(a.age < 1) a.age = Math.min(1, a.age + dt/(S.reg.repousse*60));
     const e = 0.12 + 0.88*a.age; a.g.scale.set(e,e,e);
   }
   for(let i=0;i<S.cases.length;i++){
@@ -1788,22 +1807,26 @@ function remplirMagasin(rayon){
 $("bMagasin").addEventListener("click", () => { remplirMagasin("graines"); ouvrir("magasin"); });   // le bouton du haut ne vend que les graines ; le reste s'achète en ville
 
 /* ================= atelier ================= */
+const POUSSES = [0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 5];     // les crans du réglage de pousse : 0.05 = 20 fois moins vite
 function majCode(){
   $("vVitesse").textContent = S.reg.vitesse;
   $("vPousse").textContent = "×" + S.reg.pousse;
   $("vJournee").textContent = S.reg.journee + " min";
+  $("vCoupe").textContent = S.reg.coupe + " s"; $("vRepousse").textContent = S.reg.repousse + " min";
   $("code").textContent =
     'nom     = "' + S.reg.nom + '";\n' +
     'couleur = "' + S.reg.couleur + '";\n' +
     'vitesse = ' + S.reg.vitesse + ';   // mètres par seconde\n' +
     'pousse  = ' + S.reg.pousse + ';   // fois plus vite\n' +
+    'coupe   = ' + S.reg.coupe + ';   // secondes par arbre\n' +
+    'repousse = ' + S.reg.repousse + ';   // minutes\n' +
     'journee = ' + S.reg.journee + ';   // minutes\n' +
     'nuit    = ' + S.reg.nuit + ';\n' +
     'perso   = "' + S.reg.perso + '";';
 }
 function remplirAtelier(){
   $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
-  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = S.reg.pousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; habiller(); majCode();
+  $("rVitesse").value = S.reg.vitesse; $("rPousse").value = POUSSES.reduce((m, v, i) => Math.abs(v-S.reg.pousse) < Math.abs(POUSSES[m]-S.reg.pousse) ? i : m, 0); $("rCoupe").value = S.reg.coupe; $("rRepousse").value = S.reg.repousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; habiller(); majCode();
 }
 $("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
 $("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
@@ -1814,7 +1837,9 @@ $("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.
 for(const b of document.querySelectorAll("[data-perso]")) b.addEventListener("click", () => { S.reg.perso = b.dataset.perso; habiller(); majCode(); sauver(); });
 $("rJournee").addEventListener("input", e => { S.reg.journee = Math.min(30,Math.max(2,Math.round(parseFloat(e.target.value))||5)); majCode(); });
 $("rNuit").addEventListener("change", e => { S.reg.nuit = !!e.target.checked; eclairer(true); majCode(); });
-$("rPousse").addEventListener("input", e => { S.reg.pousse = Math.min(5,Math.max(0.5,parseFloat(e.target.value)||1)); majCode(); });
+$("rPousse").addEventListener("input", e => { S.reg.pousse = POUSSES[Math.min(POUSSES.length-1, Math.max(0, Math.round(parseFloat(e.target.value)) || 0))]; majCode(); });
+$("rCoupe").addEventListener("input", e => { const v = parseFloat(e.target.value); S.reg.coupe = Math.min(5, Math.max(0, isFinite(v) ? v : 1)); majCode(); });
+$("rRepousse").addEventListener("input", e => { S.reg.repousse = Math.min(60, Math.max(1, Math.round(parseFloat(e.target.value)) || 15)); majCode(); });
 $("rDessin").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0];
   if(!f) return;
