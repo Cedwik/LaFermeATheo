@@ -102,6 +102,12 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <div class="choix"><button id="dodoOui" class="on">😴 Oui, au lit !</button><button id="dodoNon">Non, je reste</button></div>
 </div></div>
 
+<div class="voile" id="grotte"><div class="boite" style="text-align:center">
+  <h2>🕳️ La grotte mystérieuse</h2>
+  <p>Il fait sombre là-dedans, et on entend des « blop blop »… Veux-tu lancer le jeu d'aventure ?</p>
+  <div class="choix"><button id="grotteOui" class="on">⚔️ Oui, j'entre !</button><button id="grotteNon">Non, je reste</button></div>
+</div></div>
+
 <div class="voile" id="multi"><div class="boite">
   <h2>👥 Jouer à plusieurs</h2>
   <div id="multiAccueil">
@@ -159,6 +165,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
+<script src="aventure.js"></script>
 <!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
 <script src="tracteur-modele.js"></script>
 <!-- les modèles 3D du décor : arbres, brouette, éolienne (s'il manque, le jeu garde ses formes d'origine) -->
@@ -465,7 +472,7 @@ function relief(x, z){
   const VALLONS = 0.6;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ROUTE_Z = 58;                        // la route passe ici, derrière la ferme
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 80, 27, 50), ecart(-214, -116, 98, 188));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-210, -76, 18, 98), ecart(30, 80, 27, 50), ecart(-214, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const masque = doux(loin/14) * doux((Math.abs(z-ROUTE_Z)-6)/10);
   if(masque === 0) return 0;
@@ -676,6 +683,41 @@ const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["SCIERIE"
 enseigne.position.set(0, 5.9, -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
 const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
 zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
+
+// la grotte mystérieuse, tout au bout, derrière la forêt : on y entre à pied pour lancer le jeu d'aventure
+const GROTTE = { x: 127, z: -40, rx: 117, rz: -40 };          // le rocher, et le rond devant l'entrée
+{
+  const mRoche = mat(0x7d7480), mRoche2 = mat(0x696170), g = new THREE.Group(); g.position.set(GROTTE.x, 0, GROTTE.z); scene.add(g);
+  const rocher = (r, x, y, z, m, ex, ey, ez) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), m); o.position.set(x, y, z); o.scale.set(ex, ey, ez); o.rotation.y = x*0.7 + z; o.castShadow = true; g.add(o); };
+  rocher(8, 0, 2.2, 0, mRoche, 1, 0.85, 1.15); rocher(5, 2, 1.2, -7, mRoche2, 1, 0.8, 1); rocher(4.5, 1.5, 1, 7.5, mRoche2, 1, 0.75, 1); rocher(3, -5, 5.2, 0, mRoche2, 1, 0.6, 1.2);
+  bloc(1.2, 4.6, 3.4, mat(0x100d12), -7.3, 2.3, 0, g);                                            // le trou noir de l'entrée
+  bloc(1.5, 4.8, 0.7, mRoche2, -7.5, 2.4, -2.0, g); bloc(1.5, 4.8, 0.7, mRoche2, -7.5, 2.4, 2.0, g); bloc(1.5, 0.8, 4.8, mRoche2, -7.5, 5.0, 0, g);   // l'encadrement de pierre
+  for(const z of [-3.2, 3.2]){ bloc(0.2, 2.6, 0.2, mat(0x6b4a2b), -8.6, 1.3, z, g); piece(gBoule, mFenetre, -8.6, 2.8, z, g).scale.setScalar(0.32); }   // deux torches
+  const m = texte(["GROTTE", "aventure"]), p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), m); p.position.set(-8.3, 6.6, 0); p.rotation.y = -Math.PI/2; g.add(p);
+  ronds.push({ x: GROTTE.x, z: GROTTE.z, r: 8.2 }, { x: GROTTE.x+2, z: GROTTE.z-7, r: 4.5 }, { x: GROTTE.x+1.5, z: GROTTE.z+7.5, r: 4 });
+  const rond = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.0, 28), new THREE.MeshBasicMaterial({ color: 0xb06cf0 }));
+  rond.rotation.x = -Math.PI/2; rond.position.set(GROTTE.rx, 0.08, GROTTE.rz); scene.add(rond);
+  // un panneau au coin de la forêt, pour trouver le chemin
+  const pan = new THREE.Group(); pan.position.set(114, 0, 12); scene.add(pan); ronds.push({ x: 114, z: 12, r: 0.4 });
+  bloc(0.2, 2.6, 0.2, mat(0x6b4a2b), 0, 1.3, 0, pan);
+  const mp = texte(["GROTTE", "tout droit ↑"]), a = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), mp); a.position.set(0, 3.2, 0.12); pan.add(a);
+}
+let grotteVue = false;
+function visiterGrotte(){
+  const d = Math.hypot(tr.x-GROTTE.rx, tr.z-GROTTE.rz);
+  if(d > 5){ grotteVue = false; return; }
+  if(d > 2.2 || grotteVue) return;
+  grotteVue = true;
+  if(actif !== 2){ dire("🕳️ Descends du véhicule et marche dans le rond violet pour entrer dans la grotte."); grotteVue = d < 1; return; }
+  tr.v = 0; for(const k in touches) touches[k] = false; ouvrir("grotte");
+}
+$("grotteNon").addEventListener("click", () => { $("grotte").classList.remove("ouvert"); });
+$("grotteOui").addEventListener("click", () => {
+  $("grotte").classList.remove("ouvert");
+  if(!window.Aventure){ dire("Le jeu d'aventure n'est pas disponible ici."); return; }
+  sauver(); for(const k in touches) touches[k] = false; cmd.x = cmd.y = 0;
+  Aventure.ouvrir(() => { for(const k in touches) touches[k] = false; dire("🕳️ Te revoilà à la ferme !"); });
+});
 
 // les pompes à essence : une à la sortie de la ferme, une en ville. On roule dans le rond pour faire le plein.
 const POMPES = [ { x: -21, z: 46, px: -25.2, pz: 46 }, { x: -143.6, z: 70, px: -139.6, pz: 70 } ];
@@ -1995,7 +2037,7 @@ function avancer(dt){
   if(Math.abs(tr.v) > 0.05){
     if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
     else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
-    tr.x = Math.max(-214, Math.min(116, tr.x - Math.sin(tr.cap)*tr.v*dt));
+    tr.x = Math.max(-214, Math.min(tr.z < -20 && tr.z > -60 ? 121 : 116, tr.x - Math.sin(tr.cap)*tr.v*dt));
     tr.z = Math.max(-96, Math.min(tr.x < -112 ? 186 : 99, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
     if(actif !== 2 && S.essence[actif] > 0){        // l'essence baisse très lentement, seulement quand on roule
@@ -2090,12 +2132,12 @@ function filmer(dt, direct){
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert")){ avancer(dt); animer(dt); fumer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ avancer(dt); animer(dt); fumer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
-  rendu.render(scene, camera);
+  if(!(window.Aventure && Aventure.ouvert)) rendu.render(scene, camera);     // pendant l'aventure, la ferme est cachée : inutile de la redessiner
   chrono += dt; if(chrono>5){ chrono = 0; sauver(); }
   requestAnimationFrame(boucle);
 }
