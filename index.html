@@ -177,6 +177,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <!-- le modèle 3D du fermier (s'il manque, le jeu garde le fermier en blocs) -->
 <script src="charger-cao.js"></script>
 <script src="modele-fermier.js"></script>
+<script src="modeles-batiments.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -599,10 +600,19 @@ if(GRANGE3D){
 grange.add(panneau);
 if(DECOR && DECOR.maison) poserDecor("maison", MAISON.x, MAISON.z);   // la maison du fermier
 
+// un bâtiment dessiné avec CAO (modeles-batiments.js) : on le pose dans un groupe, il fait de l'ombre et en reçoit
+function batimentCao(nom, parent, tourne){
+  if(!window.creerCao || !window.MODELES_CAO || !MODELES_CAO[nom]) return null;
+  const o = creerCao(THREE, nom); o.g.rotation.y = tourne || 0;
+  o.g.traverse(m => { if(m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+  parent.add(o.g); return o;
+}
 const SILO = { x: 21, z: 12 };       // au bout du premier champ, loin du hangar à outils
 const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
-const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,20), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
-const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,20), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
+if(!batimentCao("silo", silo, Math.PI/2)){       // la goulotte regarde le champ ; sans le modèle, l'ancien silo tout simple
+  const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,20), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
+  const chapeau = new THREE.Mesh(new THREE.ConeGeometry(2.9,2,20), mat(0x7d8894)); chapeau.position.y = 9; silo.add(chapeau);
+}
 const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
 zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
 
@@ -679,11 +689,11 @@ foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n
 // la scierie, où on vend le bois
 const SCIERIE = { x: 30, z: 20 };
 const scierie = new THREE.Group(); scierie.position.set(SCIERIE.x, 0, SCIERIE.z+8); scene.add(scierie);
-bloc(9,4,5, mat(0x9b6b3d), 0,2,0, scierie);
-bloc(10,0.5,6, mat(0x5a4636), 0,4.25,0, scierie);
-for(let n=0;n<3;n++){ const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,4,20), mTronc); r.rotation.z = Math.PI/2; r.position.set(-7.5, 0.4+(n===2?0.7:0), n===2?-0.4:-0.8+n*0.8); r.castShadow = true; scierie.add(r); }
+const scierieCao = batimentCao("scierie", scierie);
+if(!scierieCao){ bloc(9,4,5, mat(0x9b6b3d), 0,2,0, scierie); bloc(10,0.5,6, mat(0x5a4636), 0,4.25,0, scierie); }
+for(let n=0;n<3 && !scierieCao;n++){ const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,4,20), mTronc); r.rotation.z = Math.PI/2; r.position.set(-7.5, 0.4+(n===2?0.7:0), n===2?-0.4:-0.8+n*0.8); r.castShadow = true; scierie.add(r); }
 const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["SCIERIE", "bois = " + PRIX_BOIS + " pièces"]));
-enseigne.position.set(0, 5.9, -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
+enseigne.position.set(0, scierieCao ? 7.15 : 5.9, scierieCao ? -0.1 : -2.6); enseigne.rotation.y = Math.PI; scierie.add(enseigne);
 const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
 zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
 
@@ -1033,19 +1043,23 @@ const HANGAR = { x: 0, z: 39 };
 const BAIES = [ { k: "labour", x: -10.5 }, { k: "semis", x: -6.3 }, { k: "recolte", x: -2.1 }, { k: "presse", x: 2.1 }, { k: "remorque", x: 6.3 }, { k: "betaillere", x: 10.5 } ];
 {
   const g = new THREE.Group(); g.position.set(HANGAR.x, 0, HANGAR.z); scene.add(g);
-  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(27, 12), mat(0xb9b2a3));
-  dalle.rotation.x = -Math.PI/2; dalle.position.set(0,0.04,-1); dalle.receiveShadow = true; g.add(dalle);
-  const mTole = mat(0x6f8fa8), mToit = mat(0x44566a);
-  bloc(25.6,5,0.3, mTole, 0,2.5,3.5, g);                                  // mur du fond
-  bloc(0.3,5,7, mTole, -12.8,2.5,0, g); bloc(0.3,5,7, mTole, 12.8,2.5,0, g);    // murs des côtés
-  for(const x of [-8.4,-4.2,0,4.2,8.4]) bloc(0.3,5,0.3, mTole, x,2.5,-3.4, g);  // poteaux
-  bloc(26.6,0.4,8, mToit, 0,5.2,0, g);                                    // toit
+  const hangarCao = batimentCao("hangar", g);
+  if(hangarCao) hangarCao.g.position.y = 0.03;
+  else {
+    const dalle = new THREE.Mesh(new THREE.PlaneGeometry(27, 12), mat(0xb9b2a3));
+    dalle.rotation.x = -Math.PI/2; dalle.position.set(0,0.04,-1); dalle.receiveShadow = true; g.add(dalle);
+    const mTole = mat(0x6f8fa8), mToit = mat(0x44566a);
+    bloc(25.6,5,0.3, mTole, 0,2.5,3.5, g);                                  // mur du fond
+    bloc(0.3,5,7, mTole, -12.8,2.5,0, g); bloc(0.3,5,7, mTole, 12.8,2.5,0, g);    // murs des côtés
+    for(const x of [-8.4,-4.2,0,4.2,8.4]) bloc(0.3,5,0.3, mTole, x,2.5,-3.4, g);  // poteaux
+    bloc(26.6,0.4,8, mToit, 0,5.2,0, g);                                    // toit
+  }
   for(const b of BAIES){
     const o = OUTILS[b.k];
     o.range = new THREE.Group(); o.range.position.set(b.x, 0, 1.6); o.range.rotation.y = Math.PI; o.fabrique(o.range); g.add(o.range);
     o.attele = new THREE.Group(); o.attele.position.set(0, 0, MODELE ? 2.3 : 1.75); o.fabrique(o.attele); tracteur.add(o.attele);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(3.9,1.95), texte([o.nom.toUpperCase()]));
-    p.position.set(b.x, 6.4, -3.9); p.rotation.y = Math.PI; g.add(p);
+    p.position.set(b.x, hangarCao ? 5.62 : 6.4, hangarCao ? -4.45 : -3.9); p.rotation.y = Math.PI; g.add(p);
     const rond = new THREE.Mesh(new THREE.RingGeometry(1.5,1.9,24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     rond.rotation.x = -Math.PI/2; rond.position.set(b.x, 0.06, -6.5); g.add(rond);
     b.rx = HANGAR.x + b.x; b.rz = HANGAR.z - 6.5;                        // où rouler pour prendre l'outil
@@ -1399,21 +1413,32 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     const l = b.l || 9, p = b.p || 7, h = b.h || 5, e = 0.4, porte = 2.4, cote = (l-porte)/2;
     const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = b.face > 0 ? 0 : Math.PI; scene.add(g);   // la façade est du côté +z du groupe
     const mMur = mat(b.mur);
+    const cao = batimentCao("boutique_" + l + "_" + p + "_" + h, g, Math.PI);      // le bâtiment low-poly ; sa façade regarde vers +z comme l'ancienne
+    if(cao){
+      const c = new THREE.Color(b.store);
+      cao.peindre("murs", b.mur); cao.peindre("store_a", b.store); cao.peindre("frange", c.clone().multiplyScalar(0.8));
+      cao.peindre("toit", c.clone().lerp(new THREE.Color(0x40464e), 0.25)); cao.peindre("faitage", c.clone().multiplyScalar(0.62));
+    }
     const mur = (lx, lz, ll, lp, hauteur, y) => {             // un mur : on le dessine et on le rend solide
-      if(hauteur) bloc(ll, hauteur, lp, mMur, lx, (y || 0) + hauteur/2, lz, g);
+      if(hauteur && !cao) bloc(ll, hauteur, lp, mMur, lx, (y || 0) + hauteur/2, lz, g);
       murs.push({ x: b.x + b.face*lx, z: b.z + b.face*lz, l: ll, p: lp });
     };
     mur(0, -p/2+e/2, l, e, h); mur(-l/2+e/2, 0, e, p, h); mur(l/2-e/2, 0, e, p, h);            // le fond et les deux côtés
     mur(-(porte+cote)/2, p/2-e/2, cote, e, h); mur((porte+cote)/2, p/2-e/2, cote, e, h);        // la façade, de chaque côté de la porte
-    bloc(porte, h-2.7, e, mMur, 0, 2.7+(h-2.7)/2, p/2-e/2, g);                                  // le dessus de la porte
+    if(!cao) bloc(porte, h-2.7, e, mMur, 0, 2.7+(h-2.7)/2, p/2-e/2, g);                         // le dessus de la porte
     murs.push({ x: b.x, z: b.z + b.face*(p/2-e/2), l: porte, p: e, pieton: true });                 // la porte : seul le fermier à pied passe
     // le toit et ce qui est posé dessus : cachés quand on est à l'intérieur, pour voir dedans
     b.toit = new THREE.Group(); g.add(b.toit);
-    bloc(l+0.8, 0.5, p+0.8, mToitVille, 0, h+0.25, 0, b.toit);
-    bloc(l-0.6, 0.3, 2.2, mat(b.store), 0, 3.25, p/2+0.9, g);                                   // le store
-    for(const c of [-1, 1]){ const v = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.4, cote-0.9), 1.6), mFenetre); v.position.set(c*(porte+cote)/2, 1.9, p/2+0.02); g.add(v); }
+    if(cao){ cao.groupes.toit.rotation.y = Math.PI; b.toit.add(cao.groupes.toit); }               // le toit low-poly s'enlève avec le reste
+    else {
+      bloc(l+0.8, 0.5, p+0.8, mToitVille, 0, h+0.25, 0, b.toit);
+      bloc(l-0.6, 0.3, 2.2, mat(b.store), 0, 3.25, p/2+0.9, g);                                   // le store
+      for(const c of [-1, 1]){ const v = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.4, cote-0.9), 1.6), mFenetre); v.position.set(c*(porte+cote)/2, 1.9, p/2+0.02); g.add(v); }
+    }
     const deux = b.nom.length > 1, m = texte(b.nom);
     if(deux){ bloc(5.4,2.8,0.2, mToitVille, 0,h+1.85,p/2-0.35, b.toit); const s = new THREE.Mesh(new THREE.PlaneGeometry(5.2,2.6), m); s.position.set(0, h+1.85, p/2-0.2); b.toit.add(s); }
+    else if(cao){ const fg = new THREE.PlaneGeometry(4.6, 1.15), uv = fg.attributes.uv; for(let i=0;i<uv.count;i++) uv.setY(i, 0.25 + uv.getY(i)*0.5);   // on ne garde que la bande du milieu du panneau : le nom, en grand
+      const s = new THREE.Mesh(fg, m); s.position.set(0, h-1.05, p/2+0.15); g.add(s); }      // sur le bandeau clair, au-dessus du store
     else { const s = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(6, l-2.4), 1.5), m); s.position.set(0, h-0.7, p/2+0.12); g.add(s); }
     if(b.croix){ bloc(2.6,2.6,0.16, mat(0xffffff), 0,h+1.8,p/2-0.3, b.toit); bloc(0.55,1.9,0.22, mat(0xd33a3a), 0,h+1.8,p/2-0.2, b.toit); bloc(1.9,0.55,0.22, mat(0xd33a3a), 0,h+1.8,p/2-0.2, b.toit); }
     // l'intérieur : le sol, le comptoir, quelqu'un derrière, le rond où l'on se place, les meubles
