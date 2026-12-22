@@ -42,5 +42,6 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Vache et mouton : « Cow » et « Sheep » par Poly by Google, licence CC-BY 3.0, via le lot [Animals de Poly Pizza](https://poly.pizza/bundle/Animals-ULEaWm7bsY). Modifiés : échelle, orientation, texture réduite (fichier `modeles-animaux.js`).
 - Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
 - Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
-- Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermier, cultures) est dessiné par le code du jeu.
+- Fermier : dessiné avec [CAO](https://github.com/Cedwik/CAO) (fichier `modele-fermier.js`, lu par `charger-cao.js`, licence MIT). Sa fourche disparaît sur les manèges.
+- Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermière, cultures) est dessiné par le code du jeu.
 - Bibliothèque PeerJS 1.5.5 (licence MIT, https://github.com/peers/peerjs), fichier `peerjs.min.js` fourni avec le jeu, version fixée.

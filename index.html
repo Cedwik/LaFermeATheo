@@ -174,6 +174,9 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="modeles-animaux.js"></script>
 <!-- les modèles 3D des voitures qui passent sur la route (s'il manque, la route reste vide) -->
 <script src="modeles-voitures.js"></script>
+<!-- le modèle 3D du fermier (s'il manque, le jeu garde le fermier en blocs) -->
+<script src="charger-cao.js"></script>
+<script src="modele-fermier.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1073,11 +1076,20 @@ abatteuse.position.set(V[1].x, 0, V[1].z); abatteuse.rotation.y = V[1].cap;
 // le fermier, quand on descend du véhicule
 const fermier = new THREE.Group(); fermier.visible = false; scene.add(fermier);
 const mPeau = mat(0xf2c9a0), mJean = mat(0x2f5f9e), mChemise = mat(0xc0392b), mPaille = mat(0xe6c66a);
-const jambes = [bloc(0.3,0.8,0.3, mJean, -0.2,0.4,0, fermier), bloc(0.3,0.8,0.3, mJean, 0.2,0.4,0, fermier)];
-bloc(0.8,0.8,0.45, mChemise, 0,1.2,0, fermier);
-bloc(0.22,0.7,0.22, mChemise, -0.52,1.2,0, fermier); bloc(0.22,0.7,0.22, mChemise, 0.52,1.2,0, fermier);
-bloc(0.5,0.5,0.5, mPeau, 0,1.85,0, fermier);
-bloc(1.0,0.08,1.0, mPaille, 0,2.12,0, fermier); bloc(0.55,0.25,0.55, mPaille, 0,2.25,0, fermier);
+const enBlocs = new THREE.Group(); enBlocs.name = "blocs"; fermier.add(enBlocs);      // la fermière, et le fermier si le modèle 3D manque
+const jambes = [bloc(0.3,0.8,0.3, mJean, -0.2,0.4,0, enBlocs), bloc(0.3,0.8,0.3, mJean, 0.2,0.4,0, enBlocs)];
+bloc(0.8,0.8,0.45, mChemise, 0,1.2,0, enBlocs);
+bloc(0.22,0.7,0.22, mChemise, -0.52,1.2,0, enBlocs); bloc(0.22,0.7,0.22, mChemise, 0.52,1.2,0, enBlocs);
+bloc(0.5,0.5,0.5, mPeau, 0,1.85,0, enBlocs);
+bloc(1.0,0.08,1.0, mPaille, 0,2.12,0, enBlocs); bloc(0.55,0.25,0.55, mPaille, 0,2.25,0, enBlocs);
+// le fermier en 3D : ses bras et ses jambes tournent autour de leurs articulations
+const FERMIER3D = window.creerCao && window.MODELES_CAO && window.MODELES_CAO.fermier ? creerCao(THREE, "fermier") : null;
+const fourche = [];
+if(FERMIER3D){ FERMIER3D.g.name = "fermier3d"; fermier.add(FERMIER3D.g); FERMIER3D.g.traverse(o => { if(/^(baton|virole|traverse|dents)/.test(o.name)) fourche.push(o); }); }
+function marcher(a){          // a = l'écart des jambes, de -0,7 à 0,7 ; 0 = debout
+  jambes[0].rotation.x = a; jambes[1].rotation.x = -a;
+  if(FERMIER3D){ const m = FERMIER3D.groupes; m.jambe_g.rotation.x = a; m.jambe_d.rotation.x = -a; m.bras_g.rotation.x = -a*0.8; m.bras_d.rotation.x = a*0.12; }   // la main droite tient la fourche : elle bouge peu
+}
 // la fermière : mêmes habits de travail, avec une longue tresse, un ruban au chapeau et une chemise violette
 const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
 { const mCheveux = mat(0x6b3f1f), mRuban = mat(0xe84f8a);
@@ -1087,7 +1099,8 @@ const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
   bloc(0.62,0.1,0.62, mRuban, 0,2.19,0, tenueFermiere); }             // le ruban du chapeau
 function habiller(){
   const fille = S.reg.perso === "fermiere";
-  tenueFermiere.visible = fille; mChemise.color.set(fille ? 0x8e44ad : 0xc0392b);
+  tenueFermiere.visible = fille; enBlocs.visible = fille || !FERMIER3D; if(FERMIER3D) FERMIER3D.g.visible = !fille;
+  mChemise.color.set(fille ? 0x8e44ad : 0xc0392b);
   for(const b of document.querySelectorAll("[data-perso]")) b.classList.toggle("on", b.dataset.perso === S.reg.perso);
 }
 V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
@@ -2036,7 +2049,7 @@ function avancer(dt){
   tr.v += (voulu - tr.v) * Math.min(1, dt*4);
   if(Math.abs(tr.v) > 0.05){
     if(actif!==2) tr.cap += volant * 1.6 * dt * Math.sign(tr.v) * Math.min(1, Math.abs(tr.v)/3);
-    else { tr.pas = (tr.pas||0) + dt*9; jambes[0].rotation.x = Math.sin(tr.pas)*0.7; jambes[1].rotation.x = -Math.sin(tr.pas)*0.7; }
+    else { tr.pas = (tr.pas||0) + dt*9; marcher(Math.sin(tr.pas)*0.7); }
     tr.x = Math.max(-214, Math.min(tr.z < -20 && tr.z > -60 ? 121 : 116, tr.x - Math.sin(tr.cap)*tr.v*dt));
     tr.z = Math.max(-96, Math.min(tr.x < -112 ? 186 : 99, tr.z - Math.cos(tr.cap)*tr.v*dt));
     collisions();
@@ -2056,6 +2069,8 @@ function avancer(dt){
   }
   if(tour && actif===2 && dt > 0) faireTour(dt);
   else if(!tour){ tr.g.position.set(tr.x, relief(tr.x, tr.z) + (actif===2 ? saut.y - (dansPiscine(tr.x, tr.z) && saut.y < 0.3 ? 0.8 : 0) : 0), tr.z); tr.g.rotation.y = tr.cap; }
+  if(actif===2 && (tour || Math.abs(tr.v) <= 0.05)) marcher(0);     // à l'arrêt ou sur un manège : jambes droites
+  for(const o of fourche) o.visible = !tour;                       // pas de fourche sur les manèges
   if(actif!==2){     // le véhicule se penche dans les montées et les descentes
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
@@ -2407,7 +2422,7 @@ function nouvelAutre(id, nom){
   const chemise = new THREE.MeshLambertMaterial({ color: 0xc0392b });
   const a = { id, nom, actif: 0, outil: "", balles: 0, fille: false, chemise, v: [0,0,0, 0,0,0, 0,0,0, 0], but: null,
     g: [copier(tracteur), copier(abatteuse), copier(fermier, new Map([[mChemise, chemise]]))], nomVu: etiquette(nom) };
-  a.g[2].visible = false; a.g[2].rotation.set(0, 0, 0);
+  a.g[2].visible = false; a.g[2].rotation.set(0, 0, 0); a.g[2].traverse(o => { if(o.isMesh) o.visible = true; });
   for(const g of a.g){ g.rotation.set(0, 0, 0); scene.add(g); } scene.add(a.nomVu);
   autres.set(id, a); return a;
 }
@@ -2435,7 +2450,7 @@ function animerAutres(dt){
     a.g[2].visible = a.actif === 2; a.g[2].position.set(a.v[6], a.v[9], a.v[7]); a.g[2].rotation.y = a.v[8];
     a.g[0].traverse(o => { if(o.name.startsWith("outil:")) o.visible = o.name === "outil:" + a.outil; else if(o.name.startsWith("balle:")) o.visible = Number(o.name.slice(6)) < a.balles;
       else if(o.name.startsWith("bete:")){ const [, e, n] = o.name.split(":"), i = Number(n), b = a.betes || [0, 0]; o.visible = e === "vache" ? i < b[0] : (i >= b[0] && i < b[0] + b[1]); } });
-    a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
+    a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille; else if(o.name === "blocs") o.visible = a.fille || !FERMIER3D; else if(o.name === "fermier3d") o.visible = !a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
     const n = a.actif; a.nomVu.position.set(a.v[n*3], (n === 2 ? a.v[9] + 3 : relief(a.v[n*3], a.v[n*3+1]) + 4.3), a.v[n*3+1]);
   }
 }
