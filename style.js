@@ -60,8 +60,8 @@ function faireCarte(){
   const photo = new THREE.WebGLRenderTarget(L, H), vue = new THREE.OrthographicCamera(-q.width/2, q.width/2, q.height/2, -q.height/2, 1, 400);
   vue.position.set(o.sol.position.x, 200, 0); vue.up.set(0, 0, -1); vue.lookAt(o.sol.position.x, 0, 0); vue.layers.enableAll();
   const mPose = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uCarte: { value: carte }, uMonde: { value: monde } },
-    vertexShader: "varying vec3 vM;\nvoid main(){ vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n vec4 m = modelMatrix * p; vM = m.xyz; gl_Position = projectionMatrix * viewMatrix * m; }",
-    fragmentShader: "uniform sampler2D uCarte; uniform vec4 uMonde; varying vec3 vM;\nvoid main(){ float h = texture2D(uCarte, (vM.xz - uMonde.xy) * uMonde.zw).g; if(vM.y > h + 1.2) discard; gl_FragColor = vec4(1.0); }" });
+    vertexShader: "varying highp vec3 vM;\nvoid main(){ vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n vec4 m = modelMatrix * p; vM = m.xyz; gl_Position = projectionMatrix * viewMatrix * m; }",
+    fragmentShader: "precision highp float; uniform highp sampler2D uCarte; uniform vec4 uMonde; varying highp vec3 vM;\nvoid main(){ float h = texture2D(uCarte, (vM.xz - uMonde.xy) * uMonde.zw).g; if(vM.y > h + 1.2) discard; gl_FragColor = vec4(1.0); }" });
   const caches = [];
   const cacher = x => { if(x && x.visible){ x.visible = false; caches.push(x); } };
   cacher(o.sol); cacher(herbe); (o.mobiles || []).forEach(cacher);
@@ -100,7 +100,7 @@ function faireHerbe(){
   const m = new Lambert({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = prog => {
     Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: niveau.rayon }, uTemps: { value: 0 }, uCarte: { value: carte }, uMonde: { value: monde } });
-    prog.vertexShader = "attribute vec4 aBrin; uniform vec2 uCentre; uniform float uTuile, uRayon, uTemps; uniform sampler2D uCarte; uniform vec4 uMonde;\n" + prog.vertexShader
+    prog.vertexShader = "attribute vec4 aBrin; uniform vec2 uCentre; uniform float uTuile, uRayon, uTemps; uniform highp sampler2D uCarte; uniform vec4 uMonde;\n" + prog.vertexShader
       .replace("#include <color_vertex>", "#include <color_vertex>\n vColor.xyz *= 0.84 + 0.30 * fract(aBrin.z * 7.31);")
       .replace("#include <begin_vertex>", [
         "vec2 pB = mod(aBrin.xy - uCentre + 0.5 * uTuile, uTuile) - 0.5 * uTuile + uCentre;",          // la touffe se replace toute seule autour du joueur
@@ -136,14 +136,15 @@ function faireContours(){
     uniforms: { tN: { value: null }, tD: { value: null }, uPas: { value: new THREE.Vector2() }, uPres: { value: 0.1 }, uLoin: { value: 300 }, uFin: { value: 115 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: [
-      "uniform sampler2D tN, tD; uniform vec2 uPas; uniform float uPres, uLoin, uFin; varying vec2 vUv;",
+      "precision highp float;",
+      "uniform sampler2D tN; uniform highp sampler2D tD; uniform vec2 uPas; uniform float uPres, uLoin, uFin; varying vec2 vUv;",      // highp : sans cela, un téléphone lit la profondeur avec trop peu de précision et trace des lignes noires
       "float prof(vec2 u){ return texture2D(tD, u).x; }",
       "vec3 norm(vec2 u){ return texture2D(tN, u).xyz * 2.0 - 1.0; }",
       "void main(){",
       "  float d = prof(vUv); if(d >= 0.999999) discard;",                                   // le ciel
       "  vec2 a = vec2(uPas.x, 0.0), b = vec2(0.0, uPas.y);",
       "  float lap = abs(prof(vUv - a) + prof(vUv + a) - 2.0 * d) + abs(prof(vUv - b) + prof(vUv + b) - 2.0 * d);",
-      "  float bordProf = smoothstep(0.025, 0.07, lap / max(1.0 - d, 1e-6));",              // un objet devant un autre
+      "  float bordProf = smoothstep(0.03, 0.08, lap / max(1.0 - d, 1e-6));",              // un objet devant un autre
       "  vec3 n = norm(vUv);",
       "  float pli = max(max(1.0 - dot(n, norm(vUv - a)), 1.0 - dot(n, norm(vUv + a))), max(1.0 - dot(n, norm(vUv - b)), 1.0 - dot(n, norm(vUv + b))));",
       "  float bordPli = smoothstep(0.22, 0.5, pli);",                                       // une arête entre deux faces
