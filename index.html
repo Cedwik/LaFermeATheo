@@ -187,6 +187,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <!-- le modèle 3D du fermier (s'il manque, le jeu garde le fermier en blocs) -->
 <script src="charger-cao.js"></script>
 <script src="modele-fermier.js"></script>
+<script src="modele-fermiere.js"></script>
 <script src="modeles-batiments.js"></script>
 <script>
 "use strict";
@@ -1125,18 +1126,19 @@ bloc(1.0,0.08,1.0, mPaille, 0,2.12,0, enBlocs); bloc(0.55,0.25,0.55, mPaille, 0,
 const FERMIER3D = window.creerCao && window.MODELES_CAO && window.MODELES_CAO.fermier ? creerCao(THREE, "fermier") : null;
 const fourche = [];
 jambes.forEach((j, n) => { j.name = "jambe:" + n; });
-if(FERMIER3D){ FERMIER3D.g.name = "fermier3d"; fermier.add(FERMIER3D.g); FERMIER3D.g.traverse(o => { if(/^(baton|virole|traverse|dents)/.test(o.name)) fourche.push(o); }); }
-if(FERMIER3D) for(const k in FERMIER3D.groupes) FERMIER3D.groupes[k].name = "art:" + k;      // pour retrouver les bras et les jambes, aussi sur les copies des autres joueurs
+const FERMIERE3D = window.creerCao && window.MODELES_CAO && window.MODELES_CAO.fermiere ? creerCao(THREE, "fermiere") : null;      // la fermière, dessinée avec CAO elle aussi
+for(const [m, nom] of [[FERMIER3D, "fermier3d"], [FERMIERE3D, "fermiere3d"]]) if(m){ m.g.name = nom; fermier.add(m.g); m.g.traverse(o => { if(/^(baton|virole|traverse|dents)/.test(o.name)) fourche.push(o); }); }
+for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const k in m.groupes) m.groupes[k].name = "art:" + k;      // pour retrouver les bras et les jambes, aussi sur les copies des autres joueurs
 // où s'assoit celui qui conduit : hauteur du siège, recul par rapport au milieu du véhicule, taille du personnage une fois assis
 const SIEGES = [ { y: MODELE ? 1.62 : 1.5, z: MODELE ? 0.75 : 0.8, t: 0.8 }, { y: 1.9, z: 0.95, t: 0.8 } ];
 const partiesDe = new WeakMap();
 function asseoir(g, oui){      // assis : les jambes devant, les mains au volant, la fourche rangée ; sinon debout
   let p = partiesDe.get(g);
-  if(!p){ p = { art: {}, jambes: [], fourche: [] };
-    g.traverse(o => { if(o.name.startsWith("art:")) p.art[o.name.slice(4)] = o; else if(o.name.startsWith("jambe:")) p.jambes[Number(o.name.slice(6))] = o; else if(/^(baton|virole|traverse|dents)/.test(o.name)) p.fourche.push(o); });
+  if(!p){ p = { art: { jambe_g: [], jambe_d: [], bras_g: [], bras_d: [] }, jambes: [], fourche: [] };
+    g.traverse(o => { if(o.name.startsWith("art:")){ const l = p.art[o.name.slice(4)]; if(l) l.push(o); } else if(o.name.startsWith("jambe:")) p.jambes[Number(o.name.slice(6))] = o; else if(/^(baton|virole|traverse|dents)/.test(o.name)) p.fourche.push(o); });
     partiesDe.set(g, p); }
-  for(const k of ["jambe_g", "jambe_d"]) if(p.art[k]) p.art[k].rotation.x = oui ? 1.4 : 0;
-  for(const k of ["bras_g", "bras_d"]) if(p.art[k]) p.art[k].rotation.x = oui ? 1.1 : 0;
+  for(const k of ["jambe_g", "jambe_d"]) for(const o of p.art[k]) o.rotation.x = oui ? 1.4 : 0;
+  for(const k of ["bras_g", "bras_d"]) for(const o of p.art[k]) o.rotation.x = oui ? 1.1 : 0;
   p.jambes.forEach((j, n) => { if(j){ j.rotation.x = oui ? 1.4 : 0; j.position.set(n ? 0.2 : -0.2, oui ? 0.72 : 0.4, oui ? -0.32 : 0); } });
   for(const o of p.fourche) o.visible = !oui;
 }
@@ -1148,7 +1150,7 @@ function installer(g, v, x, z, cap){      // pose un personnage assis sur le si�
 let assis = false;
 function marcher(a){          // a = l'écart des jambes, de -0,7 à 0,7 ; 0 = debout
   jambes[0].rotation.x = a; jambes[1].rotation.x = -a;
-  if(FERMIER3D){ const m = FERMIER3D.groupes; m.jambe_g.rotation.x = a; m.jambe_d.rotation.x = -a; m.bras_g.rotation.x = -a*0.8; m.bras_d.rotation.x = a*0.12; }   // la main droite tient la fourche : elle bouge peu
+  for(const f of [FERMIER3D, FERMIERE3D]) if(f){ const m = f.groupes; m.jambe_g.rotation.x = a; m.jambe_d.rotation.x = -a; m.bras_g.rotation.x = -a*0.8; m.bras_d.rotation.x = a*0.12; }   // la main droite tient la fourche : elle bouge peu
 }
 // la fermière : mêmes habits de travail, avec une longue tresse, un ruban au chapeau et une chemise violette
 const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
@@ -1159,7 +1161,9 @@ const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
   bloc(0.62,0.1,0.62, mRuban, 0,2.19,0, tenueFermiere); }             // le ruban du chapeau
 function habiller(){
   const fille = S.reg.perso === "fermiere";
-  tenueFermiere.visible = fille; enBlocs.visible = fille || !FERMIER3D; if(FERMIER3D) FERMIER3D.g.visible = !fille;
+  const modele = fille ? FERMIERE3D : FERMIER3D;                  // en blocs seulement si le modèle 3D manque
+  tenueFermiere.visible = fille && !modele; enBlocs.visible = !modele;
+  if(FERMIER3D) FERMIER3D.g.visible = !fille; if(FERMIERE3D) FERMIERE3D.g.visible = fille;
   mChemise.color.set(fille ? 0x8e44ad : 0xc0392b);
   for(const b of document.querySelectorAll("[data-perso]")) b.classList.toggle("on", b.dataset.perso === S.reg.perso);
 }
@@ -2563,7 +2567,7 @@ function animerAutres(dt){
     else { const n = a.actif; installer(a.g[2], n, a.v[n*3], a.v[n*3+1], a.v[n*3+2]); if(!a.assis){ asseoir(a.g[2], true); a.assis = true; } }
     a.g[0].traverse(o => { if(o.name.startsWith("outil:")) o.visible = o.name === "outil:" + a.outil; else if(o.name.startsWith("balle:")) o.visible = Number(o.name.slice(6)) < a.balles;
       else if(o.name.startsWith("bete:")){ const [, e, n] = o.name.split(":"), i = Number(n), b = a.betes || [0, 0]; o.visible = e === "vache" ? i < b[0] : (i >= b[0] && i < b[0] + b[1]); } });
-    a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille; else if(o.name === "blocs") o.visible = a.fille || !FERMIER3D; else if(o.name === "fermier3d") o.visible = !a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
+    a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille && !FERMIERE3D; else if(o.name === "blocs") o.visible = !(a.fille ? FERMIERE3D : FERMIER3D); else if(o.name === "fermier3d") o.visible = !a.fille; else if(o.name === "fermiere3d") o.visible = a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
     const n = a.actif; a.nomVu.position.set(a.v[n*3], (n === 2 ? a.v[9] + 3 : relief(a.v[n*3], a.v[n*3+1]) + 4.3), a.v[n*3+1]);
   }
 }

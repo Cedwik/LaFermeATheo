@@ -47,6 +47,7 @@ Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en apla
 - Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
 - Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
 - Fermier : dessiné avec [CAO](https://github.com/Cedwik/CAO) (fichier `modele-fermier.js`, lu par `charger-cao.js`, licence MIT). Sa fourche disparaît sur les manèges.
+- Fermière : dessinée avec CAO elle aussi, à partir du fermier (fichier `modele-fermiere.js` ; texte dans `cao/fermiere.txt`, écrit par `cao/fermiere.py`).
 - Hangar à outils, silo, scierie et bâtiments de la ville : dessinés aussi avec CAO, en low-poly (fichier `modeles-batiments.js`). Leurs textes sont dans le dossier `cao/` ; `cao/boutiques.py` écrit celui des boutiques pour chaque taille. Pour refaire le fichier du jeu : `node outil/cao.mjs hangar.txt hangar.js` dans le dépôt CAO.
 - Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermière, cultures) est dessiné par le code du jeu.
 - Bibliothèque PeerJS 1.5.5 (licence MIT, https://github.com/peers/peerjs), fichier `peerjs.min.js` fourni avec le jeu, version fixée.
