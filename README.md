@@ -32,6 +32,10 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Bibliothèque 3D : [three.js](https://threejs.org/) version 0.128.0 (licence MIT), fournie dans le dépôt (`three.min.js`), sans chargement externe.
 - Les réglages faciles à changer sont dans la « zone de Théo » en haut du script.
 
+## Le style dessin animé
+
+Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en aplats, contours à l'encre, herbe en brins qui bouge avec le vent. Il choisit seul la qualité selon l'appareil (belle sur ordinateur, moyenne sur téléphone) et l'allège si le jeu saccade. Dans l'atelier, on peut forcer une qualité, ou revenir à l'ancien style avec le bouton « Ancien style ». L'ancienne version complète du jeu est aussi gardée dans la branche `ancienne-da`.
+
 ## Crédits
 
 - Tracteur : « Tractor » par Poly by Google, licence [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/), via [Poly Pizza](https://poly.pizza/m/5TGoA5N14c5). Modifié pour le jeu : mise à l'échelle, orientation, roues séparées pour tourner, peinture recolorable (fichier `tracteur-modele.js`).

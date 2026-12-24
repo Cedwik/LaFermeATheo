@@ -140,6 +140,9 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="text" id="rNom" maxlength="24">
   <label class="reg">Mon personnage</label>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="rFermier" data-perso="fermier">👨‍🌾 Fermier</button><button id="rFermiere" data-perso="fermiere">👩‍🌾 Fermière</button></div>
+  <label class="reg">Graphismes : <span id="vQualite"></span></label>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"><button data-qualite="auto">🤖 Auto</button><button data-qualite="haute">🖥️ Belle</button><button data-qualite="moyenne">📱 Moyenne</button><button data-qualite="legere">🪶 Légère</button></div>
+  <button data-qualite="ancien" style="width:100%;margin-top:6px">🕰️ Ancien style (avant le dessin animé)</button>
   <label class="reg" for="rCouleur">Couleur du tracteur</label>
   <input type="color" id="rCouleur">
   <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
@@ -164,6 +167,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
+<script src="style.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="aventure.js"></script>
 <!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
@@ -193,6 +197,7 @@ const REGLAGES_DEPART = {
   journee: 5,           // durée d'une journée complète (jour + nuit), en minutes
   nuit: true,           // false = il fait toujours jour
   perso: "fermier",     // "fermier" ou "fermiere"
+  qualite: "auto",      // les graphismes : "auto" (le jeu choisit selon l'appareil), "haute", "moyenne", "legere", ou "ancien" pour retrouver l'ancien style
   argent: 20            // pièces au début
 };
 // Les cultures : prix de la graine, prix de vente, secondes pour pousser, couleur
@@ -275,6 +280,7 @@ function charger(){
       s.reg.coupe = num(d.reg.coupe,0,5,s.reg.coupe); s.reg.repousse = Math.round(num(d.reg.repousse,1,60,s.reg.repousse));
       s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
       if(d.reg.perso==="fermier" || d.reg.perso==="fermiere") s.reg.perso = d.reg.perso;
+      if(["auto","haute","moyenne","legere","ancien"].includes(d.reg.qualite)) s.reg.qualite = d.reg.qualite;
     }
     s.argent = Math.floor(num(d.argent,0,1e9,s.argent));
     if(Array.isArray(d.cultures)) s.cultures = Object.keys(CULTURES).filter(k => k==="ble" || d.cultures.includes(k));
@@ -458,12 +464,17 @@ function boiteRonde(l,h,p){
 }
 const ARRONDI = 0.3;   // 0 = tout carré, 0.3 = bords bien ronds
 // des matières avec du grain, pour que le sol ne soit pas tout lisse
+const DESSIN = !!window.STYLE;      // vrai avec le style dessin animé (style.js), faux avec l'ancien style
 function matiere(couleur, repete, sillons){
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const x = c.getContext("2d"); x.fillStyle = couleur; x.fillRect(0,0,128,128);
   for(let n=0;n<2600;n++){
     x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.09)" : "rgba(255,255,255,0.10)";
     const t = 1+Math.random()*3; x.fillRect(Math.random()*128, Math.random()*128, t, sillons ? 1 : t);
+  }
+  for(let n=0;n<46 && DESSIN;n++){        // de grosses touches de pinceau, plus claires ou plus foncées
+    x.fillStyle = Math.random()<0.5 ? "rgba(0,0,0,0.055)" : "rgba(255,255,255,0.06)";
+    x.beginPath(); x.ellipse(Math.random()*128, Math.random()*128, 4+Math.random()*9, 2+Math.random()*5, Math.random()*3.14, 0, 6.283); x.fill();
   }
   if(sillons) for(let y=0;y<128;y+=16){ x.fillStyle = "rgba(0,0,0,0.22)"; x.fillRect(0,y,128,5); x.fillStyle = "rgba(255,255,255,0.10)"; x.fillRect(0,y+8,128,3); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repete, repete);
@@ -486,7 +497,7 @@ function relief(x, z){
 const ROUTE = { z: 58, largeur: 7 };
 const gSol = new THREE.PlaneGeometry(520, 400, 208, 160);     // le terrain va plus loin à l'ouest, pour la ville
 { const p = gSol.attributes.position; for(let k=0;k<p.count;k++) p.setZ(k, relief(p.getX(k) - 40, -p.getY(k))); gSol.computeVertexNormals(); }
-const sol = new THREE.Mesh(gSol, matiere("#7cc65a", 70));
+const sol = new THREE.Mesh(gSol, matiere(DESSIN ? "#5f9d3a" : "#7cc65a", 70));
 sol.rotation.x = -Math.PI/2; sol.position.x = -40; sol.material.map.repeat.set(91, 70); sol.receiveShadow = true; scene.add(sol);
 { // la route goudronnée, avec ses lignes blanches, et le chemin de terre qui y mène depuis la cour
   const c = document.createElement("canvas"); c.width = c.height = 128;
@@ -496,16 +507,16 @@ sol.rotation.x = -Math.PI/2; sol.position.x = -40; sol.material.map.repeat.set(9
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(65, 1);
   const route = new THREE.Mesh(new THREE.PlaneGeometry(520, ROUTE.largeur), new THREE.MeshLambertMaterial({ map: t }));
   route.rotation.x = -Math.PI/2; route.position.set(-40, 0.04, ROUTE.z); route.receiveShadow = true; scene.add(route);
-  const chemin = new THREE.Mesh(new THREE.PlaneGeometry(6, 21), matiere("#cdb98a", 5));
+  const chemin = new THREE.Mesh(new THREE.PlaneGeometry(6, 21), matiere(DESSIN ? "#b4704a" : "#cdb98a", 5));
   chemin.rotation.x = -Math.PI/2; chemin.position.set(-18.5, 0.03, 44.5); chemin.receiveShadow = true; scene.add(chemin);
 }
-const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), matiere("#cdb98a", 8));
+const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), matiere(DESSIN ? "#b4704a" : "#cdb98a", 8));
 cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveShadow = true; scene.add(cour);
 
 // les cases du champ
-const mHerbe = [matiere("#62b142", 1), matiere("#5cab3d", 1)], mLabour = matiere("#7b5433", 1, true);
+const mHerbe = [matiere(DESSIN ? "#5aa33b" : "#62b142", 1), matiere(DESSIN ? "#549c37" : "#5cab3d", 1)], mLabour = matiere(DESSIN ? "#8f4c2c" : "#7b5433", 1, true);
 const mChaume = matiere("#d9c56b", 1, true);
-const mSeme = matiere("#5a3a20", 1, true);     // la terre semée, plus foncée que la terre labourée   // la paille qui reste après la récolte
+const mSeme = matiere(DESSIN ? "#6b3320" : "#5a3a20", 1, true);     // la terre semée, plus foncée que la terre labourée   // la paille qui reste après la récolte
 const gCase = new THREE.BoxGeometry(CASE, 0.2, CASE);
 const mailles = [], plantes = [];
 const pancartes = [];
@@ -2169,6 +2180,24 @@ function filmer(dt, direct){
   etoiles.position.copy(camera.position); lune.position.set(camera.position.x-70, camera.position.y+150, camera.position.z-170);
 }
 
+// le style dessin animé (style.js) : contours, herbe en brins, qualité selon l'appareil
+const NOMS_QUALITE = { haute: "belle", moyenne: "moyenne", legere: "légère" };
+function montrerQualite(){
+  for(const b of document.querySelectorAll("[data-qualite]")) b.classList.toggle("on", b.dataset.qualite === S.reg.qualite);
+  $("vQualite").textContent = window.STYLE && STYLE.pret ? (S.reg.qualite === "auto" ? "auto, en ce moment " : "") + NOMS_QUALITE[STYLE.niveau] : "ancien style";
+}
+if(window.STYLE){
+  STYLE.surChange = montrerQualite;
+  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g] }, S.reg.qualite);
+}
+montrerQualite();
+for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("click", () => {
+  const change = (b.dataset.qualite === "ancien") !== !window.STYLE;        // passer d'un style à l'autre : il faut recharger le jeu
+  if(change && invite){ dire("🎨 Quitte d'abord la partie à plusieurs pour changer de style."); return; }
+  S.reg.qualite = b.dataset.qualite; sauver();
+  if(change){ location.reload(); return; }
+  if(window.STYLE && STYLE.pret) STYLE.regler(S.reg.qualite); montrerQualite();
+});
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
@@ -2177,7 +2206,7 @@ function boucle(t){
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){ g.position.x += dt*1.1; if(g.position.x > 125) g.position.x = -125; }
   filmer(dt, false);
-  if(!(window.Aventure && Aventure.ouvert)) rendu.render(scene, camera);     // pendant l'aventure, la ferme est cachée : inutile de la redessiner
+  if(!(window.Aventure && Aventure.ouvert)){ if(window.STYLE && STYLE.pret) STYLE.dessiner(dt); else rendu.render(scene, camera); }     // pendant l'aventure, la ferme est cachée : inutile de la redessiner
   chrono += dt; if(chrono>5){ chrono = 0; sauver(); }
   requestAnimationFrame(boucle);
 }
