@@ -1104,6 +1104,16 @@ for(const [x,z] of [[-1.05,1.3],[1.05,1.3],[-1.05,-0.2],[1.05,-0.2],[-1.05,-1.4]
   const o = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.5,20), mNoir);
   o.rotation.z = Math.PI/2; o.position.set(x,0.7,z); o.castShadow = true; abatteuse.add(o); rouesA.push(o);
 }
+// un volant devant le siège : il tourne quand on braque
+function poserVolant(vehicule, y, z){
+  const g = new THREE.Group(); g.position.set(0, y, z); g.rotation.x = -0.75; vehicule.add(g);        // penché vers celui qui conduit
+  const colonne = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.75, 6), mNoir); colonne.rotation.x = Math.PI/2; colonne.position.z = -0.37; g.add(colonne);
+  const roue = new THREE.Group(); roue.name = "volant"; g.add(roue);
+  const cercle = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 14), mNoir); cercle.castShadow = true; roue.add(cercle);
+  for(let n=0;n<3;n++){ const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.04), mNoir); b.position.set(Math.cos(n*2.094+1.571)*0.15, Math.sin(n*2.094+1.571)*0.15, 0); b.rotation.z = n*2.094+1.571; roue.add(b); }
+  return roue;
+}
+const volants = [poserVolant(tracteur, MODELE ? 1.8 : 1.75, MODELE ? 0.4 : 0.25), poserVolant(abatteuse, 2.25, 0.4)];
 // un peu de fumée grise au-dessus du moteur quand un véhicule est très abîmé
 const fumees = [tracteur, abatteuse].map((g, n) => { const f = new THREE.Group(); f.position.set(0, n ? 2.2 : 1.9, n ? -0.9 : -1.5); f.visible = false; const m = new THREE.MeshLambertMaterial({ color: 0x555a60, transparent: true, opacity: 0.75 });
   for(let k=0;k<4;k++){ const b = new THREE.Mesh(gBoule, m); b.scale.setScalar(0.3); f.add(b); } g.add(f); return f; });
@@ -1128,19 +1138,47 @@ const fourche = [];
 jambes.forEach((j, n) => { j.name = "jambe:" + n; });
 const FERMIERE3D = window.creerCao && window.MODELES_CAO && window.MODELES_CAO.fermiere ? creerCao(THREE, "fermiere") : null;      // la fermière, dessinée avec CAO elle aussi
 for(const [m, nom] of [[FERMIER3D, "fermier3d"], [FERMIERE3D, "fermiere3d"]]) if(m){ m.g.name = nom; fermier.add(m.g); m.g.traverse(o => { if(/^(baton|virole|traverse|dents)/.test(o.name)) fourche.push(o); }); }
+// des genoux : le bas de chaque jambe (botte, semelle, lacets) devient une partie à part, qui plie
+for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const c of ["g", "d"]){
+  const j = m.groupes["jambe_" + c], t = new THREE.Group(); t.position.set(0, -0.25, 0);
+  for(const o of [...j.children]) if(/semelle|botte|lacets/.test(o.name)){ j.remove(o); o.position.y += 0.25; t.add(o); }
+  j.add(t); m.groupes["tibia_" + c] = t;
+}
 for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const k in m.groupes) m.groupes[k].name = "art:" + k;      // pour retrouver les bras et les jambes, aussi sur les copies des autres joueurs
 // où s'assoit celui qui conduit : hauteur du siège, recul par rapport au milieu du véhicule, taille du personnage une fois assis
 const SIEGES = [ { y: MODELE ? 1.62 : 1.5, z: MODELE ? 0.75 : 0.8, t: 0.8 }, { y: 1.9, z: 0.95, t: 0.8 } ];
 const partiesDe = new WeakMap();
 function asseoir(g, oui){      // assis : les jambes devant, les mains au volant, la fourche rangée ; sinon debout
-  let p = partiesDe.get(g);
-  if(!p){ p = { art: { jambe_g: [], jambe_d: [], bras_g: [], bras_d: [] }, jambes: [], fourche: [] };
-    g.traverse(o => { if(o.name.startsWith("art:")){ const l = p.art[o.name.slice(4)]; if(l) l.push(o); } else if(o.name.startsWith("jambe:")) p.jambes[Number(o.name.slice(6))] = o; else if(/^(baton|virole|traverse|dents)/.test(o.name)) p.fourche.push(o); });
-    partiesDe.set(g, p); }
-  for(const k of ["jambe_g", "jambe_d"]) for(const o of p.art[k]) o.rotation.x = oui ? 1.4 : 0;
-  for(const k of ["bras_g", "bras_d"]) for(const o of p.art[k]) o.rotation.x = oui ? 1.1 : 0;
+  const p = partiesD(g);
   p.jambes.forEach((j, n) => { if(j){ j.rotation.x = oui ? 1.4 : 0; j.position.set(n ? 0.2 : -0.2, oui ? 0.72 : 0.4, oui ? -0.32 : 0); } });
   for(const o of p.fourche) o.visible = !oui;
+}
+function partiesD(g){        // retrouve une fois pour toutes les bras, les jambes, la tête et le corps d'un personnage
+  let p = partiesDe.get(g);
+  if(!p){ p = { art: { jambe_g: [], jambe_d: [], tibia_g: [], tibia_d: [], bras_g: [], bras_d: [], tete: [] }, corps: [], jambes: [], fourche: [] };
+    g.traverse(o => { if(o.name.startsWith("art:")){ const l = p.art[o.name.slice(4)]; if(l) l.push(o); } else if(o.name === "fermier3d" || o.name === "fermiere3d") p.corps.push(o); else if(o.name.startsWith("jambe:")) p.jambes[Number(o.name.slice(6))] = o; else if(/^(baton|virole|traverse|dents)/.test(o.name)) p.fourche.push(o); });
+    partiesDe.set(g, p); }
+  return p;
+}
+// l'animation d'un personnage, image après image : il marche, court, respire, regarde autour de lui, tient le volant
+// e.assis : au volant ; e.v : sa vitesse ; e.volant : de -1 (à droite) à 1 (à gauche) ; e.court : il court ; e.leve : les bras en l'air
+function animerPerso(g, e, dt){
+  const p = partiesD(g), u = g.userData, k = Math.min(1, dt*12), av = Math.abs(e.v), marche = !e.assis && av > 0.3;
+  u.t = (u.t || 0) + dt;
+  if(marche) u.pas = (u.pas || 0) + dt*(4 + av*1.1);
+  const amp = marche ? Math.min(1, av/5)*(e.court ? 0.95 : 0.7) : 0, pas = u.pas || 0, s = Math.sin(pas);
+  let c;
+  if(e.assis) c = { jg: 1.25, jd: 1.25, tg: -1.15, td: -1.15, bg: 1.0 + e.volant*0.3, bd: 1.0 - e.volant*0.3,            // genoux pliés, mains au volant
+    cy: 0.025*Math.sin(u.t*13)*Math.min(1, av/4), cz: e.volant*0.07, cx: 0, ty: e.v < -0.4 ? 0.9 : e.volant*0.4, tx: 0 };   // il se penche dans les virages et regarde derrière en reculant
+  else if(marche) c = { jg: amp*s, jd: -amp*s, tg: -Math.max(0, -Math.sin(pas+0.7))*amp*1.2, td: -Math.max(0, Math.sin(pas+0.7))*amp*1.2,
+    bg: -amp*0.95*s, bd: amp*0.28*s, cy: Math.abs(s)*0.07*amp, cz: 0.05*s*amp, cx: e.court ? -0.24 : -0.07, ty: 0, tx: e.court ? 0.16 : 0.04 };
+  else c = { jg: 0, jd: 0, tg: 0, td: 0, bg: 0.05*Math.sin(u.t*1.3), bd: 0, cy: 0.012*Math.sin(u.t*2.1), cz: 0, cx: 0, ty: 0.28*Math.sin(u.t*0.55), tx: 0.04*Math.sin(u.t*0.9) };   // à l'arrêt : il respire et regarde autour de lui
+  if(e.leve){ c.bg = 2.7; c.bd = 2.7; }
+  const vers = (liste, axe, cible) => { for(const o of liste) o.rotation[axe] += (cible - o.rotation[axe])*k; };
+  vers(p.art.jambe_g, "x", c.jg); vers(p.art.jambe_d, "x", c.jd); vers(p.art.tibia_g, "x", c.tg); vers(p.art.tibia_d, "x", c.td);
+  vers(p.art.bras_g, "x", c.bg); vers(p.art.bras_d, "x", c.bd); vers(p.art.tete, "y", c.ty); vers(p.art.tete, "x", c.tx);
+  vers(p.corps, "z", c.cz); vers(p.corps, "x", c.cx); for(const o of p.corps) o.position.y += (c.cy - o.position.y)*k;
+  if(!e.assis) p.jambes.forEach((j, n) => { if(j) j.rotation.x = n ? c.jd : c.jg; });      // l'ancien personnage en blocs, si un modèle manque
 }
 function installer(g, v, x, z, cap){      // pose un personnage assis sur le siège du véhicule numéro v
   const s = SIEGES[v] || SIEGES[0];
@@ -1148,10 +1186,7 @@ function installer(g, v, x, z, cap){      // pose un personnage assis sur le si�
   g.position.set(x + Math.sin(cap)*s.z, relief(x, z) + s.y - 0.8*s.t, z + Math.cos(cap)*s.z);
 }
 let assis = false;
-function marcher(a){          // a = l'écart des jambes, de -0,7 à 0,7 ; 0 = debout
-  jambes[0].rotation.x = a; jambes[1].rotation.x = -a;
-  for(const f of [FERMIER3D, FERMIERE3D]) if(f){ const m = f.groupes; m.jambe_g.rotation.x = a; m.jambe_d.rotation.x = -a; m.bras_g.rotation.x = -a*0.8; m.bras_d.rotation.x = a*0.12; }   // la main droite tient la fourche : elle bouge peu
-}
+function marcher(){ }         // la marche est maintenant faite par animerPerso
 // la fermière : mêmes habits de travail, avec une longue tresse, un ruban au chapeau et une chemise violette
 const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
 { const mCheveux = mat(0x6b3f1f), mRuban = mat(0xe84f8a);
@@ -2139,6 +2174,7 @@ function avancer(dt){
   if(touches.g) volant = 1; if(touches.d) volant = -1;
   if(Math.abs(gaz) < 0.15) gaz = 0;
   if(tour){ gaz = 0; volant = 0; tr.v = 0; }      // sur un manège, on se laisse porter
+  tr.volant = (tr.volant || 0) + (volant - (tr.volant || 0))*Math.min(1, dt*8);      // le volant tourne en douceur
   const court = actif===2 && gaz > 0 && (courseTouche || courseBouton);
   const voulu = gaz * (actif===2 ? (court ? VITESSE_EN_COURANT : VITESSE_A_PIED) : (actif===1 ? S.reg.vitesse*VITESSE_ABATTEUSE : S.reg.vitesse)*forme(actif)) * (gaz<0 ? 0.5 : 1);
   if(actif===2) tr.cap += volant * 2.4 * dt;
@@ -2169,6 +2205,8 @@ function avancer(dt){
   if(actif !== 2){ installer(fermier, actif, tr.x, tr.z, tr.cap); if(!assis){ asseoir(fermier, true); assis = true; } }      // on voit le fermier ou la fermière au volant
   else if(assis){ asseoir(fermier, false); fermier.scale.setScalar(1); assis = false; }
   for(const o of fourche) o.visible = !tour && actif === 2;         // pas de fourche sur les manèges, ni au volant
+  animerPerso(fermier, { assis: actif !== 2, v: tr.v, volant: tr.volant || 0, court, leve: !!tour && /grand8|glisse|toboggan|roue/.test(tour.m.type) }, dt);
+  if(actif !== 2) volants[actif].rotation.z += ((tr.volant || 0)*1.5 - volants[actif].rotation.z)*Math.min(1, dt*10);
   if(actif!==2){     // le véhicule se penche dans les montées et les descentes
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
@@ -2565,6 +2603,11 @@ function animerAutres(dt){
     for(let n=0;n<2;n++){ a.g[n].position.set(a.v[n*3], relief(a.v[n*3], a.v[n*3+1]), a.v[n*3+1]); a.g[n].rotation.y = a.v[n*3+2]; }
     if(a.actif === 2){ if(a.assis){ asseoir(a.g[2], false); a.g[2].scale.setScalar(1); a.assis = false; } a.g[2].visible = true; a.g[2].position.set(a.v[6], a.v[9], a.v[7]); a.g[2].rotation.y = a.v[8]; }
     else { const n = a.actif; installer(a.g[2], n, a.v[n*3], a.v[n*3+1], a.v[n*3+2]); if(!a.assis){ asseoir(a.g[2], true); a.assis = true; } }
+    { const n = a.actif, x = a.v[n*3], z = a.v[n*3+1], cap = a.v[n*3+2], d = dt > 0 ? dt : 0.016, av = a.avant && a.avant.n === n ? a.avant : { x, z, cap };      // sa vitesse et son braquage, d'après ses déplacements
+      const e = cap - av.cap, vit = Math.hypot(x - av.x, z - av.z)/d, vol = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e))/d/1.6));
+      a.vit = (a.vit || 0) + (Math.min(vit, 25) - (a.vit || 0))*Math.min(1, d*6); a.vol = (a.vol || 0) + (vol - (a.vol || 0))*Math.min(1, d*6); a.avant = { n, x, z, cap };
+      animerPerso(a.g[2], { assis: n !== 2, v: a.vit, volant: a.vol, court: a.vit > 6.5, leve: false }, d);
+      if(n !== 2){ if(!a.volants) a.volants = [0, 1].map(i => { let r = null; a.g[i].traverse(o => { if(o.name === "volant") r = o; }); return r; }); if(a.volants[n]) a.volants[n].rotation.z = a.vol*1.5; } }
     a.g[0].traverse(o => { if(o.name.startsWith("outil:")) o.visible = o.name === "outil:" + a.outil; else if(o.name.startsWith("balle:")) o.visible = Number(o.name.slice(6)) < a.balles;
       else if(o.name.startsWith("bete:")){ const [, e, n] = o.name.split(":"), i = Number(n), b = a.betes || [0, 0]; o.visible = e === "vache" ? i < b[0] : (i >= b[0] && i < b[0] + b[1]); } });
     a.g[2].traverse(o => { if(o.name === "tenue") o.visible = a.fille && !FERMIERE3D; else if(o.name === "blocs") o.visible = !(a.fille ? FERMIERE3D : FERMIER3D); else if(o.name === "fermier3d") o.visible = !a.fille; else if(o.name === "fermiere3d") o.visible = a.fille; }); a.chemise.color.set(a.fille ? 0x8e44ad : 0xc0392b);
