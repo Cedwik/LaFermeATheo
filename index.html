@@ -56,6 +56,8 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #outils.cache{display:none}
 #lacher{font-size:14px;font-weight:700;background:#ffe9a8}
 #lacher[hidden]{display:none}
+#bBrouette{background:#ffd9c9;font-weight:700}
+#bBrouette[hidden]{display:none}
 #saut{position:fixed;right:14px;bottom:30px;width:96px;height:96px;border-radius:50%;font-size:17px;font-weight:700;touch-action:manipulation}
 #saut.cache{display:none}
 #course{position:fixed;right:24px;bottom:138px;width:76px;height:76px;border-radius:50%;font-size:14px;font-weight:700;touch-action:manipulation}
@@ -78,6 +80,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
   <button id="graine">🌾 Blé</button>
   <button id="bMagasin">🌱 Graines</button>
   <button id="bAtelier">🔧 Atelier</button>
+  <button id="bBrouette" hidden>🛒 Prendre la brouette</button>
   <button id="bVehicule">🚶 Descendre</button>
 </div>
 
@@ -215,6 +218,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="modeles-maisons.js"></script>
 <!-- le parc d'attractions fait avec Blender (s'il manque, le parc garde ses anciens manèges, sans les nouveaux) -->
 <script src="modeles-parc.js"></script>
+<script src="modeles-ferme.js"></script>
 <script src="carte.js"></script>
 <script src="modele-fermier.js"></script>
 <script src="modele-fermiere.js"></script>
@@ -247,7 +251,8 @@ const CULTURES = {
   ble:       { nom: "Blé",       dessin: "🌾", graine: 1,  vente: 3,  temps: 10, prix: 0,   couleur: 0xe8c547 },
   mais:      { nom: "Maïs",      dessin: "🌽", graine: 3,  vente: 8,  temps: 16, prix: 50,  couleur: 0xf5e663 },
   tournesol: { nom: "Tournesol", dessin: "🌻", graine: 6,  vente: 16, temps: 24, prix: 150, couleur: 0xffb300 },
-  citrouille:{ nom: "Citrouille",dessin: "🎃", graine: 12, vente: 35, temps: 35, prix: 400, couleur: 0xf07a1a }
+  citrouille:{ nom: "Citrouille",dessin: "🎃", graine: 12, vente: 35, temps: 35, prix: 400, couleur: 0xf07a1a },
+  herbe:     { nom: "Herbe",     dessin: "🌱", graine: 1,  vente: 0,  temps: 8,  prix: 60,  couleur: 0x4fae3a, foin: true }     // on la fauche, on la presse en ballots de foin, et elle repousse toute seule
 };
 const GRANDE = !!(window.CARTE && Array.isArray(window.CARTE.champs) && window.CARTE.champs.length);   // vrai avec la grande carte (carte.js)
 const CASE = GRANDE ? 6.5 : 2.6;       // taille d'une case en mètres
@@ -297,7 +302,10 @@ const DEGATS_PAR_CHOC = 2.5; // plus c'est grand, plus les chocs abîment vite l
 const PRIX_REPARATION = 0.5; // pièces par point de vie à réparer
 const MINUTES_PLEIN = 25;    // minutes de conduite à fond avant que le réservoir soit vide (plus c'est grand, plus l'essence baisse lentement)
 const PRIX_ESSENCE = 0.25;   // pièces par point d'essence : un plein complet coûte 25 pièces
-const PLACE_FOIN = 200;      // ballots que le hangar à foin peut garder
+const PLACE_FOIN = 200;      // ballots que le plus grand hangar à foin peut garder
+const NIVEAUX_HANGAR = [25, 50, 100, 200], PRIX_HANGAR = [0, 600, 2500, 10000];      // le hangar à foin s'agrandit : ses places, et le prix de chaque agrandissement
+const PRIX_PAILLE = 8;       // pièces par ballot de paille vendu depuis le hangar (le foin vaut plus)
+const PLACE_BROUETTE = 4, RATIONS_PAR_BALLOT = 4, LITIERE_PAR_BALLOT = 8, PLACE_MANGEOIRE = 48;      // la brouette porte 4 ballots ; un ballot de foin nourrit 4 animaux un jour ; un ballot de paille fait la litière de 8 animaux un jour
 const PRIX_FOIN = 15;        // pièces par ballot vendu depuis le hangar à foin (mieux payé qu'au silo)
 const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
 const MAX_ANIMAUX = 6;      // nombre maximum de chaque sorte
@@ -316,7 +324,8 @@ function etatNeuf(){
     cases: Array.from({length: NB_CASES}, () => ({e:"herbe", c:"", t:0})), grille: SIGNATURE,
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
-    ballots: [], remorque: 0, paille: 0, foin: 0, nourris: 0,
+    ballots: [], remorque: 0, remorqueFoin: 0, paille: 0, fane: 0, foin: 0, pailleStock: 0, nivHangar: 0, nourris: 0,      // foin et pailleStock : les ballots rangés au hangar ; remorqueFoin : ceux de foin parmi ceux de la remorque
+    mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -18, z: 27, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
     vie: [100, 100, 100, 100, 100, 100, 100],                // la santé de chaque véhicule, de 0 à 100
     garage: {},                                              // les véhicules achetés chez le marchand de machines
@@ -362,7 +371,7 @@ function charger(){
     s.jour = Math.floor(num(d.jour,1,1e6,1)); s.heure = num(d.heure,0,0.9999,s.heure);
     if(d.ouvriers && typeof d.ouvriers==="object"){ if(Array.isArray(d.ouvriers.champs) && memeCarte) s.ouvriers.champs = CHAMPS.map((c,i) => d.ouvriers.champs[i]===true); s.ouvriers.foret = d.ouvriers.foret===true; }
     s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
-    if(Array.isArray(d.ballots) && memeCarte) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<700 && Math.abs(b.z)<700).map(b => ({x:b.x, z:b.z}));
+    if(Array.isArray(d.ballots) && memeCarte) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<700 && Math.abs(b.z)<700).map(b => b.s === "f" ? {x:b.x, z:b.z, s:"f"} : {x:b.x, z:b.z});
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
     if(d.betail && typeof d.betail==="object"){ s.betail.vache = Math.floor(num(d.betail.vache,0,PLACE_BETAILLERE/2,0)); s.betail.mouton = Math.floor(num(d.betail.mouton,0,PLACE_BETAILLERE-2*s.betail.vache,0)); }
     if(d.poses && typeof d.poses === "object" && memeCarte) for(const k of ["labour","semis","recolte","presse","remorque","betaillere"]){
@@ -373,9 +382,19 @@ function charger(){
     if(d.garage && typeof d.garage === "object") for(const k of ["quad", "pickup", "gros_tracteur", "moissonneuse"]) if(d.garage[k] === true) s.garage[k] = true;
     if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 4000).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
+    if(d.nivHangar === undefined){        // une partie d'avant les agrandissements : on garde ses ballots, donc le hangar qui les contient, et les animaux ont de quoi manger en attendant
+      s.nivHangar = NIVEAUX_HANGAR.findIndex(n => n >= s.foin); s.mangeoire = Math.min(PLACE_MANGEOIRE, 2*(s.vache + s.mouton));
+    } else {
+      s.nivHangar = Math.floor(num(d.nivHangar,0,NIVEAUX_HANGAR.length-1,0)); s.foin = Math.min(s.foin, NIVEAUX_HANGAR[s.nivHangar]);
+      s.pailleStock = Math.floor(num(d.pailleStock,0,NIVEAUX_HANGAR[s.nivHangar]-s.foin,0));
+      s.mangeoire = Math.floor(num(d.mangeoire,0,PLACE_MANGEOIRE,0)); s.litiere = Math.floor(num(d.litiere,0,PLACE_MANGEOIRE,0)); s.confort = d.confort === 1 ? 1 : 0;
+      s.remorqueFoin = Math.floor(num(d.remorqueFoin,0,s.remorque,0)); s.fane = Math.floor(num(d.fane,0,PAILLE_PAR_BALLOT-1,0));
+      if(d.brouette && typeof d.brouette === "object"){ const q = d.brouette, p = Math.floor(num(q.p,0,PLACE_BROUETTE,0));
+        s.brouette = { x: num(q.x,-580,580,-18), z: num(q.z,-480,480,27), cap: num(q.cap,-100,100,0), p, f: Math.floor(num(q.f,0,PLACE_BROUETTE-p,0)) }; }
+    }
     if(Array.isArray(d.cases) && d.cases.length<=s.cases.length && memeCarte){
       d.cases.forEach((c,i)=>{
-        if(!c || !["herbe","labour","pousse","paille"].includes(c.e)) return;
+        if(!c || !["herbe","labour","pousse","paille","foin"].includes(c.e)) return;
         if(c.e==="pousse" && !Object.prototype.hasOwnProperty.call(CULTURES,c.c)) return;
         s.cases[i] = {e:c.e, c:c.e==="pousse"?c.c:"", t:num(c.t,0,1e5,0)};
       });
@@ -406,7 +425,7 @@ function majHud(){
   $("argent").textContent = S.argent;
   const betes = S.betail.vache + S.betail.mouton;
   $("stock").hidden = !(S.vache || S.mouton || S.remorque || S.foin || betes);
-  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin ? "🛖 " + S.foin + "/" + PLACE_FOIN + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
+  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
   $("charge").textContent = estTracteur(actif) || actif===6 ? (actif===6 ? "🌾 " : "🚜 ") + S.charge + "/" + capacite(S) : actif > 2 ? NOMS[actif] : actif===1 ? "🪵 " + S.bois + "/" + PLACE_BOIS + " 🚚 " + S.camion + "/" + PLACE_CAMION : "🚶 à pied";
   const c = CULTURES[S.graine];
   $("graine").textContent = c.dessin + " " + c.nom + " (" + c.graine + "💰)";
@@ -516,7 +535,7 @@ function geoArbre(nom){
   return arbrePret[nom] = trianglesBons(a, 90000) ? geoCouleurs(a.p, a.c, BLENDER.couleurs) : null;
 }
 // les outils et l'abatteuse faits avec Blender (modeles-machines.js, fabriqué par cao/machines.py) : une pièce fixe, des roues et des rotors qui tournent
-const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS, window.MODELES_ANIMAUX, window.MODELES_PARC].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
+const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS, window.MODELES_ANIMAUX, window.MODELES_PARC, window.MODELES_FERME].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
 const machinePrete = {};
 function piecesMachine(nom){
   if(machinePrete[nom] !== undefined) return machinePrete[nom];
@@ -795,7 +814,7 @@ if(GRANDE){
 // les plantes : on ne dessine que celles qui sont près du joueur. La même petite plante (une tige et une tête) est recopiée des milliers de fois,
 // et c'est « la carte des cultures » (une image, un point par case) qui dit à chacune ce qu'elle doit montrer : quelle culture, et où en est la pousse.
 const ID_CULTURE = {}; Object.keys(CULTURES).forEach((k, n) => { ID_CULTURE[k] = n+1; });
-const hauteur = { ble: 1.0, mais: 1.7, tournesol: 1.9, citrouille: 0.35 }, grosseur = { ble: 0.9, mais: 1.1, tournesol: 1.8, citrouille: 3.4 };
+const hauteur = { ble: 1.0, mais: 1.7, tournesol: 1.9, citrouille: 0.35, herbe: 0.6 }, grosseur = { ble: 0.9, mais: 1.1, tournesol: 1.8, citrouille: 3.4, herbe: 0.8 };
 const etatImage = new Uint8Array(GRILLE.nx*GRILLE.nz*4), texEtat = new THREE.DataTexture(etatImage, GRILLE.nx, GRILLE.nz, THREE.RGBAFormat);
 texEtat.minFilter = texEtat.magFilter = THREE.NearestFilter; texEtat.generateMipmaps = false; texEtat.needsUpdate = true;
 // la hauteur du sol, rangée elle aussi dans une image, pour que les plantes se posent sur les collines
@@ -857,8 +876,9 @@ sol.material.onBeforeCompile = prog => {
   prog.fragmentShader = "varying highp vec2 vMonde; uniform highp sampler2D uEtat; uniform sampler2D uAtlas; uniform highp vec4 uGrille; uniform highp vec2 uNb; uniform vec3 uC[" + N + "];\n" + prog.fragmentShader.replace("#include <map_fragment>", [
     "#include <map_fragment>",
     "{ highp vec2 gS = (vMonde - uGrille.xy) * uGrille.zw; vec4 eS = texture2D(uEtat, gS); float tS = floor(eS.b * 255.0 + 0.5);",
-    "  if(tS > 4.5) diffuseColor.rgb *= vec3(1.16, 1.12, 0.74);",                                     // un champ à vendre : un pré plus pâle
-    "  else if(tS > 0.5){ highp vec2 cS = fract(gS * uNb); vec3 aS = texture2D(uAtlas, vec2((tS - 1.0 + 0.03 + cS.x * 0.94) / 4.0, 0.03 + cS.y * 0.94)).rgb;",
+    "  if(tS > 4.5 && tS < 5.5) diffuseColor.rgb *= vec3(1.16, 1.12, 0.74);",                                     // un champ à vendre : un pré plus pâle
+    "  else if(tS > 0.5){ highp vec2 cS = fract(gS * uNb); vec3 aS = texture2D(uAtlas, vec2(((tS > 5.5 ? 4.0 : tS) - 1.0 + 0.03 + cS.x * 0.94) / 4.0, 0.03 + cS.y * 0.94)).rgb;",
+    "    if(tS > 5.5) aS *= vec3(0.66, 1.0, 0.5);",                                                                           // le foin coupé : des andains verts
     "    int idS = int(eS.r * 255.0 + 0.5); if(idS > 0) aS = mix(aS, aS * uC[idS] * 1.5, 0.15 + 0.5 * eS.g);",   // de loin, on voit la couleur de la culture
     "    if(tS < 1.5) aS *= vec3(1.13, 1.1, 0.8) * (0.94 + 0.06 * eS.a);",                                                    // l'herbe d'un champ : un léger damier
     "    diffuseColor.rgb = aS; } }"].join("\n"));
@@ -868,7 +888,7 @@ let champsSales = true, horlogeChamps = 0;
 function majCase(idx){        // note dans la carte des cultures ce que montre cette case : son carreau de sol, sa culture, où en est la pousse
   const k = S.cases[idx], a = S.champs[caseChamp[idx]], g = caseG[idx], mur = k.e === "pousse" ? Math.min(1, k.t / CULTURES[k.c].temps) : 0;
   etatImage[g*4] = a && k.e === "pousse" ? ID_CULTURE[k.c] : 0; etatImage[g*4+1] = Math.round(mur*255);
-  etatImage[g*4+2] = !a ? 5 : k.e === "herbe" ? 1 : k.e === "labour" ? 2 : k.e === "pousse" ? 3 : 4;        // 1 herbe, 2 labour, 3 semé, 4 chaume, 5 à vendre
+  etatImage[g*4+2] = !a ? 5 : k.e === "herbe" ? 1 : k.e === "labour" ? 2 : k.e === "pousse" ? (CULTURES[k.c].foin ? 1 : 3) : k.e === "foin" ? 6 : 4;        // 1 herbe, 2 labour, 3 semé, 4 chaume, 5 à vendre, 6 foin coupé
   etatImage[g*4+3] = ((g % GRILLE.nx) + Math.floor(g / GRILLE.nx)) % 2 ? 255 : 0;
   champsSales = true;
 }
@@ -926,6 +946,8 @@ function batimentCao(nom, parent, tourne){
   parent.add(o.g); return o;
 }
 const SILO = { x: 21, z: 12 };       // au bout du premier champ, loin du hangar à outils
+const SILOS = [SILO];                // tous les silos où l'on peut vendre : celui de la ferme, puis ceux posés près des champs
+function presSilo(d){ return SILOS.some(q => Math.hypot(tr.x-q.x, tr.z-q.z) < d); }
 const silo = new THREE.Group(); silo.position.set(SILO.x, 0, SILO.z); scene.add(silo);
 if(!batimentCao("silo", silo, Math.PI/2)){       // la goulotte regarde le champ ; sans le modèle, l'ancien silo tout simple
   const fut = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,20), mat(0xa9b4bf)); fut.position.y = 4; fut.castShadow = true; silo.add(fut);
@@ -950,7 +972,7 @@ if(DECOR){
   });
   for(const [x,z] of [[20,-26],[-49,2]]){ poserDecor("souche", x, z, x, 0.55); ronds.push({ x, z, r: 0.35 }); }
   poserDecor("tronc_couche", 17, -6, 0.4);
-  for(const [x,z,t] of [[-12.4,25.2,2.2],[15,37.5,-0.6]]){ poserDecor("brouette", x, z, t, 1.4); ronds.push({ x, z, r: 0.8 }); }
+  // (les deux brouettes posées là en décor sont parties : il y a maintenant une vraie brouette, qu'on pousse)
 }
 // les sortes d'arbres de la forêt (tu peux en enlever ou changer l'ordre)
 const SORTES = DECOR ? ["sapin", "feuillu", "chene", "saule", "baobab"] : ["sapin", "chene", "saule", "baobab"];
@@ -1085,54 +1107,70 @@ function faireLePlein(){
 // le hangar à foin, dessiné par Théo : trois murs, une entrée, et un rond rouge de dépose devant
 const FOIN = { x: 58.5, z: 42, l: 34, p: 10 };             // centre, longueur, profondeur
 const DEPOSE = { x: FOIN.x - FOIN.l/2 - 5.5, z: FOIN.z };  // le rond rouge, devant l'entrée
-const pFoin = [texte(["HANGAR À FOIN", "0 / " + PLACE_FOIN]), texte(["HANGAR À FOIN", "0 / " + PLACE_FOIN])];
-const tasFoin = new THREE.InstancedMesh(gBallotFoin(), new THREE.MeshLambertMaterial({ color: 0xe3c552 }), PLACE_FOIN);
+const pFoin = [texte(["HANGAR À FOIN", "0 / 25"]), texte(["HANGAR À FOIN", "0 / 25"])];
 function gBallotFoin(){ return new THREE.CylinderGeometry(0.62,0.62,0.95,16); }
-{
-  const mMur = mat(0xa8452f), mPoteau = mat(0x6b4a2b), mTole = mat(0x8d99a6), x0 = FOIN.x-FOIN.l/2, x1 = FOIN.x+FOIN.l/2, z0 = FOIN.z-FOIN.p/2, z1 = FOIN.z+FOIN.p/2;
+const tasFoin = new THREE.InstancedMesh(gBallotFoin(), new THREE.MeshLambertMaterial({ color: 0x7fae4a }), PLACE_FOIN);       // les ballots de foin, verts
+const tasPaille = new THREE.InstancedMesh(gBallotFoin(), new THREE.MeshLambertMaterial({ color: 0xe3c552 }), PLACE_FOIN);     // les ballots de paille, jaunes
+tasFoin.castShadow = tasPaille.castShadow = true; tasFoin.count = tasPaille.count = 0; scene.add(tasFoin, tasPaille);
+const ENTREE_FOIN = FOIN.x - FOIN.l/2, LONGUEUR_HANGAR = [7.5, 11, 18.5, 34];       // l'entrée ne bouge pas : le hangar s'allonge vers le fond
+const murFoin = { x: FOIN.x, z: FOIN.z, l: FOIN.l, p: FOIN.p }; let gHangar = null;
+const placeFoin = () => NIVEAUX_HANGAR[S.nivHangar];
+{ const rond = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xe0202a }));
+  rond.rotation.x = -Math.PI/2; rond.position.set(DEPOSE.x, 0.05, DEPOSE.z); scene.add(rond); }
+function batirHangarFoin(){       // (re)construit le hangar à la taille de son niveau : 25, 50, 100 ou 200 ballots
+  if(gHangar) scene.remove(gHangar);
+  const G = gHangar = new THREE.Group(); scene.add(G);
+  FOIN.l = LONGUEUR_HANGAR[S.nivHangar]; FOIN.x = ENTREE_FOIN + FOIN.l/2; Object.assign(murFoin, { x: FOIN.x, l: FOIN.l });
+  const mMur = mat(0xa8452f), mPoteau = mat(0x6b4a2b), mTole = mat(0x8d99a6), x0 = ENTREE_FOIN, x1 = x0 + FOIN.l, z0 = FOIN.z-FOIN.p/2, z1 = FOIN.z+FOIN.p/2;
   const dalle = new THREE.Mesh(new THREE.PlaneGeometry(FOIN.l+1.5, FOIN.p+1.5), mat(0xb9a27a));
-  dalle.rotation.x = -Math.PI/2; dalle.position.set(FOIN.x, 0.04, FOIN.z); dalle.receiveShadow = true; scene.add(dalle);
-  bloc(FOIN.l,4.4,0.3, mMur, FOIN.x,2.2,z0); bloc(FOIN.l,4.4,0.3, mMur, FOIN.x,2.2,z1); bloc(0.3,4.4,FOIN.p, mMur, x1,2.2,FOIN.z);   // trois murs
-  for(const z of [z0, z1]) bloc(0.5,4.4,0.5, mPoteau, x0,2.2,z);                                    // les deux poteaux de l'entrée
-  bloc(0.4,0.5,FOIN.p, mPoteau, x0,4.35,FOIN.z);
+  dalle.rotation.x = -Math.PI/2; dalle.position.set(FOIN.x, 0.04, FOIN.z); dalle.receiveShadow = true; G.add(dalle);
+  bloc(FOIN.l,4.4,0.3, mMur, FOIN.x,2.2,z0, G); bloc(FOIN.l,4.4,0.3, mMur, FOIN.x,2.2,z1, G); bloc(0.3,4.4,FOIN.p, mMur, x1,2.2,FOIN.z, G);   // trois murs
+  for(const z of [z0, z1]) bloc(0.5,4.4,0.5, mPoteau, x0,2.2,z, G);                                    // les deux poteaux de l'entrée
+  bloc(0.4,0.5,FOIN.p, mPoteau, x0,4.35,FOIN.z, G);
   for(const c of [-1, 1]){                                                                            // le toit à deux pentes
     const t = new THREE.Mesh(new THREE.BoxGeometry(FOIN.l+1.2, 0.25, FOIN.p/2+1.1), mTole);
-    t.position.set(FOIN.x, 5.25, FOIN.z + c*(FOIN.p/4+0.2)); t.rotation.x = c*0.34; t.castShadow = true; scene.add(t);
+    t.position.set(FOIN.x, 5.25, FOIN.z + c*(FOIN.p/4+0.2)); t.rotation.x = c*0.34; t.castShadow = true; G.add(t);
   }
   {                                                                                                   // le triangle du mur du fond, sous le toit
     const f = new THREE.Shape(); f.moveTo(-FOIN.p/2, 0); f.lineTo(FOIN.p/2, 0); f.lineTo(0, 1.9); f.lineTo(-FOIN.p/2, 0);
     const g = new THREE.Mesh(new THREE.ShapeGeometry(f), new THREE.MeshLambertMaterial({ color: 0xa8452f, side: THREE.DoubleSide }));
-    g.rotation.y = Math.PI/2; g.position.set(x1, 4.4, FOIN.z); scene.add(g);
+    g.rotation.y = Math.PI/2; g.position.set(x1, 4.4, FOIN.z); G.add(g);
   }
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(5.6,2.8), pFoin[0]); a.position.set(x0-0.45, 8.0, FOIN.z); a.rotation.y = -Math.PI/2; scene.add(a);   // vers la ferme
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.2), pFoin[1]); b.position.set(FOIN.x, 2.6, z1+0.2); scene.add(b);                                   // vers la route
-  bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z-2.2); bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z+2.2);
-  const rond = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xe0202a }));
-  rond.rotation.x = -Math.PI/2; rond.position.set(DEPOSE.x, 0.05, DEPOSE.z); scene.add(rond);
-  // les 200 places des ballots : on remplit depuis le fond, rangée après rangée, sur deux étages
-  const o = new THREE.Object3D(); o.rotation.x = Math.PI/2;
-  for(let n=0;n<PLACE_FOIN;n++){
-    o.position.set(x1 - 1.3 - Math.floor(n/10)*1.52, 0.66 + Math.floor(n%10/5)*1.26, FOIN.z + (n%5 - 2)*1.7);
-    o.updateMatrix(); tasFoin.setMatrixAt(n, o.matrix);
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(5.6,2.8), pFoin[0]); a.position.set(x0-0.45, 8.0, FOIN.z); a.rotation.y = -Math.PI/2; G.add(a);   // vers la ferme
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(6.4, FOIN.l-1),3.2), pFoin[1]); b.position.set(FOIN.x, 2.6, z1+0.2); G.add(b);                // vers la route
+  bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z-2.2, G); bloc(0.25,2.6,0.25, mPoteau, x0-0.2,5.6,FOIN.z+2.2, G);
+  majFoin();
+}
+function majFoin(){              // montre les ballots rangés (le foin au fond, la paille devant) et le compte sur les panneaux
+  if(!gHangar) return;
+  const o = new THREE.Object3D(), x1 = ENTREE_FOIN + FOIN.l; o.rotation.x = Math.PI/2;
+  for(let n=0;n<S.foin+S.pailleStock && n<PLACE_FOIN;n++){        // on remplit depuis le fond, rangée après rangée, sur deux étages
+    o.position.set(x1 - 1.3 - Math.floor(n/10)*1.52, 0.66 + Math.floor(n%10/5)*1.26, FOIN.z + (n%5 - 2)*1.7); o.updateMatrix();
+    if(n < S.foin) tasFoin.setMatrixAt(n, o.matrix); else tasPaille.setMatrixAt(n - S.foin, o.matrix);
   }
-  tasFoin.castShadow = true; tasFoin.count = 0; scene.add(tasFoin);
+  tasFoin.count = S.foin; tasPaille.count = S.pailleStock; tasFoin.instanceMatrix.needsUpdate = tasPaille.instanceMatrix.needsUpdate = true;
+  for(const m of pFoin) reecrire(m, ["HANGAR À FOIN", (S.foin + S.pailleStock) + " / " + placeFoin()]);
 }
-function majFoin(){              // montre les ballots rangés et le compte sur les panneaux
-  tasFoin.count = S.foin;
-  for(const m of pFoin) reecrire(m, ["HANGAR À FOIN", S.foin + " / " + PLACE_FOIN]);
-}
-function nourrir(){              // chaque animal mange un ballot par jour ; nourri, il donne deux fois plus vite
+batirHangarFoin();
+function nourrir(){              // chaque matin : chaque animal mange une ration de la mangeoire ; la litière de paille les rend plus à l'aise
   if(invite) return 0;
-  const total = S.vache + S.mouton; S.nourris = Math.min(S.nourris, total);
-  const mange = Math.min(total - S.nourris, S.foin);
-  if(mange > 0){ S.foin -= mange; S.nourris += mange; majFoin(); }
-  return mange;
+  const total = S.vache + S.mouton, mange = Math.min(total, S.mangeoire), paille = Math.ceil(total/2);
+  S.mangeoire -= mange; S.nourris = mange;
+  if(total && S.litiere >= paille){ S.litiere -= paille; S.confort = 1; } else S.confort = 0;
+  majMangeoire(); return mange;
 }
-function appetit(){ const total = S.vache + S.mouton; return total ? 1 + Math.min(S.nourris, total)/total : 1; }
+function appetit(){ const total = S.vache + S.mouton; return total ? (0.15 + 1.85*Math.min(S.nourris, total)/total)*(S.confort ? 1.5 : 1) : 1; }      // sans foin : presque rien ; bien nourris : deux fois plus ; avec de la litière : encore moitié plus
 
 // l'enclos des animaux
 const ENCLOS = { x: -36, z: 29, l: 22, p: 20 };          // centre, largeur, profondeur
 const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; // où le tracteur vient charger
+const MANGEOIRE = { x: ENCLOS.x - 5, z: ENCLOS.z - ENCLOS.p/2 + 1.3 }, RATION = { x: MANGEOIRE.x, z: ENCLOS.z - ENCLOS.p/2 - 3.4 };      // la mangeoire, contre la clôture ; le rond vert où l'on vide la brouette
+let foinMangeoire = null, litiereVue = null, panneauMangeoire = null;
+function majMangeoire(){            // montre le foin du râtelier, la litière, et ce qu'il en reste
+  if(foinMangeoire) foinMangeoire.visible = S.mangeoire > 0;
+  if(litiereVue) litiereVue.visible = S.litiere > 0;
+  if(panneauMangeoire) reecrire(panneauMangeoire, ["FOIN " + S.mangeoire, "PAILLE " + S.litiere]);
+}
 {
   const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), matiere("#8fd16a", 6));
   pre.rotation.x = -Math.PI/2; pre.position.set(ENCLOS.x, 0.03, ENCLOS.z); pre.receiveShadow = true; scene.add(pre);
@@ -1147,6 +1185,17 @@ const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; //
   const ecriteau = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["ENCLOS", "lait et laine"]));
   ecriteau.position.set(x1+0.2, 3.6, z0+2.6); ecriteau.rotation.y = Math.PI/2; scene.add(ecriteau);
   bloc(3,0.5,1.2, mat(0x8d99a6), ENCLOS.x+4, 0.25, z0+1.5);   // l'abreuvoir
+  // la mangeoire (le râtelier à foin) et la litière de paille : on les remplit avec la brouette, depuis le rond vert
+  const gm = new THREE.Group(); gm.position.set(MANGEOIRE.x, 0, MANGEOIRE.z); scene.add(gm);
+  if(poserMachine(gm, "mangeoire")){
+    foinMangeoire = new THREE.Group(); poserMachine(foinMangeoire, "foin_mangeoire"); gm.add(foinMangeoire);
+    litiereVue = new THREE.Group(); poserMachine(litiereVue, "litiere"); litiereVue.position.set(ENCLOS.x+2, 0.04, ENCLOS.z+2); scene.add(litiereVue);
+  } else { bloc(4,0.6,1.1, mBois, MANGEOIRE.x,0.5,MANGEOIRE.z); }
+  panneauMangeoire = texte(["FOIN 0", "PAILLE 0"]);
+  const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), panneauMangeoire); pm.position.set(MANGEOIRE.x, 2.9, z0-0.15); pm.rotation.y = Math.PI; scene.add(pm);
+  bloc(0.16,2.4,0.16, mBois, MANGEOIRE.x,1.2,z0-0.05);
+  const rondM = new THREE.Mesh(new THREE.RingGeometry(2.6,3.1,32), new THREE.MeshBasicMaterial({ color: 0x35c24a }));
+  rondM.rotation.x = -Math.PI/2; rondM.position.set(RATION.x, 0.05, RATION.z); scene.add(rondM);
   const zoneAnimaux = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0x3da5ff }));
   zoneAnimaux.rotation.x = -Math.PI/2; zoneAnimaux.position.set(PORTE.x, 0.05, PORTE.z); scene.add(zoneAnimaux);
 }
@@ -1302,7 +1351,7 @@ if(MODELE){
   image.onload = () => { crayon.drawImage(image, 0, 0, 1024, 1024); origine = crayon.getImageData(0, 0, 1024, 1024); peindreTracteur(); };
   image.src = MODELE.tex;
 }
-const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,20), mBallot = mat(0xe3c552);
+const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,20), mBallot = mat(0xe3c552), mBallotFoin = mat(0x7fae4a);      // la paille est jaune, le foin vert
 // les outils : la charrue, le semoir, la faucheuse, la presse à ballots et la remorque
 const mAcier = mat(0x556270);
 const OUTILS = {
@@ -1562,7 +1611,7 @@ function appliquerDessin(){
 ronds.push({ x: SILO.x, z: SILO.z, r: 2.7 }, { x: EOLIENNE.x, z: EOLIENNE.z, r: 1.0 });
 murs.push(
   { x: SCIERIE.x, z: SCIERIE.z+8, l: 9, p: 5 },                    // la scierie
-  { x: FOIN.x, z: FOIN.z, l: FOIN.l, p: FOIN.p },                  // le hangar à foin
+  murFoin,                                                         // le hangar à foin (il change de longueur quand on l'agrandit)
   { x: HANGAR.x, z: HANGAR.z+3.5, l: 25.6, p: 0.4 },               // le hangar : mur du fond
   { x: HANGAR.x-12.8, z: HANGAR.z, l: 0.4, p: 7 }, { x: HANGAR.x+12.8, z: HANGAR.z, l: 0.4, p: 7 },
   // la clôture de l'enclos : « bas » veut dire que le fermier peut sauter par-dessus
@@ -2361,8 +2410,55 @@ function visiterFoin(){
   if(d > 6.5){ foinVu = false; return; }
   if(d > 3.2 || foinVu) return;
   if(actif === 2){ foinVu = true; tr.v = 0; for(const k in touches) touches[k] = false; remplirMagasin("foin"); ouvrir("magasin"); }
-  else if(!(actif === porteur && outil === "remorque" && S.remorque)){ foinVu = true; dire("🛖 Hangar à foin : apporte des ballots avec la remorque, ou descends et marche dans le rond rouge pour vendre."); }
+  else if(!(actif === porteur && outil === "remorque" && S.remorque)){ foinVu = true; dire("🛖 Hangar à foin : apporte des ballots avec la remorque, ou viens à pied dans le rond rouge (avec la brouette pour la charger) pour agrandir et vendre."); }
 }
+
+/* ================= la brouette ================= */
+// On la prend à pied (bouton ou touche B), on la pousse devant soi. Au rond rouge du hangar on la charge ; au rond vert de l'enclos elle se vide.
+const brouette = new THREE.Group(); scene.add(brouette);
+const animBrouette = poserMachine(brouette, "brouette"), chargeBrouette = [];
+for(let n=0;n<PLACE_BROUETTE;n++){
+  const paire = [new THREE.Group(), new THREE.Group()]; poserMachine(paire[0], "ballot_foin"); poserMachine(paire[1], "ballot_paille");
+  for(const g of paire){ g.position.set(0, 0.57 + Math.floor(n/2)*0.31, -0.62 + (n%2)*0.38); g.visible = false; brouette.add(g); }
+  chargeBrouette.push(paire);
+}
+let brouetteTenue = false;
+function brouettePrete(){ return !!animBrouette && Math.hypot(S.brouette.x-DEPOSE.x, S.brouette.z-DEPOSE.z) < 9; }      // la brouette est-elle près du rond rouge ?
+function majBrouette(){
+  const q = S.brouette; brouette.visible = !!animBrouette;
+  brouette.position.set(q.x, relief(q.x, q.z), q.z); brouette.rotation.y = q.cap;
+  chargeBrouette.forEach((p, n) => { p[0].visible = n < q.f; p[1].visible = n >= q.f && n < q.f + q.p; });
+}
+function prendreBrouette(){
+  if(!animBrouette) return;
+  if(brouetteTenue){ brouetteTenue = false; dire("🛒 Brouette posée."); sauver(); return; }
+  if(actif !== 2 || Math.hypot(tr.x-S.brouette.x, tr.z-S.brouette.z) > 2.8) return;
+  brouetteTenue = true;
+  dire(S.brouette.f || S.brouette.p ? "🛒 Pousse la brouette jusqu'au rond vert de l'enclos pour nourrir les animaux." : "🛒 Tu pousses la brouette ! Va au rond rouge du hangar à foin pour la charger.");
+}
+function viderBrouette(){             // au rond vert : le foin va dans la mangeoire, la paille fait la litière
+  const q = S.brouette; if(!(q.f || q.p) || Math.hypot(q.x-RATION.x, q.z-RATION.z) > 3.6) return;
+  const f = Math.min(q.f, Math.floor((PLACE_MANGEOIRE - S.mangeoire)/RATIONS_PAR_BALLOT)), p = Math.min(q.p, Math.floor((PLACE_MANGEOIRE - S.litiere)/LITIERE_PAR_BALLOT));
+  if(!f && !p){ if(!viderBrouette.dit){ viderBrouette.dit = true; dire("🐄 La mangeoire et la litière sont déjà pleines !"); } return; }
+  viderBrouette.dit = false;
+  q.f -= f; q.p -= p; S.mangeoire += f*RATIONS_PAR_BALLOT; S.litiere += p*LITIERE_PAR_BALLOT;
+  majMangeoire(); majBrouette(); majHud(); sauver();
+  dire("🐄 " + (f ? "🟢 " + f + " ballot" + (f>1 ? "s" : "") + " de foin dans la mangeoire" : "") + (f && p ? " et " : "") + (p ? "🟡 " + p + " de paille pour la litière" : "") + " ! Les animaux mangeront demain matin.");
+}
+function pousserBrouette(){
+  if(!animBrouette) return;
+  const q = S.brouette, f = V[2];
+  if(brouetteTenue && actif !== 2) brouetteTenue = false;        // on est monté dans un véhicule : la brouette reste là
+  if(brouetteTenue){
+    const x = f.x - Math.sin(f.cap)*1.05, z = f.z - Math.cos(f.cap)*1.05, d = Math.hypot(x-q.x, z-q.z);
+    for(const r of animBrouette.roues) r.rotation.x += (f.v < 0 ? -d : d)/r.userData.rayon;
+    q.x = x; q.z = z; q.cap = f.cap; majBrouette(); viderBrouette();
+  }
+  const b = $("bBrouette"), pres = actif === 2 && Math.hypot(f.x-q.x, f.z-q.z) < 2.8;
+  b.hidden = !(brouetteTenue || pres); if(!b.hidden) b.textContent = brouetteTenue ? "🛒 Poser la brouette" : "🛒 Prendre la brouette";
+}
+$("bBrouette").addEventListener("click", prendreBrouette);
+window.addEventListener("keydown", ev => { if(String(ev.key).toLowerCase() === "b" && !document.querySelector(".voile.ouvert") && !ev.repeat) prendreBrouette(); });
 
 /* ================= les ouvriers ================= */
 // Chaque ouvrier a son poste à lui : un champ, ou la forêt. Ils ne se gênent donc jamais entre eux.
@@ -2422,8 +2518,8 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
     const c = clePoste(o.poste);
     if(S.argent >= SALAIRE){ S.argent -= SALAIRE; greve[c] = false; payes++; } else { greve[c] = true; pasPayes++; o.chemin = []; }
   }
-  S.nourris = 0; const mange = nourrir();          // les animaux mangent le foin du hangar
-  const repas = mange ? " 🐄 Les animaux ont mangé " + mange + " ballot" + (mange>1 ? "s" : "") + " de foin." : "";
+  const betes = S.vache + S.mouton, mange = nourrir();          // les animaux mangent ce qu'on a mis dans la mangeoire avec la brouette
+  const repas = !betes ? "" : mange >= betes ? " 🐄 Tous les animaux ont mangé." + (S.confort ? "" : " Pense à leur litière de paille !") : " ⚠️ " + (betes - mange) + " anima" + (betes - mange > 1 ? "ux n'ont" : "l n'a") + " rien à manger : apporte du foin à la mangeoire avec la brouette !";
   if(payes || pasPayes) dire("☀️ Jour " + S.jour + " : " + (payes ? payes*SALAIRE + " 💰 de salaires payés. " : "") + (pasPayes ? pasPayes + " ouvrier(s) sans paie : ils ne travaillent pas aujourd'hui !" : "") + repas);
   else dire("☀️ Jour " + S.jour + " : bonjour !" + repas);
   majHud();
@@ -2445,7 +2541,7 @@ function deciderChamp(o){
   const poser = () => { if(sens) rang.reverse(); sens = !sens; for(const idx of rang) o.chemin.push({ x: caseX[idx], z: caseZ[idx], fin: action, idx }); rang = []; };
   liste.forEach((idx, n) => {
     if(n && caseZ[idx] !== caseZ[liste[n-1]]) poser();
-    const k = S.cases[idx], utile = action==="recolte" ? (k.e==="pousse" && k.t >= CULTURES[k.c].temps) : action==="semis" ? k.e==="labour" : (k.e==="herbe" || k.e==="paille");
+    const k = S.cases[idx], utile = action==="recolte" ? (k.e==="pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin) : action==="semis" ? k.e==="labour" : (k.e==="herbe" || k.e==="paille");
     if(utile) rang.push(idx);
   });
   poser();
@@ -2466,11 +2562,11 @@ function arrivee(o, p){
     const k = S.cases[p.idx];
     if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
     else if(p.fin === "semis" && k.e==="labour"){
-      const c = CULTURES[S.graine];
-      if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = S.graine; k.t = 0; majCase(p.idx); majHud(); }
+      const cle = CULTURES[S.graine].foin ? "ble" : S.graine, c = CULTURES[cle];        // l'ouvrier ne sème pas d'herbe à foin : il sème du blé à la place
+      if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majHud(); }
       else { o.chemin = []; o.attente = 4; }                       // plus d'argent pour les graines : il attend
     }
-    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){ o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }
+    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){ o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }       // l'herbe à foin, c'est le fermier qui la fauche
   }
 }
 function travaillerEquipe(dt){
@@ -2540,10 +2636,10 @@ const ballotsVus = [];
 function majBallots(){       // dessine les ballots posés dans les champs et ceux de la remorque
   while(ballotsVus.length) scene.remove(ballotsVus.pop());
   for(const b of S.ballots){
-    const m = new THREE.Mesh(gBallot, mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, relief(b.x, b.z) + 0.72, b.z); m.castShadow = true;
+    const m = new THREE.Mesh(gBallot, b.s === "f" ? mBallotFoin : mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, relief(b.x, b.z) + 0.72, b.z); m.castShadow = true;
     scene.add(m); ballotsVus.push(m);
   }
-  for(const g of [OUTILS.remorque.attele, OUTILS.remorque.range, OUTILS.remorque.pose]) g.userData.balles.forEach((m,n) => { m.visible = n < S.remorque; });
+  for(const g of [OUTILS.remorque.attele, OUTILS.remorque.range, OUTILS.remorque.pose]) g.userData.balles.forEach((m,n) => { m.visible = n < S.remorque; m.material = n < S.remorqueFoin ? mBallotFoin : mBallot; });
 }
 let outil = "", porteur = 0;      // l'outil attelé, et le tracteur qui le tire (0 : le tracteur, 5 : le gros tracteur)
 function atteler(k){             // k = "" : aucun outil derrière le tracteur
@@ -2640,17 +2736,18 @@ function travailler(){
   }
   if(Math.hypot(tr.x-PORTE.x, tr.z-PORTE.z) < 5 && (S.lait || S.laine)){ chargerAnimaux(); return; }
   if(monOutil==="remorque" && S.remorque && Math.hypot(tr.x-DEPOSE.x, tr.z-DEPOSE.z) < 5){    // le rond rouge : on range les ballots au hangar à foin
-    const n = Math.min(S.remorque, PLACE_FOIN - S.foin);
-    if(n <= 0){ dire("🛖 Le hangar à foin est plein ! Vends du foin : va à pied dans le rond rouge."); return; }
-    S.remorque -= n; S.foin += n; const mange = nourrir();
+    const n = Math.min(S.remorque, placeFoin() - S.foin - S.pailleStock);
+    if(n <= 0){ dire("🛖 Le hangar à foin est plein (" + placeFoin() + " ballots) ! Va à pied dans le rond rouge pour l'agrandir ou vendre."); return; }
+    const f = Math.min(n, S.remorqueFoin), p = n - f;            // le foin d'abord, puis la paille
+    S.remorque -= n; S.remorqueFoin -= f; S.foin += f; S.pailleStock += p;
     majBallots(); majFoin(); majHud(); sauver();
-    dire("🛖 " + n + " ballot" + (n>1 ? "s rangés" : " rangé") + " au hangar à foin !" + (mange ? " 🐄 Les animaux en mangent " + mange + "." : "")); return;
+    dire("🛖 " + n + " ballot" + (n>1 ? "s rangés" : " rangé") + " au hangar à foin !" + (f ? " 🟢 " + f + " de foin" : "") + (p ? " 🟡 " + p + " de paille" : "") + ". Prends la brouette pour nourrir les animaux."); return;
   }
-  if(Math.hypot(tr.x-SILO.x, tr.z-SILO.z) < 5){
+  if(presSilo(5)){
     const paille = monOutil==="remorque" ? S.remorque*PRIX_BALLOT : 0, gain = S.valeur + paille;
     if(gain > 0){
       dire("Vendu ! +" + gain + " 💰");
-      S.argent += gain; S.charge = 0; S.valeur = 0; if(paille){ S.remorque = 0; majBallots(); }
+      S.argent += gain; S.charge = 0; S.valeur = 0; if(paille){ S.remorque = 0; S.remorqueFoin = 0; majBallots(); }
       majHud(); sauver(); return;
     }
   }
@@ -2659,27 +2756,32 @@ function travailler(){
   if(monOutil==="remorque"){     // la remorque ramasse les ballots
     for(let n=S.ballots.length-1; n>=0; n--){
       if(Math.hypot(S.ballots[n].x-ox, S.ballots[n].z-oz) > 2.4) continue;
-      if(S.remorque >= PLACE_REMORQUE){ dire("Remorque pleine ! Va vendre la paille au silo."); break; }
-      S.ballots.splice(n,1); S.remorque++; majBallots(); majHud(); dire("Ballot chargé ! 🟡");
+      if(S.remorque >= PLACE_REMORQUE){ dire("Remorque pleine ! Range les ballots au hangar à foin, ou vends-les au silo."); break; }
+      const foin = S.ballots[n].s === "f"; S.ballots.splice(n,1); S.remorque++; if(foin) S.remorqueFoin++; majBallots(); majHud(); dire(foin ? "Ballot de foin chargé ! 🟢" : "Ballot de paille chargé ! 🟡");
     }
   }
   const idx = caseEn(ox, oz);                               // la case qui se trouve sous l'outil
   if(idx < 0 || !S.champs[caseChamp[idx]]) return;
   const k = S.cases[idx];
-  if(monOutil==="labour" && (k.e==="herbe" || k.e==="paille")){ k.e="labour"; majCase(idx); }
-  else if(monOutil==="presse" && k.e==="paille"){
+  if(monOutil==="labour" && (k.e==="herbe" || k.e==="paille" || k.e==="foin")){ k.e="labour"; majCase(idx); }
+  else if(monOutil==="presse" && (k.e==="paille" || k.e==="foin")){
+    // la paille (après la moisson) donne des ballots jaunes ; le foin (l'herbe fauchée) des ballots verts, et l'herbe repousse toute seule
+    const foin = k.e === "foin", compte = foin ? "fane" : "paille";
     // il ne peut pas y avoir plus de 40 ballots posés dans les champs : on le dit, et on garde la paille pour plus tard
-    if(S.ballots.length >= 40 && S.paille >= PAILLE_PAR_BALLOT-1){ dire("🟡 Il y a déjà 40 ballots dans les champs ! Ramasse-les avec la remorque avant d'en faire d'autres."); return; }
-    k.e = "herbe"; majCase(idx); S.paille++;
-    if(S.paille >= PAILLE_PAR_BALLOT){
-      S.paille = 0; S.ballots.push({ x: caseX[idx], z: caseZ[idx] }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser.");
-    } else dire("🟡 Paille ramassée : " + S.paille + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
+    if(S.ballots.length >= 40 && S[compte] >= PAILLE_PAR_BALLOT-1){ dire("🟡 Il y a déjà 40 ballots dans les champs ! Ramasse-les avec la remorque avant d'en faire d'autres."); return; }
+    if(foin){ k.e = "pousse"; k.c = "herbe"; k.t = 0; } else k.e = "herbe";
+    majCase(idx); S[compte]++;
+    if(S[compte] >= PAILLE_PAR_BALLOT){
+      S[compte] = 0; S.ballots.push(foin ? { x: caseX[idx], z: caseZ[idx], s: "f" } : { x: caseX[idx], z: caseZ[idx] }); majBallots();
+      dire(foin ? "🟢 Un ballot de foin ! Prends la remorque pour le ramasser." : "Un ballot de paille ! Prends la remorque pour le ramasser.");
+    } else dire((foin ? "🟢 Foin ramassé : " : "🟡 Paille ramassée : ") + S[compte] + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
   }
   else if(monOutil==="semis" && k.e==="labour"){
     const c = CULTURES[S.graine];
     if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e="pousse"; k.c=S.graine; k.t=0; majCase(idx); majHud(); }
     else dire("Plus assez de pièces pour semer. Va vendre au silo !");
   }
+  else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && CULTURES[k.c].foin){ k.e = "foin"; k.c = ""; k.t = 0; majCase(idx); }      // l'herbe fauchée reste au sol : la presse en fait des ballots de foin
   else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
     if(S.charge < capacite(S)){
       S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e="paille"; k.c=""; k.t=0; majCase(idx); majHud();
@@ -2856,7 +2958,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); animer(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); animer(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -2935,21 +3037,33 @@ function remplirMagasin(rayon){
   $("titreMagasin").textContent = boutique ? boutique.titre : rayon === "foin" ? "🛖 Le hangar à foin" : "🛒 Magasin";
   const r = $("rayons"); r.textContent = "";
   if(rayon === "foin"){
-    const vendre = (titre, n) => {
+    const ligne = (titre, bouton, possible, action) => {
       const l = document.createElement("div"); l.className = "ligne";
       const t = document.createElement("span"); t.textContent = titre;
-      const b = document.createElement("button"); b.textContent = "+" + n*PRIX_FOIN + " 💰"; b.disabled = n < 1 || S.foin < n;
-      b.addEventListener("click", () => { if(n < 1 || S.foin < n) return; S.foin -= n; S.argent += n*PRIX_FOIN; majFoin(); majHud(); sauver(); remplirMagasin(); });
+      const b = document.createElement("button"); b.textContent = bouton; b.disabled = !possible;
+      b.addEventListener("click", () => { if(!possible) return; action(); majFoin(); majBrouette(); majHud(); sauver(); remplirMagasin(); });
       l.append(t, b); r.append(l);
     };
-    const info = document.createElement("p"); info.textContent = "Dans le hangar : " + S.foin + " / " + PLACE_FOIN + " ballots. Les animaux en mangent 1 chacun par jour et donnent alors 2 fois plus vite.";
+    const info = document.createElement("p");
+    info.textContent = "Dans le hangar : 🟢 " + S.foin + " de foin, 🟡 " + S.pailleStock + " de paille, pour " + placeFoin() + " places. Le foin nourrit les animaux, la paille fait leur litière : apporte-les à l'enclos avec la brouette.";
     r.append(info);
-    vendre("🟡 Vendre 10 ballots", 10);
-    vendre("🟡 Vendre tout (" + S.foin + ")", S.foin);
+    if(S.nivHangar < NIVEAUX_HANGAR.length-1){
+      const prix = PRIX_HANGAR[S.nivHangar+1];
+      ligne("🔨 Agrandir le hangar : " + NIVEAUX_HANGAR[S.nivHangar+1] + " ballots", prix + " 💰", S.argent >= prix, () => { if(S.argent < prix) return; S.argent -= prix; S.nivHangar++; batirHangarFoin(); });
+    } else ligne("🔨 Le hangar est au plus grand : " + placeFoin() + " ballots", "✔", false, () => {});
+    const libre = PLACE_BROUETTE - S.brouette.f - S.brouette.p, ici = brouettePrete();
+    const nf = Math.min(libre, S.foin), np = Math.min(libre, S.pailleStock);
+    ligne("🛒 Mettre du foin dans la brouette" + (ici ? "" : " (amène la brouette ici)"), "🟢 +" + nf, ici && nf > 0, () => { S.foin -= nf; S.brouette.f += nf; });
+    ligne("🛒 Mettre de la paille dans la brouette" + (ici ? "" : " (amène la brouette ici)"), "🟡 +" + np, ici && np > 0, () => { S.pailleStock -= np; S.brouette.p += np; });
+    if(S.brouette.f || S.brouette.p) ligne("🛒 Vider la brouette dans le hangar", "↩", ici && S.foin + S.pailleStock + S.brouette.f + S.brouette.p <= placeFoin(), () => { S.foin += S.brouette.f; S.pailleStock += S.brouette.p; S.brouette.f = 0; S.brouette.p = 0; });
+    ligne("🟢 Vendre 10 ballots de foin", "+" + 10*PRIX_FOIN + " 💰", S.foin >= 10, () => { S.foin -= 10; S.argent += 10*PRIX_FOIN; });
+    ligne("🟢 Vendre tout le foin (" + S.foin + ")", "+" + S.foin*PRIX_FOIN + " 💰", S.foin > 0, () => { S.argent += S.foin*PRIX_FOIN; S.foin = 0; });
+    ligne("🟡 Vendre 10 ballots de paille", "+" + 10*PRIX_PAILLE + " 💰", S.pailleStock >= 10, () => { S.pailleStock -= 10; S.argent += 10*PRIX_PAILLE; });
+    ligne("🟡 Vendre toute la paille (" + S.pailleStock + ")", "+" + S.pailleStock*PRIX_PAILLE + " 💰", S.pailleStock > 0, () => { S.argent += S.pailleStock*PRIX_PAILLE; S.pailleStock = 0; });
   }
   if(rayon === "graines") for(const [k,c] of Object.entries(CULTURES)){
     if(k==="ble") continue;
-    r.append(ligneMagasin(c.dessin+" Graines de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)", c.prix, S.cultures.includes(k),
+    r.append(ligneMagasin(c.dessin+" Graines "+(c.foin ? "d'herbe (pour faire du foin : fauche, puis presse)" : "de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)"), c.prix, S.cultures.includes(k),
       () => { S.cultures.push(k); S.graine = k; }));
   }
   if(rayon === "terrains") CHAMPS.forEach((ch, f) => {
@@ -3018,14 +3132,14 @@ const estEntier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const arrondi = v => Math.round(v*100)/100;
 // la moissonneuse : elle récolte ce qui est mûr sous sa coupe, à l'avant, sans faucheuse ni remorque ; on la vide au silo
 function moissonner(){
-  if(Math.hypot(tr.x-SILO.x, tr.z-SILO.z) < 6 && S.valeur > 0){
+  if(presSilo(6) && S.valeur > 0){
     dire("Vendu ! +" + S.valeur + " 💰"); S.argent += S.valeur; S.charge = 0; S.valeur = 0; majHud(); sauver(); return;
   }
   if(Math.abs(tr.v) < 0.5) return;
   const idx = caseEn(tr.x - Math.sin(tr.cap)*4.2, tr.z - Math.cos(tr.cap)*4.2);
   if(idx < 0 || !S.champs[caseChamp[idx]]) return;
   const k = S.cases[idx];
-  if(k.e === "pousse" && k.t >= CULTURES[k.c].temps){
+  if(k.e === "pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){          // l'herbe à foin se fauche, elle ne se moissonne pas
     if(S.charge < capacite(S)){
       S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(idx); majHud();
       if(S.charge === capacite(S)) dire("🌾 Moissonneuse pleine ! Va la vider au silo, le cercle jaune.");
@@ -3033,9 +3147,9 @@ function moissonner(){
   }
 }
 function nomPropre(t){ const n = String(t == null ? "" : t).replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 12); return n || "Joueur"; }
-function codeCase(k){ return k.e === "pousse" ? String(CLES_CULTURES.indexOf(k.c)) : k.e === "labour" ? "l" : k.e === "paille" ? "p" : "h"; }
+function codeCase(k){ return k.e === "pousse" ? String(CLES_CULTURES.indexOf(k.c)) : k.e === "labour" ? "l" : k.e === "paille" ? "p" : k.e === "foin" ? "f" : "h"; }
 function caseDuCode(c){
-  if(c === "h") return { e: "herbe", c: "" }; if(c === "l") return { e: "labour", c: "" }; if(c === "p") return { e: "paille", c: "" };
+  if(c === "h") return { e: "herbe", c: "" }; if(c === "l") return { e: "labour", c: "" }; if(c === "p") return { e: "paille", c: "" }; if(c === "f") return { e: "foin", c: "" };
   const n = typeof c === "string" && c.length === 1 ? c.charCodeAt(0) - 48 : -1;
   return n >= 0 && n < CLES_CULTURES.length ? { e: "pousse", c: CLES_CULTURES[n] } : null;
 }
@@ -3052,16 +3166,16 @@ function photoFerme(){
   const pousses = []; for(const k of morceau) if(k.e === "pousse") pousses.push(Math.round(k.t));
   return {
     nm: S.reg.nom, a: S.argent, c0: debut, c: morceau.map(codeCase).join(""), t: pousses,
-    ch: S.champs.map(b => b ? 1 : 0), cu: S.cultures.slice(), an: [S.vache, S.mouton, S.lait, S.laine], f: [S.foin, S.nourris],
+    ch: S.champs.map(b => b ? 1 : 0), cu: S.cultures.slice(), an: [S.vache, S.mouton, S.lait, S.laine], f: [S.foin, S.nourris, S.pailleStock, S.nivHangar, S.mangeoire, S.litiere, S.confort],
     h: [S.jour, Math.round(S.heure*10000)/10000], o: [S.ouvriers.champs.map(b => b ? 1 : 0), S.ouvriers.foret ? 1 : 0],
-    b: S.ballots.map(b => [b.x, b.z]), cm: S.camion,          // les positions exactes : c'est à elles qu'on reconnaît un ballot nv: S.nivRemorque,
+    b: S.ballots.map(b => [b.x, b.z, b.s === "f" ? 1 : 0]), cm: S.camion,          // les positions exactes : c'est à elles qu'on reconnaît un ballot nv: S.nivRemorque,
     ar: foret.map(a => a.age >= 1 ? "z" : String.fromCharCode(97 + Math.max(0, Math.min(24, Math.floor(a.age*25))))).join(""),
     r: [S.reg.pousse, S.reg.journee, S.reg.nuit ? 1 : 0, S.reg.coupe, S.reg.repousse]
   };
 }
 function partagee(){                 // ce que tous les joueurs ont en commun, pour repérer ce qu'on vient de changer
-  return { a: S.argent, c: S.cases.map(codeCase), an: [S.vache, S.mouton, S.lait, S.laine], f: S.foin, cu: S.cultures.slice(), ch: S.champs.slice(),
-    nv: S.nivRemorque, o: S.ouvriers.champs.slice(), of: S.ouvriers.foret, b: S.ballots.map(b => b.x + "," + b.z), cm: S.camion, ar: foret.map(a => a.age) };
+  return { a: S.argent, c: S.cases.map(codeCase), an: [S.vache, S.mouton, S.lait, S.laine], f: S.foin, fp: S.pailleStock, nh: S.nivHangar, mg: S.mangeoire, li: S.litiere, cu: S.cultures.slice(), ch: S.champs.slice(),
+    nv: S.nivRemorque, o: S.ouvriers.champs.slice(), of: S.ouvriers.foret, b: S.ballots.map(b => b.x + "," + b.z + "," + (b.s === "f" ? 1 : 0)), cm: S.camion, ar: foret.map(a => a.age) };
 }
 function appliquerPhoto(p){          // chez un invité : la ferme du chef remplace ce qu'on voit (après vérification)
   if(!p || typeof p !== "object") return;
@@ -3084,10 +3198,15 @@ function appliquerPhoto(p){          // chez un invité : la ferme du chef rempl
     S.vache = p.an[0]; S.mouton = p.an[1];
     if(estEntier(p.an[2], 0, S.vache*RESERVE)) S.lait = p.an[2]; if(estEntier(p.an[3], 0, S.mouton*RESERVE)) S.laine = p.an[3];
   }
-  if(Array.isArray(p.f) && estEntier(p.f[0], 0, PLACE_FOIN)){ S.foin = p.f[0]; if(estEntier(p.f[1], 0, 2*MAX_ANIMAUX)) S.nourris = p.f[1]; }
+  if(Array.isArray(p.f) && estEntier(p.f[0], 0, PLACE_FOIN)){
+    S.foin = p.f[0]; if(estEntier(p.f[1], 0, 2*MAX_ANIMAUX)) S.nourris = p.f[1];
+    if(estEntier(p.f[2], 0, PLACE_FOIN)) S.pailleStock = p.f[2];
+    if(estEntier(p.f[3], 0, NIVEAUX_HANGAR.length-1) && p.f[3] !== S.nivHangar){ S.nivHangar = p.f[3]; batirHangarFoin(); }
+    if(estEntier(p.f[4], 0, PLACE_MANGEOIRE)) S.mangeoire = p.f[4]; if(estEntier(p.f[5], 0, PLACE_MANGEOIRE)) S.litiere = p.f[5]; S.confort = p.f[6] === 1 ? 1 : 0; majMangeoire();
+  }
   if(Array.isArray(p.h) && estEntier(p.h[0], 1, 1e6) && estNombre(p.h[1], 0, 0.9999)){ S.jour = p.h[0]; S.heure = p.h[1]; }
   if(Array.isArray(p.o) && Array.isArray(p.o[0]) && p.o[0].length === CHAMPS.length){ S.ouvriers.champs = p.o[0].map(v => v === 1); S.ouvriers.foret = p.o[1] === 1; }
-  if(Array.isArray(p.b) && p.b.length <= 40) S.ballots = p.b.filter(b => Array.isArray(b) && estNombre(b[0], -70, 70) && estNombre(b[1], -70, 70)).map(b => ({ x: b[0], z: b[1] }));
+  if(Array.isArray(p.b) && p.b.length <= 40) S.ballots = p.b.filter(b => Array.isArray(b) && estNombre(b[0], -700, 700) && estNombre(b[1], -700, 700)).map(b => b[2] === 1 ? { x: b[0], z: b[1], s: "f" } : { x: b[0], z: b[1] });
   if(estEntier(p.cm, 0, PLACE_CAMION)) S.camion = p.cm;
   if(estEntier(p.nv, 0, 5)) S.nivRemorque = p.nv;
   if(typeof p.ar === "string" && p.ar.length === foret.length) for(let n=0;n<foret.length;n++){ const c = p.ar.charCodeAt(n); if(c === 122) foret[n].age = 1; else if(c >= 97 && c <= 121) foret[n].age = (c-97)/25; }
@@ -3111,6 +3230,7 @@ function calculerDelta(){
   if(m.a !== b.a){ d.a = m.a - b.a; plein = true; }
   if(m.an.some((v, i) => v !== b.an[i])){ d.an = m.an.map((v, i) => v - b.an[i]); plein = true; }
   if(m.f !== b.f){ d.f = m.f - b.f; plein = true; }
+  for(const k of ["fp", "nh", "mg", "li"]) if(m[k] !== b[k]){ d[k] = m[k] - b[k]; plein = true; }      // la paille du hangar, sa taille, la mangeoire, la litière
   const cu = m.cu.filter(k => !b.cu.includes(k)); if(cu.length){ d.cu = cu; plein = true; }
   const ch = []; m.ch.forEach((v, i) => { if(v && !b.ch[i]) ch.push(i); }); if(ch.length){ d.ch = ch; plein = true; }
   if(m.nv !== b.nv){ d.nv = m.nv - b.nv; plein = true; }
@@ -3137,7 +3257,12 @@ function appliquerDelta(d){          // le chef l'applique à sa ferme ; l'invit
     S.vache = Math.max(0, Math.min(MAX_ANIMAUX, S.vache + Math.max(0, d.an[0]))); S.mouton = Math.max(0, Math.min(MAX_ANIMAUX, S.mouton + Math.max(0, d.an[1])));
     S.lait = Math.max(0, Math.min(S.vache*RESERVE, S.lait + d.an[2])); S.laine = Math.max(0, Math.min(S.mouton*RESERVE, S.laine + d.an[3]));
   }
-  if(estEntier(d.f, -PLACE_FOIN, PLACE_FOIN)) S.foin = Math.max(0, Math.min(PLACE_FOIN, S.foin + d.f));
+  if(estEntier(d.nh, 1, NIVEAUX_HANGAR.length-1)){ S.nivHangar = Math.min(NIVEAUX_HANGAR.length-1, S.nivHangar + d.nh); batirHangarFoin(); }
+  if(estEntier(d.f, -PLACE_FOIN, PLACE_FOIN)) S.foin = Math.max(0, Math.min(placeFoin(), S.foin + d.f));
+  if(estEntier(d.fp, -PLACE_FOIN, PLACE_FOIN)) S.pailleStock = Math.max(0, Math.min(placeFoin() - S.foin, S.pailleStock + d.fp));
+  if(estEntier(d.mg, -PLACE_MANGEOIRE, PLACE_MANGEOIRE)) S.mangeoire = Math.max(0, Math.min(PLACE_MANGEOIRE, S.mangeoire + d.mg));
+  if(estEntier(d.li, -PLACE_MANGEOIRE, PLACE_MANGEOIRE)) S.litiere = Math.max(0, Math.min(PLACE_MANGEOIRE, S.litiere + d.li));
+  if(d.mg !== undefined || d.li !== undefined) majMangeoire();
   if(Array.isArray(d.cu)) for(const k of d.cu) if(CLES_CULTURES.includes(k) && !S.cultures.includes(k)) S.cultures.push(k);
   if(Array.isArray(d.ch)) for(const f of d.ch) if(estEntier(f, 0, CHAMPS.length-1)) S.champs[f] = true;
   if(estEntier(d.nv, 0, 5)) S.nivRemorque = Math.min(5, S.nivRemorque + d.nv);
@@ -3145,7 +3270,7 @@ function appliquerDelta(d){          // le chef l'applique à sa ferme ; l'invit
   if(d.of === 0 || d.of === 1) S.ouvriers.foret = d.of === 1;
   if(Array.isArray(d.b) && Array.isArray(d.b[0]) && Array.isArray(d.b[1])){
     for(const e of d.b[1]) if(Array.isArray(e)){ const n = S.ballots.findIndex(q => Math.abs(q.x - e[0]) < 0.05 && Math.abs(q.z - e[1]) < 0.05); if(n >= 0) S.ballots.splice(n, 1); }
-    for(const e of d.b[0]) if(Array.isArray(e) && estNombre(e[0], -70, 70) && estNombre(e[1], -70, 70) && S.ballots.length < 40 && !S.ballots.some(q => Math.abs(q.x - e[0]) < 0.05 && Math.abs(q.z - e[1]) < 0.05)) S.ballots.push({ x: e[0], z: e[1] });
+    for(const e of d.b[0]) if(Array.isArray(e) && estNombre(e[0], -700, 700) && estNombre(e[1], -700, 700) && S.ballots.length < 40 && !S.ballots.some(q => Math.abs(q.x - e[0]) < 0.05 && Math.abs(q.z - e[1]) < 0.05)) S.ballots.push(e[2] === 1 ? { x: e[0], z: e[1], s: "f" } : { x: e[0], z: e[1] });
   }
   if(estEntier(d.cm, -PLACE_CAMION, PLACE_CAMION)) S.camion = Math.max(0, Math.min(PLACE_CAMION, S.camion + d.cm));
   if(Array.isArray(d.ar) && d.ar.length <= foret.length) for(const n of d.ar) if(estEntier(n, 0, foret.length-1)) foret[n].age = 0;
@@ -3163,6 +3288,39 @@ function copier(o, autreMatiere){     // recopie un véhicule ou le fermier, san
 for(const k of CLES_OUTILS) OUTILS[k].attele.name = "outil:" + k;
 for(const q of arbresEnPlus) foret.push({ x: q.x, z: q.z, g: q.g, r: q.r, sorte: "plus", age: 1 });      // tous les arbres du jeu peuvent être coupés et repoussent
 foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n]; });     // les arbres coupés avant de quitter le jeu le sont toujours
+// Des silos un peu partout près des champs : on choisit les champs les plus éloignés des silos déjà posés, et pour chacun un coin libre au bord, côté route.
+if(GRANDE && piecesMachine("silo_champ")){
+  const centres = CHAMPS.map(c => { let x = 0, z = 0; for(const p of c.bord){ x += p[0]; z += p[1]; } return { x: x/c.bord.length, z: z/c.bord.length, bord: c.bord }; });
+  const versRoute = (x, z) => Math.min(pres(L_ROUTE, x, z).d, L_NORD ? pres(L_NORD, x, z).d : 999);
+  const libre = (x, z) => {
+    if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12) return false;
+    for(let a=0;a<8;a++) if(caseEn(x + Math.cos(a*0.785)*6.5, z + Math.sin(a*0.785)*6.5) >= 0) return false;
+    if(x > PARC.x0-12 && x < PARC.x1+12 && z > PARC.z0-12 && z < PARC.z1+12) return false;
+    for(const l of [BOURG, HAMEAU]) if(l && Math.hypot(x-l.x, z-l.z) < (l.rayon || 90) + 15) return false;
+    if(Math.hypot(x, z-25) < 110) return false;                                                    // pas dans la cour de la ferme
+    for(const o of ronds) if(Math.hypot(o.x-x, o.z-z) < o.r + 5.5) return false;
+    for(const a of foret) if(Math.abs(a.x-x) < 6 && Math.abs(a.z-z) < 6) return false;
+    for(const m of murs){ const g = Math.max(m.l, m.p)/2 + 6; if(Math.abs(m.x-x) < g && Math.abs(m.z-z) < g) return false; }
+    return Math.abs(relief(x+4, z) - relief(x-4, z)) < 0.7 && Math.abs(relief(x, z+4) - relief(x, z-4)) < 0.7;
+  };
+  for(let tourS=0; tourS<7; tourS++){
+    let mieux = null, loin = 150;                                                                  // un champ à moins de 150 m d'un silo n'en a pas besoin
+    for(const c of centres){ const d = Math.min(...SILOS.map(q => Math.hypot(q.x-c.x, q.z-c.z))); if(d > loin && !c.vu){ loin = d; mieux = c; } }
+    if(!mieux) break;
+    mieux.vu = true;
+    const places = [];
+    mieux.bord.forEach((p, i) => { const q = mieux.bord[(i+1) % mieux.bord.length];
+      for(const [px, pz] of [p, [(p[0]+q[0])/2, (p[1]+q[1])/2]]){ const d = Math.hypot(px-mieux.x, pz-mieux.z) || 1; for(const e of [11, 16]) places.push([px + (px-mieux.x)/d*e, pz + (pz-mieux.z)/d*e]); } });
+    places.sort((a, b) => versRoute(a[0], a[1]) - versRoute(b[0], b[1]));
+    const ou = places.find(p => libre(p[0], p[1]));
+    if(!ou){ tourS--; if(centres.every(c => c.vu)) break; continue; }
+    const x = Math.round(ou[0]*10)/10, z = Math.round(ou[1]*10)/10, g = new THREE.Group();
+    g.position.set(x, relief(x, z), z); g.rotation.y = Math.atan2(-(mieux.x-x), -(mieux.z-z)); poserMachine(g, "silo_champ"); scene.add(g);      // la goulotte regarde le champ
+    const rond = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    rond.rotation.x = -Math.PI/2; rond.position.set(x, relief(x, z) + 0.12, z); scene.add(rond);
+    SILOS.push({ x, z }); ronds.push({ x, z, r: 2.7 });
+  }
+}
 if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere" && !OUTILS[k].attele.userData.anim){ OUTILS[k].attele.scale.x = 2.3; OUTILS[k].pose.scale.x = 2.3; }      // sur la grande carte, les outils travaillent une bande de 6,5 m : on les élargit en attendant les nouveaux modèles
 OUTILS.remorque.attele.userData.balles.forEach((m, n) => { m.name = "balle:" + n; });
 tenueFermiere.name = "tenue";
@@ -3446,10 +3604,10 @@ $("rZero").addEventListener("click", e => {
   if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); majFoin(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
-toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); majFoin(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
+toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
 requestAnimationFrame(boucle);
 </script>
 </body>
