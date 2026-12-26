@@ -22,7 +22,7 @@ def cheval(nom, robe):                                   # un cheval de carrouse
     m.barre("crin", 0.1, (0, 0.18, 0.62), (0, -0.25, 0.95)); m.boule("crin", 0.1, 0, -0.32, 0.98, 0.7, 1.4, 0.7)                   # la queue
     m.boite("rouge", 0.58, 0.07, 0.62, 0, 0.3, 0.08); m.boite("or", 0.6, 0.05, 0.1, 0, 0.3, -0.25); m.boite("or", 0.6, 0.05, 0.1, 0, 0.3, 0.4)     # la selle
     m.boule("rouge", 0.14, 0, 0.36, 0.38, 1.6, 0.7, 0.6); m.boite("bleu", 0.3, 0.035, 0.035, 0, 0.62, -1.06); m.barre("bleu", 0.03, (0.15, 0.62, -1.06), (0.2, 0.4, -0.5)); m.barre("bleu", 0.03, (-0.15, 0.62, -1.06), (-0.2, 0.4, -0.5))
-    m.cyl("or", 0.045, 4.4, 0, 1.1, -0.18, axe="y", cotes=6)
+    m.cyl("or", 0.045, 3.0, 0, 0.9, -0.18, axe="y", cotes=6)
     return m
 def carrousel():                                         # tout ce qui tourne, sauf les chevaux : le plateau, le mât, le chapiteau rayé
     m = Machine("carrousel")
@@ -45,7 +45,7 @@ def nacelle(nom, teinte):                                # une nacelle de grande
     for z in (-0.6, 0.6): m.boite("or", 1.4, 0.1, 0.42, 0, -1.5, z)
     for x in (-0.8, 0.8):
         for z in (-0.9, 0.9): m.boite("acier_clair", 0.07, 1.0, 0.07, x, -0.6, z)
-    m.cyl(teinte, 1.45, 0.5, 0, -0.1, 0, axe="y", cotes=10, r2=0.1); m.cyl("creme", 1.5, 0.08, 0, -0.38, 0, axe="y", cotes=10); m.boule("or", 0.14, 0, 0.2, 0)     # le toit en parasol
+    m.cyl(teinte, 0.1, 0.6, 0, -0.05, 0, axe="y", cotes=10, r2=1.5); m.cyl("creme", 1.55, 0.1, 0, -0.38, 0, axe="y", cotes=10); m.boule("or", 0.16, 0, 0.3, 0)     # le toit en parasol
     return m
 def wagon(nom, teinte):                                  # un wagon de montagnes russes : il roule vers z négatif, posé sur le rail (y = 0)
     m = Machine(nom)
@@ -89,11 +89,16 @@ def chaises_haut():                                      # la couronne qui tourn
         m.boule("phare", 0.14, math.cos(a0)*5.3, 0.25, math.sin(a0)*5.3)
     m.boule("or", 0.4, 0, 2.8, 0)
     return m
-def chaise_volante():                                    # une chaise : elle pend sous son attache (y = 0), l'assise est à y = -3,6
-    m = Machine("chaise_volante")
-    for s in (-1, 1): m.barre("acier_clair", 0.035, (s*0.3, 0, 0), (s*0.34, -3.3, 0.22)); m.barre("acier_clair", 0.035, (s*0.3, 0, 0), (s*0.34, -3.55, -0.3))
-    m.boite("rouge", 0.8, 0.08, 0.6, 0, -3.6, 0); m.boite("rouge", 0.8, 0.6, 0.08, 0, -3.3, 0.3); m.boite("acier_clair", 0.82, 0.05, 0.05, 0, -3.3, -0.32)
+def chaise_volante(nom="chaise_volante", teinte="rouge"):     # une chaise : elle pend sous son attache (y = 0), l'assise est à y = -3,6, le dossier du côté z positif
+    m = Machine(nom)
+    for s in (-1, 1):
+        m.barre("acier_clair", 0.04, (s*0.35, 0, 0), (s*0.52, -3.1, 0.4)); m.barre("acier_clair", 0.04, (s*0.35, 0, 0), (s*0.52, -3.5, -0.4))
+        m.boite(teinte, 0.08, 0.34, 0.9, s*0.52, -3.42, 0); m.boite("acier_clair", 0.06, 0.06, 0.9, s*0.52, -3.2, 0)                 # les accoudoirs
+    m.boite(teinte, 1.05, 0.1, 0.9, 0, -3.62, 0); m.boite(teinte, 1.05, 0.95, 0.1, 0, -3.15, 0.42, rx=0.12); m.boite("or", 1.07, 0.1, 0.12, 0, -2.68, 0.48)      # l'assise, le dossier
+    m.boite("acier_clair", 1.1, 0.05, 0.05, 0, -3.25, -0.45)                                                                         # la barre de sécurité
     return m
+def anneau(m, mat, pts, x0, x1):                         # une coupe en travers du bateau (dans le plan y, z), reliée à la suivante
+    return [m.bm.verts.new((x0, y, z)) for z, y in pts]
 def bateau_portique():                                   # le bateau pirate : le portique, avec l'axe à 9 m de haut
     m = Machine("bateau_portique")
     for s in (-1, 1):
@@ -103,19 +108,33 @@ def bateau_portique():                                   # le bateau pirate : le
     m.boite("bois", 12, 0.3, 3.2, 0, 0.9, 4.6); m.boite("bois_fonce", 12, 0.12, 0.12, 0, 2.0, 6.1)       # le quai d'embarquement et sa rambarde
     for x in (-5.8, -2.9, 0, 2.9, 5.8): m.boite("bois_fonce", 0.14, 1.0, 0.14, x, 1.5, 6.1); m.boite("bois_fonce", 0.3, 0.9, 0.3, x, 0.45, 4.6)
     return m
-def bateau_coque():                                      # la coque, qui se balance : elle pend sous l'axe (y = 0), le pont est à y = -6,6
+def bateau_coque():                                      # la coque, qui se balance : elle pend sous l'axe (y = 0). L'avant est vers x négatif.
     m = Machine("bateau_coque")
-    for s in (-1, 1): m.barre("acier", 0.22, (s*0.0 + s*0.01, 0, s*1.2), (s*0.01, -6.0, s*1.2))
-    m.profil("bois_fonce", [], 0, 0) if False else None
-    A = [(-6.4, -5.2), (-5.2, -7.3), (5.2, -7.3), (6.4, -5.2), (5.0, -6.0), (-5.0, -6.0)]                 # la coque, vue de côté (ici x est le long du bateau)
+    for s in (-1, 1): m.barre("acier", 0.24, (0, 0, s*1.15), (0, -5.8, s*1.15))
+    # la coque : des coupes en travers, de la proue à la poupe (x, demi-largeur, hauteur du bord, hauteur de la quille)
+    C = [(-6.6, 0.06, -5.0, -5.3), (-5.6, 0.75, -5.45, -6.6), (-4.0, 1.3, -5.75, -7.3), (-2.0, 1.55, -5.9, -7.6), (0, 1.6, -5.95, -7.7), (2.0, 1.55, -5.9, -7.6), (4.0, 1.3, -5.75, -7.3), (5.6, 0.8, -5.4, -6.6), (6.5, 0.1, -4.9, -5.3)]
+    A = []
+    for x, l, bord, quille in C:
+        r = []
+        for k in range(9):
+            a = math.pi*k/8; r.append(m.bm.verts.new((x, bord + (quille - bord)*math.sin(a)**0.8, -l*math.cos(a))))
+        A.append(r)
+    for i in range(len(A) - 1):
+        for k in range(8): m.bm.faces.new((A[i][k], A[i+1][k], A[i+1][k+1], A[i][k+1]))
+    m._pose([v for r in A for v in r], "bois_fonce", M.Matrix.Identity(4))
+    for i in range(len(C) - 1):                                                                             # le pont, le bord rouge et le liseré doré
+        (x0, l0, b0, q0), (x1, l1, b1, q1) = C[i], C[i+1]
+        P = [m.bm.verts.new((x0, b0 - 0.55, -l0*0.93)), m.bm.verts.new((x0, b0 - 0.55, l0*0.93)), m.bm.verts.new((x1, b1 - 0.55, l1*0.93)), m.bm.verts.new((x1, b1 - 0.55, -l1*0.93))]
+        m.bm.faces.new(P); m._pose(P, "bois", M.Matrix.Identity(4))
+        for s in (-1, 1):
+            m.barre("rouge", 0.2, (x0, b0 + 0.05, s*l0), (x1, b1 + 0.05, s*l1), large=0.16); m.barre("or", 0.08, (x0, b0 - 0.2, s*(l0 + 0.03)), (x1, b1 - 0.2, s*(l1 + 0.03)), large=0.06)
+    for x in (-3.6, -1.8, 1.8, 3.6): m.boite("rouge", 0.55, 0.42, 2.5, x, -6.28, 0); m.boite("or", 0.6, 0.06, 2.55, x, -6.05, 0)       # les bancs
     for s in (-1, 1):
-        P = [m.bm.verts.new((x, y, s*1.5)) for x, y in A]; Q = [m.bm.verts.new((x*0.97, y, s*1.35)) for x, y in A]
-        m.bm.faces.new(P if s > 0 else P[::-1]); m.bm.faces.new(Q[::-1] if s > 0 else Q); m._pose(P + Q, "bois_fonce", M.Matrix.Identity(4))
-    m.boite("bois", 10.2, 0.2, 2.9, 0, -6.7, 0); m.boite("bois_fonce", 10.6, 0.3, 3.1, 0, -7.3, 0)
-    for s in (-1, 1): m.boite("rouge", 11.6, 0.3, 0.14, 0, -5.9, s*1.52); m.boite("or", 11.6, 0.1, 0.16, 0, -6.15, s*1.53)
-    for x in (-3.6, -1.8, 0, 1.8, 3.6): m.boite("rouge", 0.5, 0.45, 2.6, x, -6.38, 0)                      # les bancs
-    m.barre("bois_fonce", 0.3, (-6.2, -5.4, 0), (-7.4, -3.6, 0)); m.boule("or", 0.5, -7.6, -3.3, 0, 1.3, 1, 0.8); m.boule("tache", 0.08, -7.9, -3.2, 0.3); m.boule("tache", 0.08, -7.9, -3.2, -0.3)     # la figure de proue
-    m.barre("bois_fonce", 0.3, (6.2, -5.4, 0), (7.0, -4.0, 0)); m.boite("toile", 0.05, 1.3, 1.6, 7.0, -3.2, 0); m.boule("blanc", 0.28, 7.05, -3.1, 0, 0.3, 1, 1)                                     # le drapeau noir
+        for k, x in enumerate((-3.8, -2.3, -0.8, 0.8, 2.3, 3.8)): m.cyl(("jaune", "bleu", "blanc")[k % 3], 0.34, 0.08, x, -6.45, s*(1.52 if abs(x) < 3 else 1.36), axe="z", cotes=8)      # les boucliers
+    m.barre("bois_fonce", 0.34, (-6.3, -5.3, 0), (-7.5, -3.5, 0)); m.boule("or", 0.55, -7.75, -3.2, 0, 1.3, 1, 0.85, fin=2)                                                                    # la figure de proue
+    for s in (-1, 1): m.boule("blanc", 0.12, -8.05, -3.05, s*0.3); m.boule("tache", 0.06, -8.14, -3.05, s*0.31); m.cyl("or", 0.1, 0.5, -7.5, -2.75, s*0.3, axe="y", cotes=5, r2=0.01)
+    m.cyl("rouge", 0.2, 0.5, -8.35, -3.35, 0, axe="x", cotes=6, r2=0.02)
+    m.barre("bois_fonce", 0.26, (6.2, -5.3, 0), (6.9, -2.6, 0)); m.boite("toile", 0.06, 1.3, 1.9, 7.0, -1.9, 0.95); m.boule("blanc", 0.3, 7.06, -1.85, 0.95, 0.25, 1, 1)                        # le drapeau noir
     return m
 def trampoline():
     m = Machine("trampoline")
@@ -137,7 +156,7 @@ def transat(nom, teinte):                                # un transat et son par
     return m
 
 PIECES = [cheval("cheval_blanc", "blanc"), cheval("cheval_brun", "robe_brune"), carrousel()] + [nacelle("nacelle_" + t, t) for t in TEINTES] + [wagon("wagon_" + t, t) for t in TEINTES[:4]] \
-       + [portail(), stand_glaces(), chaises_mat(), chaises_haut(), chaise_volante(), bateau_portique(), bateau_coque(), trampoline()] + [transat("transat_" + t, t) for t in ("rouge", "bleu", "vert")]
+       + [portail(), stand_glaces(), chaises_mat(), chaises_haut(), chaise_volante(), chaise_volante("chaise_volante_bleu", "bleu"), bateau_portique(), bateau_coque(), trampoline()] + [transat("transat_" + t, t) for t in ("rouge", "bleu", "vert")]
 if __name__ == "__main__":
     sortie = {}; OU = {"cheval_blanc": (-9, 1.0, 6), "cheval_brun": (-7.4, 1.0, 6), "carrousel": (-8, 0, 0), "nacelle_rouge": (-1.5, 2.0, 6.5), "nacelle_bleu": (1, 2.0, 6.5), "wagon_jaune": (3.5, 0, 7), "wagon_vert": (5.6, 0, 7),
                        "portail": (0, 0, 13), "stand_glaces": (9, 0, 11), "chaises_mat": (3, 0, -1), "chaises_haut": (3, 7.5, -1), "bateau_portique": (16, 0, -2), "bateau_coque": (16, 9.0, -2), "trampoline": (10, 0, 6), "transat_bleu": (14.5, 0, 9)}
@@ -154,7 +173,7 @@ if __name__ == "__main__":
         sortie[m.nom] = pieces; print(m.nom, total, "triangles")
     # dans l'image : dix chaises autour de la couronne
     for k in range(10):
-        a = k*math.pi/5; c = chaise_volante(); obs = c.objets(3 + math.cos(a)*4.4, -1 + math.sin(a)*4.4)
+        a = k*math.pi/5; c = chaise_volante("c", "bleu" if k % 2 else "rouge"); obs = c.objets(3 + math.cos(a)*4.4, -1 + math.sin(a)*4.4)
         for o in obs: o.location.z = 7.55
     open("modeles-parc.js", "w").write("// Le parc d'attractions, fait avec Blender par cao/parc.py — ne pas modifier à la main\nwindow.MODELES_PARC = " + json.dumps({"couleurs": [[round(x, 3) for x in M.COUL[n]] for n in M.NOMS], "machines": sortie}, separators=(",", ":")) + ";\n")
     if len(sys.argv) > 1:
