@@ -36,7 +36,7 @@ function appareil(){
 let o = null, choix = "auto", nom = "haute", niveau = NIVEAUX.haute, temps = 0;
 let herbe = null, herbeProg = null, carte = null, monde = null;
 let cible = null, cibleProf = null, mNormale = null, quad = null, scene2 = null, camera2 = null;
-const STYLE = window.STYLE = { pret: false, niveau: "haute", appareil: appareil(), surChange: null, NIVEAUX };
+const STYLE = window.STYLE = { Lambert, pret: false, niveau: "haute", appareil: appareil(), surChange: null, NIVEAUX };
 
 /* ---------- 3. la carte du sol : où l'herbe peut pousser, et à quelle hauteur ---------- */
 function hauteurSol(x, z){            // on relit le maillage du sol, pour que les brins soient posés pile dessus

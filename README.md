@@ -32,6 +32,10 @@ Petit jeu de ferme en 3D, imaginé avec Théo, jouable dans le navigateur (ordin
 - Bibliothèque 3D : [three.js](https://threejs.org/) version 0.128.0 (licence MIT), fournie dans le dépôt (`three.min.js`), sans chargement externe.
 - Les réglages faciles à changer sont dans la « zone de Théo » en haut du script.
 
+## La grande carte
+
+Le pays fait 1 200 × 1 000 m. Il est décrit par `carte.js` : la grande route et ses virages, la route du hameau, la rivière, le lac, le pont de pierre, les bois et le contour des 24 futurs champs. Ce fichier est fabriqué par `cao/carte.py` (Python, avec shapely et matplotlib), qui dessine aussi le plan : on agrandit ou on change la carte en modifiant ce script, pas `carte.js`. Sans `carte.js`, le jeu garde la petite carte d'avant.
+
 ## Le style dessin animé
 
 Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en aplats, contours à l'encre, herbe en brins qui bouge avec le vent. Il choisit seul la qualité selon l'appareil (belle sur ordinateur, moyenne sur téléphone) et l'allège si le jeu saccade. Dans l'atelier, on peut forcer une qualité, ou revenir à l'ancien style avec le bouton « Ancien style ». L'ancienne version complète du jeu est aussi gardée dans la branche `ancienne-da`.
