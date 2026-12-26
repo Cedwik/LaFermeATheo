@@ -144,6 +144,12 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <div class="choix"><button id="dodoOui" class="on">😴 Oui, au lit !</button><button id="dodoNon">Non, je reste</button></div>
 </div></div>
 
+<div class="voile" id="quete"><div class="boite">
+  <h2>❗ On a besoin de toi</h2>
+  <p id="queteTexte"></p>
+  <div class="choix"><button id="queteOui" class="on">👍 J'accepte</button><button id="queteNon">Non merci</button></div>
+</div></div>
+
 <div class="voile" id="affiche"><div class="boite">
   <h2>🖼️ Le panneau au bord de la route</h2>
   <p>Choisis une image : elle sera affichée en grand sur le panneau, des deux côtés.</p>
@@ -240,7 +246,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-y", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-z", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -358,6 +364,7 @@ function etatNeuf(){
     stats: { arbres: 0, recoltes: 0, ballots: 0, vendus: 0, ranges: 0, oeufs: 0, truffes: 0, commandes: 0, maneges: [] }, cmd: null, medailles: {},      // les compteurs, la commande en cours, les médailles gagnées
     panier: { o: 0, t: 0 },      // les œufs et les truffes ramassés, pas encore vendus
     bat: { enclos: 0, outils: 0, poulailler: 0, porcherie: 0 }, poules: 0, oeufs: 0, cochons: 0, truffes: 0,      // les bâtiments achetés ou agrandis, et leurs animaux
+    cargo: { ble: 0, mais: 0, tournesol: 0, citrouille: 0, herbe: 0 }, offre: null, quete: null,      // ce que porte la remorque, sorte par sorte ; la demande d'un personnage, et la quête acceptée
     chienReste: false,      // le chien garde la ferme, couché devant sa niche
     mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -46, z: 30, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
@@ -416,6 +423,10 @@ function charger(){
     if(d.cmd && typeof d.cmd === "object" && typeof d.cmd.t === "string" && d.cmd.t.length < 12) s.cmd = { t: d.cmd.t, n: Math.floor(num(d.cmd.n,1,10000,1)), f: Math.floor(num(d.cmd.f,0,10000,0)), prime: Math.floor(num(d.cmd.prime,0,100000,0)) };
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
     if(typeof d.chienReste === "boolean") s.chienReste = d.chienReste;
+    if(d.cargo && typeof d.cargo === "object") for(const k of Object.keys(CULTURES)) s.cargo[k] = Math.floor(num(d.cargo[k],0,9999,0));
+    for(const cle of ["offre", "quete"]){ const q = d[cle];           // une demande ou une quête : tout est revérifié
+      if(q && typeof q === "object" && (Object.prototype.hasOwnProperty.call(CULTURES, q.t) || q.t === "oeufs" || q.t === "truffes"))
+        s[cle] = { t: q.t, n: Math.floor(num(q.n,1,5000,60)), f: Math.floor(num(q.f,0,5000,0)), l: Math.floor(num(q.l,0,20,0)), p: Math.floor(num(q.p,0,20,0)), m: Math.floor(num(q.m,1,6,1)), j: Math.floor(num(q.j,1,30,7)), fin: Math.floor(num(q.fin,0,1e7,0)), prime: Math.floor(num(q.prime,0,1e7,0)) }; }
     if(d.sacs && typeof d.sacs === "object"){ for(const k of Object.keys(CULTURES)) s.sacs[k] = Math.floor(num(d.sacs[k],0,9999,0)); }
     else for(const k of s.cultures) if(k !== "ble" && Object.prototype.hasOwnProperty.call(s.sacs, k)) s.sacs[k] = 40;      // ancienne partie : un petit stock offert pour chaque graine déjà achetée
     if(d.semoir && typeof d.semoir === "object" && Object.prototype.hasOwnProperty.call(CULTURES, d.semoir.c)){ s.semoir.c = d.semoir.c; s.semoir.n = Math.floor(num(d.semoir.n,0,120,0)); }
@@ -1730,13 +1741,13 @@ V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
 // les deux à la fois : celui ou celle qu'on ne joue pas reste à la ferme et s'occupe des animaux
 var conjoint = null;
 if(FERMIER3D && FERMIERE3D){
-  const g = copier(fermier); g.visible = true; g.rotation.set(0, 0, 0); g.traverse(o => { if(fourche.some(q => q.name === o.name) && o.isMesh) o.visible = false; });
+  const g = copier(fermier); g.visible = false; g.rotation.set(0, 0, 0); g.traverse(o => { if(fourche.some(q => q.name === o.name) && o.isMesh) o.visible = false; });
   scene.add(g); conjoint = { g, x: 0, z: 0, cap: 0, but: 0, pause: 2, dit: 0, pret: false };
 }
 function animerConjoint(dt){
   if(!conjoint) return;
   const c = conjoint, P = [[RATION.x + 2.5, RATION.z - 1], [PORTE.x - 3, PORTE.z - 1.5], [CHANTIER.rx + 3, CHANTIER.rz - 1], [RATION.x - 6, RATION.z - 2.5]];
-  if(!c.pret){ c.x = P[0][0]; c.z = P[0][1]; c.pret = true; }
+  if(!c.pret){ c.x = P[0][0]; c.z = P[0][1]; c.pret = true; c.g.visible = true; }
   if(c.dit > 0) c.dit -= dt;
   let v = 0;
   if(c.pause > 0) c.pause -= dt;
@@ -2696,7 +2707,7 @@ const gens = [], PAROLES = {
 };
 function nouvelHabitant(nom, mode, x, z, plus){
   const g = new THREE.Group(), a = poserMachine(g, nom); if(!a) return null;
-  scene.add(g); const h = Object.assign({ g, a, mode, sorte: mode === "passe" ? "passant" : mode === "joue" ? "enfant" : nom, x, z, cap: 0, t: Math.random()*9, pause: Math.random()*3, v: 0, dit: 0 }, plus); gens.push(h); return h;
+  g.visible = false; scene.add(g); const h = Object.assign({ g, a, mode, sorte: mode === "passe" ? "passant" : mode === "joue" ? "enfant" : nom, x, z, cap: 0, t: Math.random()*9, pause: Math.random()*3, v: 0, dit: 0 }, plus); gens.push(h); return h;
 }
 let bus = null;
 if(BOURG && SOURCES_B.some(m => m.machines.passant1)){
@@ -2708,7 +2719,7 @@ if(BOURG && SOURCES_B.some(m => m.machines.passant1)){
   { const b = BATIMENTS.find(q => q.nom && q.nom[0] === "BOULANGERIE"); if(b){ const [x, z] = b.vers(2.2, (b.p || 7)/2 + 1.4); nouvelHabitant("boulanger", "poste", x, z, { cap: Math.atan2(-(x-b.x), -(z-b.z)) + Math.PI }); } }
   { const b = BATIMENTS.find(q => q.nom && q.nom[0] === "POLICE"); if(b){ const A = b.vers(-4.5, (b.p || 7)/2 + 3.4), B = b.vers(1.2, (b.p || 7)/2 + 3.4); nouvelHabitant("policier", "ronde", A[0], A[1], { A, B, vers: 1, vit: 1.0 }); } }
   if(MARCHE_LIEU && MARCHE_LIEU.etals[0]){ const e = MARCHE_LIEU.etals[0], t = e.rotation.y; nouvelHabitant("passant6", "poste", e.position.x + Math.sin(t)*1.0, e.position.z + Math.cos(t)*1.0, { cap: t, sorte: "vendeur" }); }
-  { const g = new THREE.Group(); if(poserMachine(g, "bus")){ scene.add(g); bus = { g, l: Lr[0], s: 4, sens: 1, pause: 2, arret: pres(Lr[0], px, pz).s, fait: false, rond: { x: 0, z: 0, r: 2.6 } }; ronds.push(bus.rond); } }
+  { const g = new THREE.Group(); if(poserMachine(g, "bus")){ g.visible = false; scene.add(g); bus = { g, l: Lr[0], s: 4, sens: 1, pause: 2, arret: pres(Lr[0], px, pz).s, fait: false, rond: { x: 0, z: 0, r: 2.6 } }; ronds.push(bus.rond); } }
 }
 const mFumee = new THREE.MeshLambertMaterial({ color: 0xd9d9d9, transparent: true, opacity: 0.55 }), gFumee = new THREE.SphereGeometry(0.34, 7, 5);
 function animerVille(dt){
@@ -2742,7 +2753,7 @@ function animerVille(dt){
       if(!b.fait && (avant - b.arret)*(b.s - b.arret) <= 0){ b.fait = true; b.pause = 5; }
       if(b.s < 4 || b.s > b.l.total - 4){ b.sens = -b.sens; b.s = Math.max(4, Math.min(b.l.total - 4, b.s)); b.pause = 3; b.fait = false; } }
     const q = pointSur(b.l, b.s), k = b.sens*1.5; b.rond.x = q.x - q.tz*k; b.rond.z = q.z + q.tx*k;
-    b.g.position.set(b.rond.x, relief(b.rond.x, b.rond.z), b.rond.z); b.g.rotation.y = Math.atan2(-q.tx*b.sens, -q.tz*b.sens);
+    b.g.visible = true; b.g.position.set(b.rond.x, relief(b.rond.x, b.rond.z), b.rond.z); b.g.rotation.y = Math.atan2(-q.tx*b.sens, -q.tz*b.sens);
   }
   for(const c of cheminees){                             // la fumée des cheminées, seulement près de la caméra
     const pres2 = Math.hypot(c.x-cx, c.z-cz) < 150;
@@ -2775,6 +2786,84 @@ function visiterMarche(){          // à pied dans le rond orange de la place : 
   const gain = Math.round((S.panier.o*PRIX_OEUF + S.panier.t*PRIX_TRUFFE)*cours("ferme")*fois);
   S.argent += gain; S.panier.o = 0; S.panier.t = 0; majHud(); sauver();
   dire("🧺 Panier vendu au marché ! +" + gain + " 💰" + (jourDeMarche() ? " (jour de marché : le double)" : " (moitié plus qu'à la ferme)"));
+}
+
+/* ================= les quêtes : un personnage, quelque part, demande une livraison avant une date ================= */
+function viderCargo(){ for(const k in S.cargo) S.cargo[k] = 0; }
+let lieuxQ = null, postesQ = null;
+function lieuxQuete(){              // où livrer : devant quatre bâtiments de Théoville, et au hameau
+  if(lieuxQ) return lieuxQ; lieuxQ = [];
+  if(BOURG) for(const [cle, nom] of [["BOULANGERIE", "la boulangerie de Théoville"], ["CAFÉ", "le café de Théoville"], ["MAIRIE", "la mairie de Théoville"], ["HÔPITAL", "l'hôpital de Théoville"]]){
+    const b = BATIMENTS.find(q => q.nom && q.nom[0] === cle); if(!b || !Number.isFinite(b.x)) continue;
+    let m = null; for(const r of BOURG.rues){ const l = ligne(r), q = pres(l, b.x, b.z), pt = pointSur(l, q.s); if(!m || q.d < m.d) m = { d: q.d, x: pt.x, z: pt.z }; }
+    lieuxQ.push({ nom, x: m.x, z: m.z }); }
+  if(HAMEAU){ const l = ligne(HAMEAU.rues[0]), pt = pointSur(l, l.total/2); lieuxQ.push({ nom: "la ferme du hameau", x: pt.x, z: pt.z }); }
+  if(!lieuxQ.length) lieuxQ.push({ nom: "le silo de la ferme", x: SILOS[0].x, z: SILOS[0].z - 6 });
+  return lieuxQ;
+}
+function postesQuete(){             // où attend celui qui demande
+  if(postesQ) return postesQ; postesQ = [{ nom: "devant ta maison", x: PORTE_MAISON.x + 3, z: PORTE_MAISON.z - 3 }];
+  if(BOURG) postesQ.push({ nom: "sur la place de Théoville", x: BOURG.place[0] + 6, z: BOURG.place[1] - 7 });
+  if(HAMEAU){ const l = ligne(HAMEAU.rues[0]), pt = pointSur(l, l.total*0.3); postesQ.push({ nom: "au hameau", x: pt.x - pt.tz*5.2, z: pt.z + pt.tx*5.2 }); }
+  postesQ.push({ nom: "devant la réserve à graines", x: GRENIER.rx + 6, z: GRENIER.rz + 2 });
+  return postesQ;
+}
+function quoiQuete(q){ return q.t === "oeufs" ? q.n + " 🥚 œufs" : q.t === "truffes" ? q.n + " 🍄 truffes" : q.n + " " + CULTURES[q.t].dessin + " de " + CULTURES[q.t].nom.toLowerCase(); }
+function nouvelleOffre(){
+  if(invite || S.quete || S.offre) return;
+  const sortes = S.cultures.filter(k => !CULTURES[k].foin); if(S.poules > 0) sortes.push("oeufs"); if(S.cochons > 0) sortes.push("truffes");
+  const au = n => Math.floor(Math.random()*n), t = sortes[au(sortes.length)];
+  const n = t === "oeufs" ? 20 + 10*au(5) : t === "truffes" ? 5 + au(11) : 60*(1 + au(5));                     // de 60 à 300 récoltes : une à cinq remorques
+  const prime = t === "oeufs" ? n*PRIX_OEUF*3 : t === "truffes" ? n*PRIX_TRUFFE*3 : Math.round(n*CULTURES[t].vente*GROS*1.8/10)*10;      // presque le double du silo
+  S.offre = { t, n, f: 0, l: au(lieuxQuete().length), p: au(postesQuete().length), m: 1 + au(6), j: n >= 180 ? 7 : 5, fin: 0, prime };
+}
+const demandeur = { g: new THREE.Group(), modeles: {}, signe: new THREE.Group(), t: 0, vu: false, livre: false };
+{ const mj = new THREE.MeshBasicMaterial({ color: 0xffd23f }); const barre = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), mj); barre.position.y = 0.42; const pt = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), mj);
+  demandeur.signe.add(barre, pt); demandeur.g.add(demandeur.signe); demandeur.g.visible = false; scene.add(demandeur.g); }
+const rondQuete = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.9, 32), new THREE.MeshBasicMaterial({ color: 0xb04cff })); rondQuete.rotation.x = -Math.PI/2; rondQuete.visible = false; scene.add(rondQuete);
+function majQuete(){                // montre celui qui demande, ou le rond violet de la livraison
+  if(!S.offre && !S.quete) nouvelleOffre();
+  const o = S.offre, d = demandeur;
+  d.g.visible = !!o;
+  if(o){ const P = postesQuete(), p = P[o.p % P.length];
+    if(!d.modeles[o.m]){ const g = new THREE.Group(); if(poserMachine(g, "passant" + o.m)){ d.modeles[o.m] = g; d.g.add(g); } }
+    for(const k in d.modeles) d.modeles[k].visible = +k === o.m;
+    d.g.position.set(p.x, relief(p.x, p.z), p.z); }
+  const q = S.quete; rondQuete.visible = !!q;
+  if(q){ const L = lieuxQuete(), l = L[q.l % L.length]; rondQuete.position.set(l.x, relief(l.x, l.z) + 0.1, l.z); }
+}
+function animerQuetes(dt){
+  const d = demandeur, o = S.offre, q = S.quete;
+  if(o && d.g.visible){
+    d.t += dt; d.signe.position.y = 2.45 + Math.sin(d.t*3)*0.12; d.signe.rotation.y = d.t*1.5;
+    const dx = tr.x - d.g.position.x, dz = tr.z - d.g.position.z, dist = Math.hypot(dx, dz);
+    if(dist < 14) d.g.rotation.y = Math.atan2(-dx, -dz);
+    if(dist > 7) d.vu = false;
+    else if(dist < 3.4 && !d.vu && !tour){ d.vu = true; const L = lieuxQuete();
+      $("queteTexte").textContent = "« Bonjour ! Peux-tu livrer " + quoiQuete(o) + " à " + L[o.l % L.length].nom + " ? Tu as " + o.j + " jours. Je te paierai " + o.prime + " 💰. » " + (o.t === "oeufs" || o.t === "truffes" ? "Ramasse-les à la ferme et apporte ton panier jusqu'au rond violet." : "Récolte, puis roule jusqu'au rond violet sans vendre au silo. Une remorque porte " + capacite(S) + " récoltes : tu peux livrer en plusieurs voyages.");
+      ouvrir("quete"); }
+  }
+  if(q){ const L = lieuxQuete(), l = L[q.l % L.length], dist = Math.hypot(tr.x-l.x, tr.z-l.z);
+    if(dist > 9) d.livre = false;
+    else if(dist < 5 && !d.livre){ d.livre = true; let k = 0;
+      if(q.t === "oeufs" || q.t === "truffes"){ const c = q.t === "oeufs" ? "o" : "t"; k = Math.min(S.panier[c], q.n - q.f); S.panier[c] -= k; }
+      else { k = Math.min(S.cargo[q.t], S.charge, q.n - q.f); S.cargo[q.t] -= k; S.charge -= k; S.valeur = Math.max(0, S.valeur - k*CULTURES[q.t].vente*GROS); }
+      q.f += k;
+      if(q.f >= q.n){ S.argent += q.prime; S.stats.quetes = (S.stats.quetes || 0) + 1; S.quete = null; gps = null; balise.visible = false; $("gps").hidden = true; dire("🎉 Quête réussie ! Tout est livré à " + l.nom + " : +" + q.prime + " 💰"); majQuete(); }
+      else if(k) dire("📦 " + k + " livrés à " + l.nom + " : " + q.f + " sur " + q.n + ". Encore " + Math.max(0, q.fin - S.jour + 1) + " jour(s).");
+      else dire("📦 Ici on attend " + quoiQuete(q) + " (" + q.f + " déjà livrés). Tu n'en as pas avec toi.");
+      majHud(); sauver(); }
+  }
+}
+$("queteOui").addEventListener("click", () => { const o = S.offre; if(!o) return; const L = lieuxQuete(), l = L[o.l % L.length];
+  S.quete = Object.assign({}, o, { f: 0, fin: S.jour + o.j }); S.offre = null; majQuete(); $("quete").classList.remove("ouvert");
+  gps = null; choisirGps(l.x, l.z); dire("❗ C'est parti : " + quoiQuete(S.quete) + " à livrer à " + l.nom + " avant la fin du jour " + S.quete.fin + ". La balise rose montre le chemin ; tout est noté dans le carnet 📋."); sauver(); });
+$("queteNon").addEventListener("click", () => { S.offre = null; demandeur.g.visible = false; $("quete").classList.remove("ouvert"); dire("D'accord ! Quelqu'un d'autre aura peut-être besoin de toi demain."); sauver(); });
+function matinQuetes(){             // chaque matin : la quête trop vieille est perdue, et une nouvelle demande peut arriver
+  if(invite) return;
+  if(S.quete && S.jour > S.quete.fin){ const q = S.quete; S.quete = null; setTimeout(() => dire("⌛ Trop tard pour la quête : " + quoiQuete(q) + " (" + q.f + " livrés). Ce sera pour une autre fois !"), 3500); }
+  const avant = S.offre; majQuete();
+  if(S.offre && S.offre !== avant){ const P = postesQuete(), p = P[S.offre.p % P.length]; setTimeout(() => dire("❗ Quelqu'un a besoin de toi " + p.nom + " : va le voir !"), 6000); }
 }
 
 /* ================= la météo : soleil, nuages ou pluie, tirée au sort chaque jour ================= */
@@ -3093,6 +3182,7 @@ function majEquipe(){        // engage ou renvoie pour que l'équipe corresponde
 }
 function matin(){            // au lever du soleil, on paie chaque ouvrier
   setTimeout(habiller, 0);          // le temps a changé : ciré ou pas
+  matinQuetes();
   let payes = 0, pasPayes = 0;
   for(const o of equipe){
     const c = clePoste(o.poste);
@@ -3444,7 +3534,7 @@ function travailler(){
     const paille = monOutil==="remorque" ? S.remorque*PRIX_BALLOT : 0, gain = Math.round((S.valeur + paille)*cours("silo"));
     if(gain > 0){
       dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")"); compter("vendus", S.charge);
-      S.argent += gain; S.charge = 0; S.valeur = 0; if(paille){ S.remorque = 0; S.remorqueFoin = 0; majBallots(); }
+      S.argent += gain; S.charge = 0; S.valeur = 0; viderCargo(); if(paille){ S.remorque = 0; S.remorqueFoin = 0; majBallots(); }
       majHud(); sauver(); return;
     }
   }
@@ -3491,7 +3581,7 @@ function travailler(){
   else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && CULTURES[k.c].foin){ k.e = "foin"; k.c = ""; k.t = 0; majCase(idx); }      // l'herbe fauchée reste au sol : la presse en fait des ballots de foin
   else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
     if(S.charge < capacite(S)){
-      S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e="paille"; k.c=""; k.t=0; majCase(idx); compter("recoltes", 1); majHud();
+      S.cargo[k.c]++; S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e="paille"; k.c=""; k.t=0; majCase(idx); compter("recoltes", 1); majHud();
       if(S.charge===capacite(S)) dire("Remorque pleine ! Va au silo, le cercle jaune.");
     } else dire("Remorque pleine ! Va au silo, le cercle jaune.");
   }
@@ -3719,7 +3809,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); animerQuetes(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3827,6 +3917,10 @@ function remplirMagasin(rayon){
   if(rayon === "carnet"){
     const titre = t => { const h = document.createElement("p"); h.style.fontWeight = "800"; h.style.marginBottom = "2px"; h.textContent = t; r.append(h); };
     const texteL = t => { const p = document.createElement("p"); p.style.margin = "2px 0"; p.textContent = t; r.append(p); };
+    titre("❗ La quête");
+    if(S.quete){ const L = lieuxQuete(); texteL("Livrer " + quoiQuete(S.quete) + " à " + L[S.quete.l % L.length].nom + " : " + S.quete.f + " sur " + S.quete.n + ". Avant la fin du jour " + S.quete.fin + " (encore " + Math.max(0, S.quete.fin - S.jour + 1) + " jour(s)). Prime : " + S.quete.prime + " 💰."); }
+    else if(S.offre){ const P = postesQuete(); texteL("Quelqu'un t'attend " + P[S.offre.p % P.length].nom + " (cherche le point d'exclamation jaune)."); }
+    else texteL("Personne ne demande rien aujourd'hui. Reviens demain matin !");
     titre("📦 La commande");
     nouvelleCommande();
     if(S.cmd && COMMANDES[S.cmd.t]) texteL(COMMANDES[S.cmd.t].qui + " demande de " + COMMANDES[S.cmd.t].quoi(S.cmd.n) + ". Fait : " + S.cmd.f + " / " + S.cmd.n + ". Prime : " + S.cmd.prime + " 💰");
@@ -3934,7 +4028,7 @@ const arrondi = v => Math.round(v*100)/100;
 // la moissonneuse : elle récolte ce qui est mûr sous sa coupe, à l'avant, sans faucheuse ni remorque ; on la vide au silo
 function moissonner(){
   if(presSilo(6) && S.valeur > 0){
-    const gain = Math.round(S.valeur*cours("silo")); dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")"); compter("vendus", S.charge); S.argent += gain; S.charge = 0; S.valeur = 0; majHud(); sauver(); return;
+    const gain = Math.round(S.valeur*cours("silo")); dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")"); compter("vendus", S.charge); S.argent += gain; S.charge = 0; S.valeur = 0; viderCargo(); majHud(); sauver(); return;
   }
   if(Math.abs(tr.v) < 0.5) return;
   const idx = caseEn(tr.x - Math.sin(tr.cap)*4.2, tr.z - Math.cos(tr.cap)*4.2);
@@ -3942,7 +4036,7 @@ function moissonner(){
   const k = S.cases[idx];
   if(k.e === "pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){          // l'herbe à foin se fauche, elle ne se moissonne pas
     if(S.charge < capacite(S)){
-      S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(idx); compter("recoltes", 1); majHud();
+      S.cargo[k.c]++; S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(idx); compter("recoltes", 1); majHud();
       if(S.charge === capacite(S)) dire("🌾 Moissonneuse pleine ! Va la vider au silo, le cercle jaune.");
     } else dire("🌾 Moissonneuse pleine ! Va la vider au silo, le cercle jaune.");
   }
@@ -4261,7 +4355,7 @@ function brancher(lien){             // l'invité est relié au chef
 function entrerChezUnAmi(m){
   invite = true; reseau.moi = m.i; reseau.chef = nomPropre(m.chef); reseau.attente = []; reseau.seq = 0;
   if(tour) descendre();
-  S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = S.vie.map(() => 100); S.essence = S.essence.map(() => 100);      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
+  S.charge = 0; S.valeur = 0; viderCargo(); S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = S.vie.map(() => 100); S.essence = S.essence.map(() => 100);      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
   appliquerPhoto(m.s); toutRedessiner(); majAnimaux(); majEquipe();
   // chaque joueur a sa place dans la cour, pour ne pas arriver les uns sur les autres
   V[0].x = -5*m.i; V[0].z = 19; V[0].cap = 0; V[1].x = 86; V[1].z = 30 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
@@ -4417,10 +4511,10 @@ $("rZero").addEventListener("click", e => {
   if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); batirHangarFoin(); batirEnclos(); for(const k of ["poulailler", "porcherie", "outils"]) if(bati[k] && !S.bat[k]) bati[k].visible = false; majPetits(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); majQuete(); batirHangarFoin(); batirEnclos(); for(const k of ["poulailler", "porcherie", "outils"]) if(bati[k] && !S.bat[k]) bati[k].visible = false; majPetits(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
-toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
+toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); majQuete(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
 requestAnimationFrame(boucle);
 </script>
 </body>
