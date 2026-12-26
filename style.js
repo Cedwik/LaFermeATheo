@@ -73,7 +73,8 @@ function faireCarte(){
   const vu = new Uint8Array(L*H*4); o.rendu.readRenderTargetPixels(photo, 0, 0, L, H, vu);
   o.rendu.setRenderTarget(null); o.scene.background = fond; o.scene.overrideMaterial = ancienne; o.rendu.setClearColor(couleur, alpha); o.rendu.shadowMap.autoUpdate = ombres;
   caches.forEach(x => { x.visible = true; }); photo.dispose(); mPose.dispose();
-  const libre = (i, j) => i>=0 && j>=0 && i<L && j<H && vu[((H-1-j)*L+i)*4+3] === 0;        // la photo est à l'envers : la ligne du bas est le sud
+  const interdit = typeof o.sansHerbe === "function" ? o.sansHerbe : null;                // par exemple : les champs que l'on cultive
+  const libre = (i, j) => i>=0 && j>=0 && i<L && j<H && vu[((H-1-j)*L+i)*4+3] === 0 && !(interdit && interdit(x0 + (i+0.5)/L*q.width, z0 + (j+0.5)/H*q.height));        // la photo est à l'envers : la ligne du bas est le sud
   let total = 0;
   for(let j=0;j<H;j++) for(let i=0;i<L;i++){
     const ok = libre(i,j) && libre(i-1,j) && libre(i+1,j) && libre(i,j-1) && libre(i,j+1);     // on laisse une petite marge au bord des chemins

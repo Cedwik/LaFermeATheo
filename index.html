@@ -106,7 +106,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <div class="voile" id="plan"><div class="boite">
   <h2>🗺️ La carte</h2>
   <canvas id="planDessin" width="900" height="750" style="width:100%;border-radius:10px;display:block"></canvas>
-  <p class="aide">Le rond rouge, c'est toi. Les champs en pointillés arrivent bientôt.</p>
+  <p class="aide">Le rond rouge, c'est toi. Les champs bruns sont à toi ; ceux en pointillés sont à vendre, à l'agence des terrains.</p>
   <button class="fermer" data-fermer>Retour au champ</button>
 </div></div>
 <div class="voile" id="dodo"><div class="boite">
@@ -229,15 +229,36 @@ const CULTURES = {
   tournesol: { nom: "Tournesol", dessin: "🌻", graine: 6,  vente: 16, temps: 24, prix: 150, couleur: 0xffb300 },
   citrouille:{ nom: "Citrouille",dessin: "🎃", graine: 12, vente: 35, temps: 35, prix: 400, couleur: 0xf07a1a }
 };
-const COTE = 10;        // le champ fait COTE x COTE cases
-const CASE = 2.6;       // taille d'une case en mètres
-// Les champs : où ils sont sur la carte et combien ils coûtent
-const CHAMPS = [
-  { x: 0,   z: 0,   prix: 0 },
-  { x: -32, z: 0,   prix: 200 },
-  { x: 0,   z: -32, prix: 500 },
-  { x: -32, z: -32, prix: 1200 }
-];
+const GRANDE = !!(window.CARTE && Array.isArray(window.CARTE.champs) && window.CARTE.champs.length);   // vrai avec la grande carte (carte.js)
+const CASE = GRANDE ? 6.5 : 2.6;       // taille d'une case en mètres
+const GROS = GRANDE ? 6 : 1;           // une grande case demande 6 fois plus de graines et rapporte 6 fois plus qu'une petite
+// Les champs : leur contour sur la carte, leur prix, et leur sorte (B = bocage avec des haies, C = collines). Avec la grande carte, ils viennent de carte.js.
+const contourBon = c => c && Array.isArray(c.bord) && c.bord.length >= 3 && c.bord.length < 400 && c.bord.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0]) < 5000 && Math.abs(q[1]) < 5000);
+const CHAMPS = GRANDE ? window.CARTE.champs.filter(contourBon).slice(0, 60).map(c => ({ bord: c.bord, prix: Number.isFinite(c.prix) ? Math.max(0, Math.round(c.prix))*4 : 5000, sorte: c.type === "C" ? "C" : "B" }))
+  : [[0,0,0],[-32,0,200],[0,-32,500],[-32,-32,1200]].map(([x,z,prix]) => ({ bord: [[x-13,z-13],[x+13,z-13],[x+13,z+13],[x-13,z+13]], prix, sorte: "C" }));
+// Chaque champ est découpé en cases carrées, sur un quadrillage qui couvre tout le pays. Une case appartient au champ si son milieu est dedans.
+const caseX = [], caseZ = [], caseChamp = [], caseG = [], champCases = CHAMPS.map(() => []);
+const GRILLE = (() => {
+  const l = GRANDE ? window.CARTE.largeur : 520, h = GRANDE ? window.CARTE.hauteur : 400, g = { x0: GRANDE ? -l/2 : -300, z0: -h/2, nx: Math.ceil(l/CASE), nz: Math.ceil(h/CASE) };
+  g.de = new Int32Array(g.nx*g.nz).fill(-1);
+  CHAMPS.forEach((ch, f) => {
+    const xs = ch.bord.map(q => q[0]), zs = ch.bord.map(q => q[1]); let sx = 0, sz = 0;
+    const i0 = Math.max(0, Math.floor((Math.min(...xs)-g.x0)/CASE)), i1 = Math.min(g.nx-1, Math.floor((Math.max(...xs)-g.x0)/CASE)), j0 = Math.max(0, Math.floor((Math.min(...zs)-g.z0)/CASE)), j1 = Math.min(g.nz-1, Math.floor((Math.max(...zs)-g.z0)/CASE));
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
+      const x = g.x0 + (i+0.5)*CASE, z = g.z0 + (j+0.5)*CASE, k = j*g.nx + i;
+      if(g.de[k] >= 0 || !dansForme(ch.bord, x, z)) continue;
+      g.de[k] = caseX.length; champCases[f].push(caseX.length); caseX.push(x); caseZ.push(z); caseChamp.push(f); caseG.push(k); sx += x; sz += z;
+    }
+    const n = champCases[f].length || 1; ch.x = sx/n; ch.z = sz/n;                       // le milieu du champ
+    ch.entree = ch.bord.reduce((m, q) => Math.hypot(q[0]-10, q[1]-30) < Math.hypot(m[0]-10, m[1]-30) ? q : m);      // le coin du champ le plus proche de la ferme
+  });
+  return g;
+})();
+const NB_CASES = caseX.length, SIGNATURE = CASE + "x" + NB_CASES;      // si la carte change, les anciennes cases ne sont plus valables
+function caseEn(x, z){           // le numéro de la case qui se trouve à cet endroit, ou -1 s'il n'y a pas de champ
+  const i = Math.floor((x-GRILLE.x0)/CASE), j = Math.floor((z-GRILLE.z0)/CASE);
+  return i < 0 || j < 0 || i >= GRILLE.nx || j >= GRILLE.nz ? -1 : GRILLE.de[j*GRILLE.nx + i];
+}
 const PRIX_BOIS = 10;       // pièces par tronc vendu à la scierie
 const PLACE_CAMION = 20;     // troncs que le camion peut porter sur son plateau
 const PLACE_BOIS = 10;      // troncs que l'abatteuse peut porter
@@ -265,7 +286,6 @@ const RESERVE = 5;          // lait ou laine que chaque animal peut garder en at
 
 const CLE = "ferme-theo-3d-v1";
 const $ = id => document.getElementById(id);
-const DEMI = COTE*CASE/2, PAR_CHAMP = COTE*COTE;
 
 function etatNeuf(){
   return {
@@ -273,7 +293,7 @@ function etatNeuf(){
     argent: REGLAGES_DEPART.argent,
     cultures: ["ble"], graine: "ble",
     nivRemorque: 0, charge: 0, valeur: 0,
-    cases: Array.from({length: PAR_CHAMP*CHAMPS.length}, () => ({e:"herbe", c:"", t:0})),
+    cases: Array.from({length: NB_CASES}, () => ({e:"herbe", c:"", t:0})), grille: SIGNATURE,
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, paille: 0, foin: 0, nourris: 0,
@@ -286,7 +306,7 @@ function etatNeuf(){
     dessin: ""
   };
 }
-function capacite(s){ return 15 + 15*s.nivRemorque; }
+function capacite(s){ return (15 + 15*s.nivRemorque)*(GRANDE ? 4 : 1); }       // sur la grande carte, la remorque porte quatre fois plus
 // Vérifie tout ce qui vient de la sauvegarde avant de s'en servir
 function charger(){
   const s = etatNeuf();
@@ -311,19 +331,23 @@ function charger(){
     s.nivRemorque = Math.floor(num(d.nivRemorque,0,5,0));
     s.charge = Math.floor(num(d.charge,0,capacite(s),0));
     s.valeur = Math.floor(num(d.valeur,0,1e7,0));
-    if(Array.isArray(d.champs)) s.champs = CHAMPS.map((c,i) => i===0 || d.champs[i]===true);
+    const memeCarte = d.grille === SIGNATURE;            // la sauvegarde vient-elle de cette carte ? Sinon on garde l'argent et les achats, mais les champs repartent à zéro
+    if(Array.isArray(d.champs)){
+      if(memeCarte) s.champs = CHAMPS.map((c,i) => i===0 || d.champs[i]===true);
+      else { const combien = Math.max(1, d.champs.filter(v => v===true).length); s.champs = CHAMPS.map((c,i) => i < combien); }      // autant de champs qu'avant, les plus proches de la ferme
+    }
     s.bois = Math.floor(num(d.bois,0,PLACE_BOIS,0)); s.camion = Math.floor(num(d.camion,0,PLACE_CAMION,0));
     s.jour = Math.floor(num(d.jour,1,1e6,1)); s.heure = num(d.heure,0,0.9999,s.heure);
-    if(d.ouvriers && typeof d.ouvriers==="object"){ if(Array.isArray(d.ouvriers.champs)) s.ouvriers.champs = CHAMPS.map((c,i) => d.ouvriers.champs[i]===true); s.ouvriers.foret = d.ouvriers.foret===true; }
+    if(d.ouvriers && typeof d.ouvriers==="object"){ if(Array.isArray(d.ouvriers.champs) && memeCarte) s.ouvriers.champs = CHAMPS.map((c,i) => d.ouvriers.champs[i]===true); s.ouvriers.foret = d.ouvriers.foret===true; }
     s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
-    if(Array.isArray(d.ballots)) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<70 && Math.abs(b.z)<70).map(b => ({x:b.x, z:b.z}));
+    if(Array.isArray(d.ballots) && memeCarte) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<700 && Math.abs(b.z)<700).map(b => ({x:b.x, z:b.z}));
     for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
     if(d.betail && typeof d.betail==="object"){ s.betail.vache = Math.floor(num(d.betail.vache,0,PLACE_BETAILLERE,0)); s.betail.mouton = Math.floor(num(d.betail.mouton,0,PLACE_BETAILLERE-s.betail.vache,0)); }
     if(Array.isArray(d.essence)) s.essence = [num(d.essence[0],0,100,100), num(d.essence[1],0,100,100)];
     if(Array.isArray(d.vie)) s.vie = [Math.round(num(d.vie[0],0,100,100)), Math.round(num(d.vie[1],0,100,100))];
     if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 400).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
-    if(Array.isArray(d.cases) && d.cases.length<=s.cases.length){
+    if(Array.isArray(d.cases) && d.cases.length<=s.cases.length && memeCarte){
       d.cases.forEach((c,i)=>{
         if(!c || !["herbe","labour","pousse","paille"].includes(c.e)) return;
         if(c.e==="pousse" && !Object.prototype.hasOwnProperty.call(CULTURES,c.c)) return;
@@ -612,8 +636,8 @@ if(CARTE){        // au-delà de la carte, une grande prairie plate tout autour,
   if(L_NORD){ const nord = new THREE.Mesh(ruban(L_NORD, 6, 0.045, 8), mRoute); nord.receiveShadow = true; scene.add(nord); }          // la petite route du hameau
   if(CARTE){                                                                                                                         // la rivière, le lac et le pont de pierre
     const mEau = new THREE.MeshLambertMaterial({ color: 0x4aa3df, side: THREE.DoubleSide });
-    scene.add(new THREE.Mesh(ruban(L_RIVIERE, 17, -0.55, 8), mEau));
-    const f = new THREE.Shape(CARTE.lac.map(q => new THREE.Vector2(q[0], q[1]))), lac = new THREE.Mesh(new THREE.ShapeGeometry(f), mEau);
+    scene.add(new THREE.Mesh(ruban(L_RIVIERE, 34, -0.55, 8), mEau));          // plus large que le lit : l'eau entre dans les berges, elle ne flotte pas
+    const f = new THREE.Shape((CARTE.lac_eau || CARTE.lac).map(q => new THREE.Vector2(q[0], q[1]))), lac = new THREE.Mesh(new THREE.ShapeGeometry(f), mEau);
     lac.rotation.x = Math.PI/2; lac.position.y = -0.54; scene.add(lac);
     const g = new THREE.Group(), mPierre = new THREE.MeshLambertMaterial({ color: 0x9a948a }), mArche = new THREE.MeshLambertMaterial({ color: 0x3d3a36 }), l = PONT.long - 8;
     const boite = (lx, ly, lz, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); };
@@ -624,15 +648,13 @@ if(CARTE){        // au-delà de la carte, une grande prairie plate tout autour,
   const chemin = new THREE.Mesh(new THREE.PlaneGeometry(6, 21), matiere(DESSIN ? "#b4704a" : "#cdb98a", 5));
   chemin.rotation.x = -Math.PI/2; chemin.position.set(-18.5, 0.03, 44.5); chemin.receiveShadow = true; scene.add(chemin);
 }
-const cour = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE+18, 22), matiere(DESSIN ? "#b4704a" : "#cdb98a", 8));
-cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,DEMI+12); cour.receiveShadow = true; scene.add(cour);
+const cour = new THREE.Mesh(new THREE.PlaneGeometry(44, 22), matiere(DESSIN ? "#b4704a" : "#cdb98a", 8));
+cour.rotation.x = -Math.PI/2; cour.position.set(0,0.02,25); cour.receiveShadow = true; scene.add(cour);
 
 // les cases du champ
 const mHerbe = [matiere(DESSIN ? "#5aa33b" : "#62b142", 1), matiere(DESSIN ? "#549c37" : "#5cab3d", 1)], mLabour = matiere(DESSIN ? "#8f4c2c" : "#7b5433", 1, true);
 const mChaume = matiere("#d9c56b", 1, true);
 const mSeme = matiere(DESSIN ? "#6b3320" : "#5a3a20", 1, true);     // la terre semée, plus foncée que la terre labourée   // la paille qui reste après la récolte
-const gCase = new THREE.BoxGeometry(CASE, 0.2, CASE);
-const mailles = [], plantes = [];
 const pancartes = [];
 function texte(lignes){
   const c = document.createElement("canvas"); c.width = 256; c.height = 128;
@@ -648,61 +670,149 @@ function reecrire(m, lignes){     // change ce qui est écrit sur un panneau dé
   x.fillStyle = "#33291c"; lignes.forEach((l,i) => x.fillText(l, 128, 128*(i+1)/(lignes.length+1), 232));
   m.map.needsUpdate = true;
 }
+// le sol des champs : c'est le sol du pays lui-même qui change de dessin, case par case (herbe, terre labourée, terre semée, chaume).
+// La « carte des cultures », plus bas, lui dit quoi montrer à chaque endroit.
+const LambertDoux = (window.STYLE && STYLE.Lambert) || THREE.MeshLambertMaterial;       // des ombres douces, même avec le style dessin animé
+const atlas = document.createElement("canvas"); atlas.width = 1024; atlas.height = 256;
+[mHerbe[0], mLabour, mSeme, mChaume].forEach((m, n) => atlas.getContext("2d").drawImage(m.map.image, n*256, 0, 256, 256));
+const texAtlas = new THREE.CanvasTexture(atlas); texAtlas.generateMipmaps = false; texAtlas.minFilter = THREE.LinearFilter;
+// la pancarte « à vendre » des champs pas encore achetés, plantée au coin le plus proche de la ferme
 CHAMPS.forEach((ch, f) => {
-  for(let j=0;j<COTE;j++) for(let i=0;i<COTE;i++){
-    const m = new THREE.Mesh(gCase, mHerbe[(i+j)%2]);
-    m.position.set(ch.x-DEMI+CASE*(i+0.5), 0, ch.z-DEMI+CASE*(j+0.5));
-    m.receiveShadow = true; scene.add(m); mailles.push(m); plantes.push(null);
-  }
-  // la pancarte « à vendre » des champs pas encore achetés
-  const g = new THREE.Group(); g.position.set(ch.x, 0, ch.z); scene.add(g); pancartes.push(g);
-  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(COTE*CASE, COTE*CASE), new THREE.MeshLambertMaterial({ color: 0x9aa86a }));
-  terrain.rotation.x = -Math.PI/2; terrain.position.y = 0.03; terrain.receiveShadow = true; g.add(terrain);
+  const g = new THREE.Group(), e = ch.entree, n = Math.hypot(ch.x-e[0], ch.z-e[1]) || 1, x = e[0] + (ch.x-e[0])/n*4, z = e[1] + (ch.z-e[1])/n*4;
+  g.position.set(x, relief(x, z), z); g.rotation.y = Math.atan2(e[0]-ch.x, e[1]-ch.z); scene.add(g); pancartes.push(g);
   if(ch.prix > 0){
-    const mt = texte(["À VENDRE", ch.prix + " pièces"]);
-    for(const [dx,dz,ry] of [[DEMI-2,0,Math.PI/2],[0,DEMI-2,0]]){
-      const p = new THREE.Group(); p.position.set(dx,0,dz); p.rotation.y = ry; g.add(p);
-      bloc(0.3,3,0.3, mat(0x7a5230), 0,1.5,0, p);
-      const a = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a.position.set(0,3.6,0.2); p.add(a);     // devant le poteau, pas dedans
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); b.position.set(0,3.6,-0.2); b.rotation.y = Math.PI; p.add(b);
-    }
+    const mt = texte(["CHAMP n°" + (f+1), "à vendre", ch.prix + " pièces"]);
+    bloc(0.3,3,0.3, mat(0x7a5230), 0,1.5,0, g);
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a.position.set(0,3.6,0.2); g.add(a);     // devant le poteau, pas dedans
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); b.position.set(0,3.6,-0.2); b.rotation.y = Math.PI; g.add(b);
   }
 });
+// un panneau au bord de la cour, qui montre où sont les champs
+if(GRANDE){
+  const g = new THREE.Group(), ch = CHAMPS[0]; g.position.set(-26, 0, 8); g.rotation.y = Math.atan2(-26-ch.entree[0], 8-ch.entree[1]); scene.add(g);
+  bloc(0.3,3,0.3, mat(0x7a5230), 0,1.5,0, g);
+  const mt = texte(["TES CHAMPS", "tout droit ↑", "🗺️ regarde la carte"]), a2 = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), mt); a2.position.set(0,3.6,0.2); g.add(a2);
+  ronds.push({ x: -26, z: 8, r: 0.4 });
+}
+// les haies du bocage : de petits buissons tout autour des champs « B », avec une ouverture au coin d'entrée
+if(GRANDE){
+  const places = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), haut = new THREE.Vector3(0, 1, 0); let graine = 77;
+  const hasard = () => { graine = (graine*1664525 + 1013904223) >>> 0; return graine/4294967296; };
+  CHAMPS.forEach(ch => {
+    if(ch.sorte !== "B") return;
+    ch.bord.forEach((a, i) => {
+      const b = ch.bord[(i+1)%ch.bord.length], l = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.max(1, Math.round(l/2.3));
+      for(let k=0;k<n;k++){
+        const x = a[0] + (b[0]-a[0])*k/n, z = a[1] + (b[1]-a[1])*k/n, t = 0.85 + hasard()*0.5;
+        if(Math.hypot(x-ch.entree[0], z-ch.entree[1]) < 7) continue;
+        m4.compose(new THREE.Vector3(x, relief(x, z) + 0.55*t, z), q4.setFromAxisAngle(haut, hasard()*6.283), new THREE.Vector3(1.25*t, 0.95*t, 1.25*t)); places.push(m4.clone());
+      }
+    });
+  });
+  const haies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat(0x3f7f36), places.length);
+  places.forEach((m, i) => haies.setMatrixAt(i, m)); haies.castShadow = true; haies.frustumCulled = false; haies.name = "haies"; scene.add(haies);
+}
 
-// les plantes
-const mTige = mat(0x3f9a3a);
-const gTige = new THREE.BoxGeometry(0.12, 1, 0.12);
-const gTetes = {
-  ble: new THREE.BoxGeometry(0.2, 0.45, 0.2),
-  mais: new THREE.CylinderGeometry(0.13, 0.13, 0.5, 6),
-  tournesol: new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10),
-  citrouille: new THREE.SphereGeometry(0.55, 10, 8)
-};
-const mTetes = {}; for(const k in CULTURES) mTetes[k] = mat(CULTURES[k].couleur);
-const hauteur = { ble: 1.0, mais: 1.7, tournesol: 1.9, citrouille: 0.35 };
-function planter(idx){
-  const k = S.cases[idx], g = new THREE.Group(), tetes = new THREE.Group();
-  const places = k.c==="citrouille" ? [[0,0]] : [[-0.7,-0.7],[0.7,-0.6],[0,0],[-0.6,0.7],[0.7,0.7]];
-  for(const [x,z] of places){
-    const t = new THREE.Mesh(gTige, mTige); t.scale.y = hauteur[k.c]; t.position.set(x, hauteur[k.c]/2, z); g.add(t);
-    const h = new THREE.Mesh(gTetes[k.c], mTetes[k.c]);
-    h.position.set(x, k.c==="citrouille" ? 0.4 : hauteur[k.c]+0.15, z);
-    if(k.c==="tournesol") h.rotation.x = Math.PI/2.4;
-    if(k.c==="citrouille") h.scale.y = 0.75;
-    tetes.add(h);
+// les plantes : on ne dessine que celles qui sont près du joueur. La même petite plante (une tige et une tête) est recopiée des milliers de fois,
+// et c'est « la carte des cultures » (une image, un point par case) qui dit à chacune ce qu'elle doit montrer : quelle culture, et où en est la pousse.
+const ID_CULTURE = {}; Object.keys(CULTURES).forEach((k, n) => { ID_CULTURE[k] = n+1; });
+const hauteur = { ble: 1.0, mais: 1.7, tournesol: 1.9, citrouille: 0.35 }, grosseur = { ble: 0.9, mais: 1.1, tournesol: 1.8, citrouille: 3.4 };
+const etatImage = new Uint8Array(GRILLE.nx*GRILLE.nz*4), texEtat = new THREE.DataTexture(etatImage, GRILLE.nx, GRILLE.nz, THREE.RGBAFormat);
+texEtat.minFilter = texEtat.magFilter = THREE.NearestFilter; texEtat.generateMipmaps = false; texEtat.needsUpdate = true;
+// la hauteur du sol, rangée elle aussi dans une image, pour que les plantes se posent sur les collines
+const HX = GRILLE.nx*2, HZ = GRILLE.nz*2, hautImage = new Uint8Array(HX*HZ*4);
+for(let j=0;j<HZ;j++) for(let i=0;i<HX;i++){
+  const v = Math.max(0, Math.min(65535, Math.round((relief(GRILLE.x0 + (i+0.5)*CASE/2, GRILLE.z0 + (j+0.5)*CASE/2) + 16)/48*65535))), k = (j*HX+i)*4;
+  hautImage[k] = v >> 8; hautImage[k+1] = v & 255; hautImage[k+3] = 255;
+}
+const texHaut = new THREE.DataTexture(hautImage, HX, HZ, THREE.RGBAFormat); texHaut.minFilter = texHaut.magFilter = THREE.NearestFilter; texHaut.generateMipmaps = false; texHaut.needsUpdate = true;
+const PLANTES = (window.STYLE && STYLE.appareil === "telephone") ? { nombre: 4000, rayon: 20 } : { nombre: 10000, rayon: 30 };       // moins de plantes sur téléphone
+let cultures = null, culturesProg = null;
+{
+  const pos = [], nor = [], tete = [], col = [];
+  for(const [g, estTete] of [[new THREE.BoxGeometry(0.1, 1, 0.1).translate(0, 0.5, 0), 0], [new THREE.BoxGeometry(0.26, 0.26, 0.26).translate(0, 1.13, 0), 1]]){
+    const h = g.toNonIndexed(), p = h.attributes.position, n = h.attributes.normal;
+    for(let i=0;i<p.count;i++){ pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); tete.push(estTete); col.push(1, 1, 1); }
   }
-  g.add(tetes); g.userData.tetes = tetes;
-  g.position.copy(mailles[idx].position); g.position.y = 0.1;
-  scene.add(g); plantes[idx] = g;
+  const g = new THREE.InstancedBufferGeometry(), T = PLANTES.rayon*2, brin = new Float32Array(PLANTES.nombre*4); let graine = 4242;
+  const hasard = () => { graine = (graine*1664525 + 1013904223) >>> 0; return graine/4294967296; };
+  for(let k=0;k<PLANTES.nombre;k++){ brin[k*4] = hasard()*T; brin[k*4+1] = hasard()*T; brin[k*4+2] = hasard()*6.283; brin[k*4+3] = 0.82 + hasard()*0.36; }
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("aTete", new THREE.Float32BufferAttribute(tete, 1)); g.setAttribute("aBrin", new THREE.InstancedBufferAttribute(brin, 4)); g.instanceCount = PLANTES.nombre;
+  const m = new LambertDoux({ vertexColors: true }), cles = Object.keys(CULTURES);
+  m.onBeforeCompile = prog => {
+    Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: PLANTES.rayon }, uTemps: { value: 0 }, uEtat: { value: texEtat }, uHaut: { value: texHaut },
+      uGrille: { value: new THREE.Vector4(GRILLE.x0, GRILLE.z0, 1/(GRILLE.nx*CASE), 1/(GRILLE.nz*CASE)) }, uHdim: { value: new THREE.Vector2(HX, HZ) },
+      uH: { value: [0].concat(cles.map(k => hauteur[k] || 1)) }, uT: { value: [1].concat(cles.map(k => grosseur[k] || 1)) }, uC: { value: [new THREE.Color(0)].concat(cles.map(k => new THREE.Color(CULTURES[k].couleur))) } });
+    const N = cles.length + 1;
+    prog.vertexShader = [
+      "attribute vec4 aBrin; attribute float aTete; uniform vec2 uCentre, uHdim; uniform float uTuile, uRayon, uTemps; uniform highp sampler2D uEtat, uHaut; uniform vec4 uGrille;",
+      "uniform float uH[" + N + "], uT[" + N + "]; uniform vec3 uC[" + N + "];",
+      "float lireH(vec2 q){ vec4 c = texture2D(uHaut, (q + 0.5) / uHdim); return (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * 48.0 - 16.0; }",
+      "float solH(vec2 p){ vec2 g = (p - uGrille.xy) * uGrille.zw * uHdim - 0.5, i = floor(g), f = g - i;",
+      "  return mix(mix(lireH(i), lireH(i + vec2(1.0, 0.0)), f.x), mix(lireH(i + vec2(0.0, 1.0)), lireH(i + vec2(1.0, 1.0)), f.x), f.y); }", ""].join("\n") + prog.vertexShader
+      .replace("#include <color_vertex>", [
+        "#include <color_vertex>",
+        "vec2 pC = mod(aBrin.xy - uCentre + 0.5 * uTuile, uTuile) - 0.5 * uTuile + uCentre;",                 // la plante se replace toute seule autour du joueur
+        "vec4 eC = texture2D(uEtat, (pC - uGrille.xy) * uGrille.zw);",                                         // ce que dit la carte des cultures à cet endroit
+        "int idC = int(eC.r * 255.0 + 0.5); float grC = eC.g, murC = step(0.995, grC);",
+        "vColor.xyz = aTete > 0.5 ? mix(vec3(0.45, 0.66, 0.26), uC[idC], murC) : mix(vec3(0.30, 0.62, 0.24), vec3(0.66, 0.62, 0.26), murC * 0.6);"].join("\n"))
+      .replace("#include <begin_vertex>", [
+        "float visC = (idC > 0 ? 1.0 : 0.0) * (1.0 - smoothstep(uRayon * 0.8, uRayon, distance(pC, uCentre)));",
+        "float sC = sin(aBrin.z), kC = cos(aBrin.z);",
+        "vec3 lC = position; if(aTete > 0.5){ lC.xz *= uT[idC]; lC.y = (lC.y - 1.0) * uT[idC] + 1.0; }",
+        "lC = vec3(lC.x * kC - lC.z * sC, lC.y, lC.x * sC + lC.z * kC);",
+        "lC.y *= uH[idC] * (0.12 + 0.88 * grC) * aBrin.w; lC.xz *= 0.55 + 0.45 * grC;",
+        "lC.x += sin(uTemps * 1.6 + pC.x * 0.3 + pC.y * 0.2) * 0.06 * lC.y;",                                  // le vent
+        "vec3 transformed = vec3(pC.x + lC.x * visC, solH(pC) + 0.12 + lC.y * visC, pC.y + lC.z * visC);"].join("\n"));
+    culturesProg = prog;
+  };
+  cultures = new THREE.Mesh(g, m); cultures.frustumCulled = false; cultures.receiveShadow = true; cultures.layers.set(3); cultures.name = "cultures"; scene.add(cultures);
 }
-function majCase(idx){
-  const k = S.cases[idx], loc = idx%PAR_CHAMP, i = loc%COTE, j = Math.floor(loc/COTE);
-  mailles[idx].visible = S.champs[Math.floor(idx/PAR_CHAMP)];
-  mailles[idx].material = k.e==="herbe" ? mHerbe[(i+j)%2] : k.e==="paille" ? mChaume : k.e==="pousse" ? mSeme : mLabour;
-  if(k.e==="pousse" && !plantes[idx]) planter(idx);
-  if(k.e!=="pousse" && plantes[idx]){ scene.remove(plantes[idx]); plantes[idx] = null; }
+// le sol lit la carte des cultures : là où il y a un champ, il se dessine avec le carreau qui convient
+sol.material.onBeforeCompile = prog => {
+  const cles = Object.keys(CULTURES), N = cles.length + 1;
+  Object.assign(prog.uniforms, { uEtat: { value: texEtat }, uAtlas: { value: texAtlas }, uGrille: { value: new THREE.Vector4(GRILLE.x0, GRILLE.z0, 1/(GRILLE.nx*CASE), 1/(GRILLE.nz*CASE)) },
+    uNb: { value: new THREE.Vector2(GRILLE.nx, GRILLE.nz) }, uC: { value: [new THREE.Color(0)].concat(cles.map(k => new THREE.Color(CULTURES[k].couleur))) } });
+  prog.vertexShader = "varying highp vec2 vMonde;\n" + prog.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xz;");
+  prog.fragmentShader = "varying highp vec2 vMonde; uniform highp sampler2D uEtat; uniform sampler2D uAtlas; uniform highp vec4 uGrille; uniform highp vec2 uNb; uniform vec3 uC[" + N + "];\n" + prog.fragmentShader.replace("#include <map_fragment>", [
+    "#include <map_fragment>",
+    "{ highp vec2 gS = (vMonde - uGrille.xy) * uGrille.zw; vec4 eS = texture2D(uEtat, gS); float tS = floor(eS.b * 255.0 + 0.5);",
+    "  if(tS > 4.5) diffuseColor.rgb *= vec3(1.16, 1.12, 0.74);",                                     // un champ à vendre : un pré plus pâle
+    "  else if(tS > 0.5){ highp vec2 cS = fract(gS * uNb); vec3 aS = texture2D(uAtlas, vec2((tS - 1.0 + 0.03 + cS.x * 0.94) / 4.0, 0.03 + cS.y * 0.94)).rgb;",
+    "    int idS = int(eS.r * 255.0 + 0.5); if(idS > 0) aS = mix(aS, aS * uC[idS] * 1.5, 0.15 + 0.5 * eS.g);",   // de loin, on voit la couleur de la culture
+    "    if(tS < 1.5) aS *= 0.94 + 0.06 * eS.a;",                                                    // l'herbe d'un champ : un léger damier
+    "    diffuseColor.rgb = aS; } }"].join("\n"));
+};
+sol.material.needsUpdate = true;
+let champsSales = true, horlogeChamps = 0;
+function majCase(idx){        // note dans la carte des cultures ce que montre cette case : son carreau de sol, sa culture, où en est la pousse
+  const k = S.cases[idx], a = S.champs[caseChamp[idx]], g = caseG[idx], mur = k.e === "pousse" ? Math.min(1, k.t / CULTURES[k.c].temps) : 0;
+  etatImage[g*4] = a && k.e === "pousse" ? ID_CULTURE[k.c] : 0; etatImage[g*4+1] = Math.round(mur*255);
+  etatImage[g*4+2] = !a ? 5 : k.e === "herbe" ? 1 : k.e === "labour" ? 2 : k.e === "pousse" ? 3 : 4;        // 1 herbe, 2 labour, 3 semé, 4 chaume, 5 à vendre
+  etatImage[g*4+3] = ((g % GRILLE.nx) + Math.floor(g / GRILLE.nx)) % 2 ? 255 : 0;
+  champsSales = true;
 }
-function toutRedessiner(){ pancartes.forEach((g,f) => { g.visible = !S.champs[f]; }); for(let i=0;i<S.cases.length;i++){ if(plantes[i]){ scene.remove(plantes[i]); plantes[i]=null; } majCase(i); } }
+function rafraichirChamps(dt){        // à chaque image : les plantes suivent le joueur ; deux fois par seconde, celles qui poussent grandissent
+  horlogeChamps += dt;
+  if(horlogeChamps > 0.5){
+    horlogeChamps = 0; let pousses = 0;
+    for(let i=0;i<NB_CASES;i++) if(S.cases[i].e === "pousse"){ pousses++; if(etatImage[caseG[i]*4+1] < 255) majCase(i); }
+    cultures.visible = pousses > 0;                 // rien ne pousse nulle part : inutile de dessiner les plantes
+  }
+  if(champsSales){ champsSales = false; texEtat.needsUpdate = true; }
+  if(culturesProg){
+    const d = new THREE.Vector3(); camera.getWorldDirection(d); let l = PLANTES.rayon*0.75; if(d.y < -0.05) l = Math.min(l, camera.position.y / -d.y);
+    const n = Math.hypot(d.x, d.z) || 1, f = Math.min(1, n*1.2);
+    culturesProg.uniforms.uCentre.value.set(camera.position.x + d.x/n*l*f, camera.position.z + d.z/n*l*f); culturesProg.uniforms.uTemps.value += dt;
+  }
+}
+let champsVus = "";
+function toutRedessiner(){
+  pancartes.forEach((g,f) => { g.visible = !S.champs[f]; }); for(let i=0;i<S.cases.length;i++) majCase(i);
+  if(champsVus && champsVus !== S.champs.join() && window.STYLE && STYLE.pret) STYLE.refaireCarte();       // un champ acheté : l'herbe en brins n'y pousse plus
+  champsVus = S.champs.join();
+}
 
 // la grange, le silo, les arbres
 const mPanneau = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -1220,7 +1330,7 @@ const fumees = [tracteur, abatteuse].map((g, n) => { const f = new THREE.Group()
   for(let k=0;k<4;k++){ const b = new THREE.Mesh(gBoule, m); b.scale.setScalar(0.3); f.add(b); } g.add(f); return f; });
 function fumer(dt){ fumees.forEach((f, n) => { f.visible = S.vie[n] < 30; if(!f.visible) return; f.userData.t = (f.userData.t || 0) + dt; f.children.forEach((b, k) => { const p = (f.userData.t*0.7 + k/4) % 1; b.position.set(Math.sin(k*2.1)*0.25*p, p*2.2, 0.3*p); b.scale.setScalar(0.22 + 0.4*p); }); }); }
 const V = [
-  { x: 0,  z: DEMI+6, cap: 0,          v: 0, g: tracteur,  roues: roues },
+  { x: 0,  z: 19, cap: 0,          v: 0, g: tracteur,  roues: roues },
   { x: 49, z: 31, cap: Math.PI/2, v: 0, g: abatteuse, roues: rouesA }     // garée le long du hangar à foin, le nez vers la ferme
 ];
 abatteuse.position.set(V[1].x, 0, V[1].z); abatteuse.rotation.y = V[1].cap;
@@ -2006,12 +2116,7 @@ function visiterFoin(){
 const VITESSE_OUVRIER = 7, PLACE_BUCHERON = 8, TEMPS_COUPE = 4;   // mètres par seconde, troncs portés, secondes pour couper un arbre
 const equipe = [], greve = {};                 // greve["champ0"] = true : pas payé ce matin, il ne travaille pas
 // le chemin de chaque champ jusqu'au silo, par les allées, pour ne pas rouler dans les autres champs
-const VERS_SILO = [
-  [[0,15.5],[13,16.5],[16.5,14]],
-  [[-32,15.5],[13,16],[16.5,14]],
-  [[0,-16],[15.5,-16],[15.5,9],[16.5,12]],
-  [[-32,-16],[15.5,-16],[15.5,9],[16.5,12]]
-];
+const VERS_SILO = CHAMPS.map(() => [[16.5, 14]]);        // où l'ouvrier du champ va vendre : au pied du silo
 const mOuvrier = new THREE.MeshLambertMaterial({ color: 0xffffff });
 if(MODELE){    // le tracteur des ouvriers : le même modèle, repeint en bleu
   const toile = document.createElement("canvas"); toile.width = toile.height = 512;
@@ -2073,21 +2178,24 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
 }
 function trajet(o, points, fin){ o.chemin = points.map(p => ({ x: p[0], z: p[1] })); if(fin) o.chemin[o.chemin.length-1].fin = fin; }
 function deciderChamp(o){
-  const f = o.poste.f, ch = CHAMPS[f], base = f*PAR_CHAMP;
+  const f = o.poste.f, liste = champCases[f];
   if(o.valeur > 0){ o.etat = "vente"; trajet(o, VERS_SILO[f].concat(VERS_SILO[f].slice(0, -1).reverse()), null); o.chemin[VERS_SILO[f].length-1].fin = "vendre"; return; }
   let murs_ = 0, pousse = 0, laboure = 0, herbe = 0;
-  for(let n=0;n<PAR_CHAMP;n++){ const k = S.cases[base+n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
+  for(const n of liste){ const k = S.cases[n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
   let action = null;
   if(murs_ > 0 && pousse === 0) action = "recolte";
-  else if(laboure > 0 && S.argent >= CULTURES[S.graine].graine) action = "semis";
+  else if(laboure > 0 && S.argent >= CULTURES[S.graine].graine*GROS) action = "semis";
   else if(herbe > 0) action = "labour";
   if(!action){ o.etat = "repos"; o.attente = 2; return; }
   o.etat = action; o.chemin = [];
-  for(let j=0;j<COTE;j++) for(let q=0;q<COTE;q++){        // on parcourt le champ en serpentin, ligne après ligne
-    const i = j%2 ? COTE-1-q : q, idx = base + j*COTE + i, k = S.cases[idx];
-    const utile = action==="recolte" ? (k.e==="pousse" && k.t >= CULTURES[k.c].temps) : action==="semis" ? k.e==="labour" : (k.e==="herbe" || k.e==="paille");
-    if(utile) o.chemin.push({ x: ch.x-DEMI+CASE*(i+0.5), z: ch.z-DEMI+CASE*(j+0.5), fin: action, idx });
-  }
+  let rang = [], sens = false;                              // on parcourt le champ en serpentin, rangée après rangée
+  const poser = () => { if(sens) rang.reverse(); sens = !sens; for(const idx of rang) o.chemin.push({ x: caseX[idx], z: caseZ[idx], fin: action, idx }); rang = []; };
+  liste.forEach((idx, n) => {
+    if(n && caseZ[idx] !== caseZ[liste[n-1]]) poser();
+    const k = S.cases[idx], utile = action==="recolte" ? (k.e==="pousse" && k.t >= CULTURES[k.c].temps) : action==="semis" ? k.e==="labour" : (k.e==="herbe" || k.e==="paille");
+    if(utile) rang.push(idx);
+  });
+  poser();
 }
 function deciderForet(o){
   if(o.bois >= PLACE_BUCHERON || (o.bois > 0 && !foret.some(a => a.age >= 1))){ o.etat = "vente"; trajet(o, [[SCIERIE.x-3, SCIERIE.z-1]], "vendreBois"); return; }
@@ -2106,10 +2214,10 @@ function arrivee(o, p){
     if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
     else if(p.fin === "semis" && k.e==="labour"){
       const c = CULTURES[S.graine];
-      if(S.argent >= c.graine){ S.argent -= c.graine; k.e = "pousse"; k.c = S.graine; k.t = 0; majCase(p.idx); majHud(); }
+      if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = S.graine; k.t = 0; majCase(p.idx); majHud(); }
       else { o.chemin = []; o.attente = 4; }                       // plus d'argent pour les graines : il attend
     }
-    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){ o.valeur += CULTURES[k.c].vente; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }
+    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){ o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }
   }
 }
 function travaillerEquipe(dt){
@@ -2179,7 +2287,7 @@ const ballotsVus = [];
 function majBallots(){       // dessine les ballots posés dans les champs et ceux de la remorque
   while(ballotsVus.length) scene.remove(ballotsVus.pop());
   for(const b of S.ballots){
-    const m = new THREE.Mesh(gBallot, mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, 0.72, b.z); m.castShadow = true;
+    const m = new THREE.Mesh(gBallot, mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, relief(b.x, b.z) + 0.72, b.z); m.castShadow = true;
     scene.add(m); ballotsVus.push(m);
   }
   for(const g of [OUTILS.remorque.attele, OUTILS.remorque.range]) g.userData.balles.forEach((m,n) => { m.visible = n < S.remorque; });
@@ -2277,12 +2385,8 @@ function travailler(){
       S.ballots.splice(n,1); S.remorque++; majBallots(); majHud(); dire("Ballot chargé ! 🟡");
     }
   }
-  let idx = -1;
-  CHAMPS.forEach((ch, f) => {
-    const i = Math.floor((ox-ch.x+DEMI)/CASE), j = Math.floor((oz-ch.z+DEMI)/CASE);
-    if(S.champs[f] && i>=0 && j>=0 && i<COTE && j<COTE) idx = f*PAR_CHAMP + j*COTE + i;
-  });
-  if(idx<0) return;
+  const idx = caseEn(ox, oz);                               // la case qui se trouve sous l'outil
+  if(idx < 0 || !S.champs[caseChamp[idx]]) return;
   const k = S.cases[idx];
   if(outil==="labour" && (k.e==="herbe" || k.e==="paille")){ k.e="labour"; majCase(idx); }
   else if(outil==="presse" && k.e==="paille"){
@@ -2290,17 +2394,17 @@ function travailler(){
     if(S.ballots.length >= 40 && S.paille >= PAILLE_PAR_BALLOT-1){ dire("🟡 Il y a déjà 40 ballots dans les champs ! Ramasse-les avec la remorque avant d'en faire d'autres."); return; }
     k.e = "herbe"; majCase(idx); S.paille++;
     if(S.paille >= PAILLE_PAR_BALLOT){
-      S.paille = 0; S.ballots.push({ x: mailles[idx].position.x, z: mailles[idx].position.z }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser.");
+      S.paille = 0; S.ballots.push({ x: caseX[idx], z: caseZ[idx] }); majBallots(); dire("Un ballot de paille ! Prends la remorque pour le ramasser.");
     } else dire("🟡 Paille ramassée : " + S.paille + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
   }
   else if(outil==="semis" && k.e==="labour"){
     const c = CULTURES[S.graine];
-    if(S.argent >= c.graine){ S.argent -= c.graine; k.e="pousse"; k.c=S.graine; k.t=0; majCase(idx); majHud(); }
+    if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e="pousse"; k.c=S.graine; k.t=0; majCase(idx); majHud(); }
     else dire("Plus assez de pièces pour semer. Va vendre au silo !");
   }
   else if(outil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
     if(S.charge < capacite(S)){
-      S.charge++; S.valeur += CULTURES[k.c].vente; k.e="paille"; k.c=""; k.t=0; majCase(idx); majHud();
+      S.charge++; S.valeur += CULTURES[k.c].vente*GROS; k.e="paille"; k.c=""; k.t=0; majCase(idx); majHud();
       if(S.charge===capacite(S)) dire("Remorque pleine ! Va au silo, le cercle jaune.");
     } else dire("Remorque pleine ! Va au silo, le cercle jaune.");
   }
@@ -2362,11 +2466,8 @@ function avancer(dt){
   for(let i=0;i<S.cases.length;i++){
     const k = S.cases[i]; if(k.e!=="pousse") continue;
     k.t += dt*S.reg.pousse;
-    const g = plantes[i]; if(!g) continue;
-    const p = Math.min(1, k.t / CULTURES[k.c].temps);
-    g.scale.set(0.5+0.5*p, 0.12+0.88*p, 0.5+0.5*p);
-    g.userData.tetes.visible = p>=1;
   }
+  rafraichirChamps(dt);
 }
 const visee = new THREE.Vector3(), place = new THREE.Vector3();
 // la caméra tourne autour du véhicule : on la bouge en glissant la souris ou le doigt sur l'image
@@ -2433,11 +2534,11 @@ function dessinerPlan(){
   const mot = (t, px, pz) => { x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.lineWidth = 4; x.strokeStyle = "#fffaf0"; x.strokeText(t, X(px), Z(pz)); x.fillStyle = "#2a1f12"; x.fillText(t, X(px), Z(pz)); };
   x.fillStyle = "#86b85a"; x.fillRect(0, 0, c.width, c.height);
   CARTE.bois.slice(1).forEach(b => forme(b, "#3f7d3c")); carre(FORET.x0, FORET.x1, FORET.z0, FORET.z1, "#3f7d3c");
-  (CARTE.champs || []).forEach(ch => forme(ch.bord, "rgba(201,168,119,0.35)", "#7a5a34", true));
+  CHAMPS.forEach(ch => forme(ch.bord, "rgba(201,168,119,0.35)", "#7a5a34", true));
   trait(CARTE.riviere, "#5aa9dc", 17*e); forme(CARTE.lac, "#5aa9dc");
   trait(CARTE.route, "#55585d", 9*e); trait(CARTE.route_nord, "#55585d", 7*e);
   carre(-210, -76, 18, 98, "#d9d2c3"); carre(-214, -116, 98, 188, "#f3c4d8"); carre(-48, 36, 18, 47, "#c98a5c");
-  for(let n=0;n<CHAMPS.length;n++) carre(CHAMPS[n].x-15, CHAMPS[n].x+15, CHAMPS[n].z-15, CHAMPS[n].z+15, S.champs && S.champs[n] === false ? "#b9c78a" : "#a5633c");
+  CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillStyle = S.champs[n] ? "#fff" : "#5b3a20"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+4); });
   x.save(); x.translate(X(PONT.x), Z(PONT.z)); x.rotate(-PONT.cap); x.fillStyle = "#9a948a"; x.fillRect(-PONT.large*e/2-1, -PONT.long*e/2, PONT.large*e+2, PONT.long*e); x.restore();
   mot("La ferme", 0, 10); mot("Théoville", -143, 12); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
   x.beginPath(); x.arc(X(tr.x), Z(tr.z), 7, 0, 6.283); x.fillStyle = "#e0262c"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#fff"; x.stroke();
@@ -2453,7 +2554,7 @@ function montrerQualite(){
 }
 if(window.STYLE){
   STYLE.surChange = montrerQualite;
-  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g] }, S.reg.qualite);
+  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g, cultures], sansHerbe: (x, z) => { const n = caseEn(x, z); return n >= 0 && S.champs[caseChamp[n]]; } }, S.reg.qualite);
 }
 montrerQualite();
 for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("click", () => {
@@ -2621,10 +2722,14 @@ function envoyer(lien, message){     // un message trop gros ne partirait pas : 
 }
 
 // ---- la photo de la ferme, envoyée par le chef ----
+const TRANCHE = 1200;       // combien de cases dans chaque photo
 function photoFerme(){
-  const pousses = []; for(const k of S.cases) if(k.e === "pousse") pousses.push(Math.round(k.t*10)/10);
+  // il y a trop de cases pour tout envoyer d'un coup : chaque photo en porte une tranche, et on fait le tour en quelques secondes
+  const debut = reseau.tranche >= 0 && reseau.tranche < S.cases.length ? reseau.tranche : 0, morceau = S.cases.slice(debut, debut + TRANCHE);
+  reseau.tranche = debut + TRANCHE >= S.cases.length ? 0 : debut + TRANCHE;
+  const pousses = []; for(const k of morceau) if(k.e === "pousse") pousses.push(Math.round(k.t));
   return {
-    nm: S.reg.nom, a: S.argent, c: S.cases.map(codeCase).join(""), t: pousses,
+    nm: S.reg.nom, a: S.argent, c0: debut, c: morceau.map(codeCase).join(""), t: pousses,
     ch: S.champs.map(b => b ? 1 : 0), cu: S.cultures.slice(), an: [S.vache, S.mouton, S.lait, S.laine], f: [S.foin, S.nourris],
     h: [S.jour, Math.round(S.heure*10000)/10000], o: [S.ouvriers.champs.map(b => b ? 1 : 0), S.ouvriers.foret ? 1 : 0],
     b: S.ballots.map(b => [b.x, b.z]), cm: S.camion,          // les positions exactes : c'est à elles qu'on reconnaît un ballot nv: S.nivRemorque,
@@ -2641,13 +2746,13 @@ function appliquerPhoto(p){          // chez un invité : la ferme du chef rempl
   const avant = { champs: S.champs.join(), betes: S.vache + "," + S.mouton, ouv: JSON.stringify(S.ouvriers), cm: S.camion, foin: S.foin, bal: S.ballots.length };
   if(typeof p.nm === "string") S.reg.nom = p.nm.slice(0, 24);
   if(estNombre(p.a, 0, 1e9)) S.argent = Math.floor(p.a);
-  if(typeof p.c === "string" && p.c.length === S.cases.length && Array.isArray(p.t)){
+  if(typeof p.c === "string" && p.c.length <= TRANCHE && estEntier(p.c0, 0, S.cases.length-1) && p.c0 + p.c.length <= S.cases.length && Array.isArray(p.t)){
     let n = 0;
-    for(let i=0;i<S.cases.length;i++){
-      const k = caseDuCode(p.c[i]); if(!k) continue;
+    for(let q=0;q<p.c.length;q++){
+      const i = p.c0 + q, k = caseDuCode(p.c[q]); if(!k) continue;
       const t = k.e === "pousse" ? p.t[n++] : 0, vieux = S.cases[i], change = vieux.e !== k.e || vieux.c !== k.c;
       vieux.e = k.e; vieux.c = k.c; vieux.t = estNombre(t, 0, 1e5) ? t : 0;
-      if(change){ if(plantes[i]){ scene.remove(plantes[i]); plantes[i] = null; } majCase(i); }
+      if(change) majCase(i);
     }
   }
   if(Array.isArray(p.ch) && p.ch.length === CHAMPS.length) S.champs = CHAMPS.map((c, i) => i === 0 || p.ch[i] === 1);
@@ -2703,7 +2808,7 @@ function appliquerDelta(d){          // le chef l'applique à sa ferme ; l'invit
     const k = caseDuCode(e[1]); if(!k) continue;
     const vieux = S.cases[e[0]]; if(vieux.e === k.e && vieux.c === k.c) continue;
     vieux.e = k.e; vieux.c = k.c; vieux.t = 0;
-    if(plantes[e[0]]){ scene.remove(plantes[e[0]]); plantes[e[0]] = null; } majCase(e[0]);
+    majCase(e[0]);
   }
   if(estNombre(d.a, -1e6, 1e6)) S.argent = Math.max(0, Math.min(1e9, Math.floor(S.argent + d.a)));
   if(Array.isArray(d.an) && d.an.length === 4 && d.an.every(v => estEntier(v, -200, 200))){
@@ -2734,6 +2839,7 @@ function copier(o, autreMatiere){     // recopie un véhicule ou le fermier, san
   return c;
 }
 for(const k of CLES_OUTILS) OUTILS[k].attele.name = "outil:" + k;
+if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere") OUTILS[k].attele.scale.x = 2.3;      // sur la grande carte, les outils travaillent une bande de 6,5 m : on les élargit en attendant les nouveaux modèles
 OUTILS.remorque.attele.userData.balles.forEach((m, n) => { m.name = "balle:" + n; });
 tenueFermiere.name = "tenue";
 function etiquette(nom){
@@ -2875,7 +2981,7 @@ function entrerChezUnAmi(m){
   S.charge = 0; S.valeur = 0; S.remorque = 0; S.bois = 0; S.paille = 0; S.betail = { vache: 0, mouton: 0 }; S.vie = [100, 100]; S.essence = [100, 100];      // ce qu'on transporte reste chez soi, et on arrive avec des véhicules en bon état
   appliquerPhoto(m.s); toutRedessiner(); majAnimaux(); majEquipe();
   // chaque joueur a sa place dans la cour, pour ne pas arriver les uns sur les autres
-  V[0].x = -5*m.i; V[0].z = DEMI+6; V[0].cap = 0; V[1].x = 49; V[1].z = 31 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
+  V[0].x = -5*m.i; V[0].z = 19; V[0].cap = 0; V[1].x = 49; V[1].z = 31 - 5*m.i; V[1].cap = Math.PI/2; V[2].x = V[0].x; V[2].z = V[0].z;
   for(const v of V){ v.v = 0; v.g.position.set(v.x, relief(v.x, v.z), v.z); v.g.rotation.set(0, v.cap, 0); }
   actif = 0; tr = V[0]; fermier.visible = false; $("outils").classList.remove("cache"); $("saut").classList.add("cache"); $("course").classList.add("cache");
   atteler("labour"); majBallots(); majBetail(); majBouton(); majHud(); filmer(0, true);
