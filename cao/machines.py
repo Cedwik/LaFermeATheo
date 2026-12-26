@@ -54,6 +54,17 @@ class Machine:
         out = []
         for p in self.pieces:
             bmesh.ops.recalc_face_normals(p["bm"], faces=p["bm"].faces[:]); bmesh.ops.triangulate(p["bm"], faces=p["bm"].faces[:])
+            # chaque volume fermé regarde vers l'extérieur : sinon le jeu, qui ne dessine que l'endroit des faces, montrerait l'intérieur
+            bm = p["bm"]; vus = set()
+            for f0 in bm.faces[:]:
+                if f0 in vus: continue
+                ile = []; pile = [f0]; vus.add(f0)
+                while pile:
+                    f = pile.pop(); ile.append(f)
+                    for e in f.edges:
+                        for g in e.link_faces:
+                            if g not in vus: vus.add(g); pile.append(g)
+                if all(e.is_manifold for f in ile for e in f.edges) and sum(f.verts[0].co.dot(f.verts[1].co.cross(f.verts[2].co)) for f in ile) < 0: bmesh.ops.reverse_faces(bm, faces=ile)
             me = bpy.data.meshes.new(self.nom + "." + p["n"]); p["bm"].to_mesh(me)
             for n in NOMS: me.materials.append(MATS[n])
             o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.location = (dx, -dz, 0); p["me"] = me; out.append(o)

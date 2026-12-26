@@ -41,11 +41,11 @@ def carrousel():                                         # tout ce qui tourne, s
 def nacelle(nom, teinte):                                # une nacelle de grande roue : elle pend sous son axe (y = 0), le plancher est à y = -1,95
     m = Machine(nom)
     m.profil(teinte, [(-0.95, -2.0), (-1.05, -1.15), (-0.95, -1.05), (0.95, -1.05), (1.05, -1.15), (0.95, -2.0)], -0.85, 0.85)
-    m.boite("creme", 1.5, 0.5, 1.7, 0, -1.3, 0); m.boite("toile", 1.4, 0.06, 1.6, 0, -1.9, 0)                # le creux, où l'on s'assoit
+    m.boite("creme", 1.5, 0.5, 1.7, 0, -1.28, 0); m.boite("toile", 1.4, 0.06, 1.6, 0, -1.9, 0)                # le creux, où l'on s'assoit
     for z in (-0.6, 0.6): m.boite("or", 1.4, 0.1, 0.42, 0, -1.5, z)
     for x in (-0.8, 0.8):
         for z in (-0.9, 0.9): m.boite("acier_clair", 0.07, 1.0, 0.07, x, -0.6, z)
-    m.cyl(teinte, 0.1, 0.6, 0, -0.05, 0, axe="y", cotes=10, r2=1.5); m.cyl("creme", 1.55, 0.1, 0, -0.38, 0, axe="y", cotes=10); m.boule("or", 0.16, 0, 0.3, 0)     # le toit en parasol
+    m.cyl(teinte, 1.5, 0.6, 0, -0.05, 0, axe="y", cotes=10, r2=0.1); m.cyl("creme", 1.55, 0.1, 0, -0.38, 0, axe="y", cotes=10); m.boule("or", 0.16, 0, 0.3, 0)     # le toit en parasol
     return m
 def wagon(nom, teinte):                                  # un wagon de montagnes russes : il roule vers z négatif, posé sur le rail (y = 0)
     m = Machine(nom)

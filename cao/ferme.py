@@ -13,16 +13,15 @@ def brouette():                                          # elle roule vers z né
     # la caisse : évasée, plus haute devant
     def cote(y0, y1, la0, la1, z0, z1, z2, z3):          # un anneau de la caisse (bas → haut)
         return [(-la0, y0, z0), (la0, y0, z0), (la0, y0, z1), (-la0, y0, z1)], [(-la1, y1, z2), (la1, y1, z2), (la1, y1, z3), (-la1, y1, z3)]
-    bas, haut = cote(0.5, 0.92, 0.26, 0.44, -0.78, -0.1, -1.08, 0.12)
-    A = [m.bm.verts.new(p) for p in bas]; B = [m.bm.verts.new(p) for p in haut]
-    m.bm.faces.new(A[::-1])
-    for i in range(4): m.bm.faces.new((A[i], A[(i+1) % 4], B[(i+1) % 4], B[i]))
-    m._pose(A + B, "rouge", M.Matrix.Identity(4))
-    bas2, haut2 = cote(0.56, 0.9, 0.22, 0.4, -0.74, -0.14, -1.02, 0.07)          # l'intérieur, plus sombre
-    A = [m.bm.verts.new(p) for p in bas2]; B = [m.bm.verts.new(p) for p in haut2]
-    m.bm.faces.new(A)
-    for i in range(4): m.bm.faces.new((A[(i+1) % 4], A[i], B[i], B[(i+1) % 4]))
-    m._pose(A + B, "rouge_fonce", M.Matrix.Identity(4))
+    # un seul volume fermé (dehors, rebord, dedans) : ainsi l'intérieur se voit dans le jeu
+    bas, haut = cote(0.5, 0.92, 0.26, 0.44, -0.78, -0.1, -1.08, 0.12); bas2, haut2 = cote(0.56, 0.92, 0.22, 0.4, -0.74, -0.14, -1.03, 0.07)
+    A = [m.bm.verts.new(p) for p in bas]; B = [m.bm.verts.new(p) for p in haut]; B2 = [m.bm.verts.new(p) for p in haut2]; A2 = [m.bm.verts.new(p) for p in bas2]
+    m.bm.faces.new(A[::-1]); dedans = [m.bm.faces.new(A2)]
+    for i in range(4):
+        j = (i+1) % 4
+        m.bm.faces.new((A[i], A[j], B[j], B[i])); m.bm.faces.new((B[i], B[j], B2[j], B2[i])); dedans.append(m.bm.faces.new((B2[i], B2[j], A2[j], A2[i])))
+    m._pose(A + B + B2 + A2, "rouge", M.Matrix.Identity(4))
+    for f in dedans: f.material_index = M.NOMS.index("rouge_fonce")
     for s in (-1, 1):
         m.barre("bois", 0.07, (s*0.3, 0.74, 0.95), (s*0.26, 0.46, -0.3)); m.barre("acier", 0.06, (s*0.26, 0.46, -0.3), (s*0.09, 0.26, -1.12))      # les bras, la fourche
         m.cyl("noir", 0.05, 0.24, s*0.3, 0.75, 0.86, axe="z", cotes=6)                                                                       # les poignées

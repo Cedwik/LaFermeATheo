@@ -523,6 +523,7 @@ const decorPret = {}, decorCouleurs = {};
 // les arbres faits avec Blender (modeles-arbres.js, fabriqué par cao/arbres.py) : des triangles et une couleur par triangle
 const BLENDER = (() => { const m = window.MODELES_ARBRES; return m && Array.isArray(m.couleurs) && m.arbres && typeof m.arbres === "object" ? m : null; })();
 const arbrePret = {}, mArbre = new THREE.MeshLambertMaterial({ vertexColors: true });
+const mMachine = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });      // les modèles Blender : dessinés des deux côtés, pour qu'on ne voie jamais à travers une tôle ou une toile
 function geoCouleurs(p, c, couleurs){      // des triangles et une couleur par triangle → une forme à dessiner
   const col = new Float32Array(p.length);
   c.forEach((k, i) => { const q = couleurs[k], bon = Array.isArray(q) && q.length === 3 && q.every(v => Number.isFinite(v) && v >= 0 && v <= 1) ? q : [0.3, 0.6, 0.2]; for(let j=0;j<3;j++) col.set(bon, i*9 + j*3); });
@@ -548,7 +549,7 @@ function poserMachine(g, nom){        // pose la machine dans le groupe ; rend s
   const l = piecesMachine(nom); if(!l) return null;
   const anim = { roues: [], rotors: [], noms: {} };
   for(const q of l){
-    const m = new THREE.Mesh(q.geo, mArbre); m.position.fromArray(q.o); m.castShadow = true; g.add(m);
+    const m = new THREE.Mesh(q.geo, mMachine); m.position.fromArray(q.o); m.castShadow = true; g.add(m);
     if(q.r){ m.userData.rayon = q.r; anim.roues.push(m); } else if(q.t){ m.userData.tours = q.t; anim.rotors.push(m); }
     if(q.nom !== "fixe" && q.nom.length < 20) (anim.noms[q.nom] = anim.noms[q.nom] || []).push(m);          // les pièces qui bougent : pattes, tête…
   }
@@ -1537,6 +1538,7 @@ function animerPerso(g, e, dt){
     bg: -amp*0.95*s, bd: amp*0.28*s, cy: Math.abs(s)*0.07*amp, cz: 0.05*s*amp, cx: e.court ? -0.24 : -0.07, ty: 0, tx: e.court ? 0.16 : 0.04 };
   else c = { jg: 0, jd: 0, tg: 0, td: 0, bg: 0.05*Math.sin(u.t*1.3), bd: 0, cy: 0.012*Math.sin(u.t*2.1), cz: 0, cx: 0, ty: 0.28*Math.sin(u.t*0.55), tx: 0.04*Math.sin(u.t*0.9) };   // à l'arrêt : il respire et regarde autour de lui
   if(e.leve){ c.bg = 2.7; c.bd = 2.7; }
+  if(e.pousse){ c.bg = 0.52; c.bd = 0.52; c.ty = 0; c.cx = -0.12; c.cz = 0; }      // il pousse la brouette : les deux mains sur les poignées, penché en avant
   const vers = (liste, axe, cible) => { for(const o of liste) o.rotation[axe] += (cible - o.rotation[axe])*k; };
   vers(p.art.jambe_g, "x", c.jg); vers(p.art.jambe_d, "x", c.jd); vers(p.art.tibia_g, "x", c.tg); vers(p.art.tibia_d, "x", c.td);
   vers(p.art.bras_g, "x", c.bg); vers(p.art.bras_d, "x", c.bd); vers(p.art.tete, "y", c.ty); vers(p.art.tete, "x", c.tx);
@@ -2450,7 +2452,7 @@ function pousserBrouette(){
   const q = S.brouette, f = V[2];
   if(brouetteTenue && actif !== 2) brouetteTenue = false;        // on est monté dans un véhicule : la brouette reste là
   if(brouetteTenue){
-    const x = f.x - Math.sin(f.cap)*1.05, z = f.z - Math.cos(f.cap)*1.05, d = Math.hypot(x-q.x, z-q.z);
+    const x = f.x - Math.sin(f.cap)*1.35, z = f.z - Math.cos(f.cap)*1.35, d = Math.hypot(x-q.x, z-q.z);
     for(const r of animBrouette.roues) r.rotation.x += (f.v < 0 ? -d : d)/r.userData.rayon;
     q.x = x; q.z = z; q.cap = f.cap; majBrouette(); viderBrouette();
   }
@@ -2835,8 +2837,8 @@ function avancer(dt){
   if(actif===2 && (tour || Math.abs(tr.v) <= 0.05)) marcher(0);     // à l'arrêt ou sur un manège : jambes droites
   if(actif !== 2){ installer(fermier, actif, tr.x, tr.z, tr.cap); if(!assis){ asseoir(fermier, true); assis = true; } }      // on voit le fermier ou la fermière au volant
   else { const veut = !!tour && tourAssis; if(veut !== assis){ asseoir(fermier, veut); fermier.scale.setScalar(1); assis = veut; } }      // à pied, il ne s'assoit que sur les manèges
-  for(const o of fourche) o.visible = !tour && actif === 2;         // pas de fourche sur les manèges, ni au volant
-  animerPerso(fermier, { assis: actif !== 2 || assis, v: tr.v, volant: tr.volant || 0, court, leve: !!tour && /grand8|glisse|toboggan|bateau|chaises|anneaux|trampoline/.test(tour.m.type) }, dt);
+  for(const o of fourche) o.visible = !tour && actif === 2 && !brouetteTenue;         // pas de fourche sur les manèges, ni au volant, ni en poussant la brouette
+  animerPerso(fermier, { assis: actif !== 2 || assis, v: tr.v, volant: tr.volant || 0, court, pousse: brouetteTenue && actif === 2 && !tour, leve: !!tour && /grand8|glisse|toboggan|bateau|chaises|anneaux|trampoline/.test(tour.m.type) }, dt);
   if(actif !== 2 && volants[actif]) volants[actif].rotation.z += ((tr.volant || 0)*1.5 - volants[actif].rotation.z)*Math.min(1, dt*10);
   if(actif!==2){     // le véhicule se penche dans les montées et les descentes
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
