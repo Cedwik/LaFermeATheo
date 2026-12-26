@@ -21,9 +21,9 @@ THREE.MeshLambertMaterial = Dessin;
 /* ---------- 2. la qualité selon l'appareil ---------- */
 // brins : touffes d'herbe dessinées ; rayon : jusqu'où autour du joueur (mètres) ; contours : finesse de l'encre (0 = pas de contours)
 const NIVEAUX = {
-  haute:   { brins: 60000, rayon: 30, contours: 1,   carte: 1024, pixels: 2 },
-  moyenne: { brins: 16000, rayon: 19, contours: 0.6, carte: 1024, pixels: 2 },
-  legere:  { brins: 6000,  rayon: 13, contours: 0,   carte: 512,  pixels: 1.5 }
+  haute:   { brins: 90000, rayon: 44, contours: 1,   carte: 1024, pixels: 2 },
+  moyenne: { brins: 30000, rayon: 30, contours: 0.6, carte: 1024, pixels: 2 },
+  legere:  { brins: 10000, rayon: 20, contours: 0,   carte: 512,  pixels: 1.5 }
 };
 const ORDRE = ["haute", "moyenne", "legere"];
 function appareil(){

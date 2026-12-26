@@ -204,7 +204,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-l", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-m", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -811,7 +811,7 @@ for(let j=0;j<HZ;j++) for(let i=0;i<HX;i++){
   hautImage[k] = v >> 8; hautImage[k+1] = v & 255; hautImage[k+3] = 255;
 }
 const texHaut = new THREE.DataTexture(hautImage, HX, HZ, THREE.RGBAFormat); texHaut.minFilter = texHaut.magFilter = THREE.NearestFilter; texHaut.generateMipmaps = false; texHaut.needsUpdate = true;
-const PLANTES = (window.STYLE && STYLE.appareil === "telephone") ? { nombre: 4000, rayon: 20 } : { nombre: 10000, rayon: 30 };       // moins de plantes sur téléphone
+const PLANTES = (window.STYLE && STYLE.appareil === "telephone") ? { nombre: 9000, rayon: 34 } : { nombre: 18000, rayon: 46 };       // moins de plantes sur téléphone
 let cultures = null, culturesProg = null;
 {
   const pos = [], nor = [], tete = [], col = [];
@@ -2814,6 +2814,7 @@ function scier(dt){
     dire(S.bois===PLACE_BOIS ? "Abatteuse pleine ! Attends le camion ou va à la scierie." : "Tronc coupé ! 🪵 Il reste sur l'abatteuse : la grue le chargera quand le camion sera là.");
   }
 }
+let remorqueDit = false;
 function travailler(){
   if(actif===2) return;   // à pied, on ne travaille pas
   for(const p of POMPES) if(S.essence[actif] < 95 && Math.hypot(tr.x-p.x, tr.z-p.z) < 3.2){ faireLePlein(); return; }
@@ -2837,6 +2838,15 @@ function travailler(){
     dire("🐄 Les animaux sont dans l'enclos ! " + (v ? v + " vache" + (v>1 ? "s" : "") + " " : "") + (m ? m + " mouton" + (m>1 ? "s" : "") : "")); return;
   }
   if(Math.hypot(tr.x-PORTE.x, tr.z-PORTE.z) < 5 && (S.lait || S.laine)){ chargerAnimaux(); return; }
+  if(monOutil==="remorque" && S.remorque && Math.hypot(tr.x-RATION.x, tr.z-RATION.z) < 6){    // le rond vert de l'enclos : la remorque donne directement le foin à la mangeoire et la paille à la litière
+    const f = Math.min(S.remorqueFoin, Math.floor((PLACE_MANGEOIRE - S.mangeoire)/RATIONS_PAR_BALLOT)), p = Math.min(S.remorque - S.remorqueFoin, Math.floor((PLACE_MANGEOIRE - S.litiere)/LITIERE_PAR_BALLOT));
+    if(f || p){
+      S.remorque -= f + p; S.remorqueFoin -= f; S.mangeoire += f*RATIONS_PAR_BALLOT; S.litiere += p*LITIERE_PAR_BALLOT; remorqueDit = false;
+      majMangeoire(); majBallots(); majHud(); sauver();
+      dire("🐄 " + (f ? "🟢 " + f + " ballot" + (f>1 ? "s" : "") + " de foin dans la mangeoire" : "") + (f && p ? " et " : "") + (p ? "🟡 " + p + " de paille pour la litière" : "") + " !" + (S.remorque ? " Le reste va au hangar à foin." : ""));
+    } else if(!remorqueDit){ remorqueDit = true; dire("🐄 La mangeoire et la litière sont déjà pleines ! Range les ballots au hangar à foin."); }
+    return;
+  }
   if(monOutil==="remorque" && S.remorque && Math.hypot(tr.x-DEPOSE.x, tr.z-DEPOSE.z) < 5){    // le rond rouge : on range les ballots au hangar à foin
     const n = Math.min(S.remorque, placeFoin() - S.foin - S.pailleStock);
     if(n <= 0){ dire("🛖 Le hangar à foin est plein (" + placeFoin() + " ballots) ! Va à pied dans le rond rouge pour l'agrandir ou vendre."); return; }
