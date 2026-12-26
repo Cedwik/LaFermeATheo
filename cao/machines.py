@@ -108,6 +108,11 @@ def faucheuse():
     m.boite("vert_fonce", 0.7, 0.55, 0.7, 0, 0.95, 1.05); m.barre("acier", 0.16, (0, 0.85, 0.5), (0, 0.9, 1.1))
     m.boite("vert", 6.2, 0.12, 1.45, 0, 0.26, 1.85); m.boite("vert", 6.2, 1.05, 0.12, 0, 0.8, 1.16)       # la table et le fond
     m.boite("vert_fonce", 6.2, 0.1, 0.3, 0, 1.36, 1.25)
+    for x in (-1.2, 1.2): m.boite("vert_fonce", 0.14, 0.6, 0.14, x, 1.14, 1.0)                 # la benne à grain, au-dessus de l'attelage : ouverte, on voit la récolte
+    m.boite("vert_fonce", 3.3, 0.08, 1.3, 0, 1.44, 1.0); m.boite("noir", 3.05, 0.04, 1.1, 0, 1.5, 1.0)
+    for z in (0.39, 1.61): m.boite("vert", 3.3, 0.8, 0.08, 0, 1.84, z)
+    for s in (-1, 1): m.boite("vert", 0.08, 0.8, 1.3, s*1.61, 1.84, 1.0)
+    m.boite("jaune", 3.34, 0.07, 0.1, 0, 2.26, 0.39); m.boite("jaune", 3.34, 0.07, 0.1, 0, 2.26, 1.61)
     for s in (-1, 1):
         m.profil("vert_fonce", [(1.1, 0.2), (1.1, 1.4), (1.7, 1.4), (3.0, 0.2)], s*3.1 - 0.06, s*3.1 + 0.06)   # les diviseurs, en pointe
         m.barre("acier", 0.1, (s*3.0, 1.35, 1.25), (s*3.0, 1.1, 2.3))
