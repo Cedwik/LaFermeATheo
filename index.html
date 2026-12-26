@@ -203,7 +203,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-i", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-j", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -2242,6 +2242,16 @@ let railGrand8 = null, longueurGrand8 = 1, glissePiscine = null;
     bloc(lx+1.2, 0.14, 0.6, mBord, mx, 0.07, BASSIN.z0-0.3); bloc(lx+1.2, 0.14, 0.6, mBord, mx, 0.07, BASSIN.z1+0.3);
     bloc(0.6, 0.14, lz, mBord, BASSIN.x0-0.3, 0.07, mz); bloc(0.6, 0.14, lz, mBord, BASSIN.x1+0.3, 0.07, mz); }
   { const TX = -132, TZ = 125.2, HAUT = 11.5, AX = -132, AZ = 130.2, R = 5;                      // la tour, puis le tube qui tourne autour du poteau
+    // le nouveau toboggan, fait avec Blender : la tour, son escalier et la gouttière en spirale ; le fichier donne aussi la ligne que suit le fermier
+    const ligneT = window.MODELES_PARC && MODELES_PARC.chemins && MODELES_PARC.chemins.toboggan_piscine;
+    const ligneBonne = Array.isArray(ligneT) && ligneT.length > 20 && ligneT.length < 400 && ligneT.every(q => Array.isArray(q) && q.length === 3 && q.every(v => Number.isFinite(v) && Math.abs(v) < 40));
+    const gT = ligneBonne ? pieceParc("toboggan_piscine") : null;
+    if(gT){
+      gT.position.set(TX, 0, TZ-1.6);
+      glissePiscine = new THREE.CatmullRomCurve3(ligneT.map(q => pt(TX + q[0], q[1], TZ - 1.6 + q[2])));
+      ronds.push({ x: TX+3.8, z: TZ-1.6+6.0, r: 0.9 });
+      murs.push({ x: TX, z: TZ-2.4, l: 3.8, p: 5.4 });
+    } else {
     const pts = []; for(let k=0;k<=42;k++){ const a = -Math.PI/2 + k/42*Math.PI*3.5; pts.push(pt(AX+Math.cos(a)*R, HAUT - (HAUT-1.0)*k/42, AZ+Math.sin(a)*R)); }
     pts.push(pt(-138.6, 0.55, 133.2), pt(-141.5, 0.3, 136.5));
     glissePiscine = new THREE.CatmullRomCurve3(pts);
@@ -2253,6 +2263,7 @@ let railGrand8 = null, longueurGrand8 = 1, glissePiscine = null;
     for(let n=0;n<4;n++){ const y0 = n*(HAUT-1)/4, sens = n%2 ? -1 : 1;                          // l'escalier en zigzag
       tige(pt(TX-1.2*sens, y0+0.15, TZ-3.3), pt(TX+1.2*sens, y0+(HAUT-1)/4+0.15, TZ-3.3), 0.16, mBoisParc); }
     murs.push({ x: TX, z: TZ-1.7, l: 3.6, p: 3.8 });
+    }
     for(const [x, z, m] of [[-155, 131, mRouge], [-155, 137, mBleu], [-155, 143, mVert]]){       // des transats et des parasols
       const neuf = pieceParc("transat_" + (m === mRouge ? "rouge" : m === mBleu ? "bleu" : "vert")); if(neuf){ neuf.position.set(x, 0, z); continue; }
       bloc(0.9, 0.25, 2.1, m, x, 0.35, z); bloc(0.9, 0.7, 0.2, m, x, 0.7, z-1.0);

@@ -4,7 +4,7 @@ import sys, math, json
 import machines as M
 from machines import Machine, bpy, bmesh, Vector
 PLUS = {"violet": (0.56, 0.31, 0.77), "orange": (0.94, 0.54, 0.14), "or": (0.95, 0.76, 0.2), "blanc": (0.98, 0.98, 0.96), "robe_brune": (0.6, 0.4, 0.24), "crin": (0.25, 0.18, 0.12),
-        "eau": (0.25, 0.7, 0.9), "glace_fraise": (0.96, 0.6, 0.7), "glace_vanille": (0.98, 0.93, 0.7), "gaufre": (0.85, 0.62, 0.32), "toile": (0.2, 0.22, 0.26)}
+        "eau": (0.25, 0.7, 0.9), "glace_fraise": (0.96, 0.6, 0.7), "glace_vanille": (0.98, 0.93, 0.7), "gaufre": (0.85, 0.62, 0.32), "pierre_parc": (0.8, 0.78, 0.72), "toile": (0.2, 0.22, 0.26)}
 for n, c in PLUS.items():
     if n in M.COUL: continue
     M.COUL[n] = c; M.NOMS.append(n); m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.85; M.MATS[n] = m
@@ -155,8 +155,75 @@ def transat(nom, teinte):                                # un transat et son par
         m.bm.faces.new((P[0], P[2], P[1])); m._pose(P, teinte if k % 2 else "blanc", M.Matrix.Identity(4))
     return m
 
+# ----- le grand toboggan de la piscine : une tour avec son escalier, et une gouttière jaune et orange qui descend en spirale jusque dans l'eau -----
+def chemin_toboggan():                                   # la ligne que suit le fermier : le milieu de la gouttière (repère : le pied de la tour)
+    P = [Vector((0.9, 11.05, 0.8)), Vector((1.7, 11.03, 0.8)), Vector((2.5, 11.0, 0.8)), Vector((3.2, 10.95, 0.8))]
+    N = 150; R = 5.2
+    for k in range(N + 1):
+        t = k/N; a = -math.pi/2 + t*5*math.pi; P.append(Vector((3.8 + math.cos(a)*R, 10.9 - 8.3*t, 6.0 + math.sin(a)*R)))
+    A, B, C, D = P[-1], Vector((0.6, 2.25, 11.2)), Vector((-3.6, 0.9, 12.3)), Vector((-6.6, 0.5, 13.2))        # la fin : une courbe douce jusque dans l'eau
+    for k in range(1, 25):
+        t = k/24; u = 1 - t; P.append(A*u**3 + B*3*u*u*t + C*3*u*t*t + D*t**3)
+    return P
+def toboggan_piscine():
+    m = Machine("toboggan_piscine"); P = chemin_toboggan(); n = len(P); RI, RE = 0.85, 0.93; haut = Vector((0, 1, 0))
+    def cadre(i):
+        T = (P[min(i+1, n-1)] - P[max(i-1, 0)]).normalized(); S = T.cross(haut).normalized(); return S, S.cross(T).normalized()
+    def troncon(i0, i1, mat, ouverture):                 # un bout de gouttière : un volume fermé, plus ou moins ouvert vers le haut
+        K = 10; angs = [-ouverture + 2*ouverture*j/K for j in range(K + 1)]; ferme = ouverture > 3.1
+        ext = []; inte = []
+        for i in range(i0, i1 + 1):
+            S, Nn = cadre(i)
+            ext.append([m.bm.verts.new(P[i] + (S*math.sin(a) - Nn*math.cos(a))*RE) for a in angs]); inte.append([m.bm.verts.new(P[i] + (S*math.sin(a) - Nn*math.cos(a))*RI) for a in angs])
+        for r in range(len(ext) - 1):
+            for j in range(K):
+                m.bm.faces.new((ext[r][j], ext[r][j+1], ext[r+1][j+1], ext[r+1][j])); m.bm.faces.new((inte[r][j+1], inte[r][j], inte[r+1][j], inte[r+1][j+1]))
+            if not ferme:
+                for j in (0, K): m.bm.faces.new((ext[r][j], inte[r][j], inte[r+1][j], ext[r+1][j]) if j == 0 else (inte[r][j], ext[r][j], ext[r+1][j], inte[r+1][j]))
+        for r in (0, len(ext) - 1):
+            for j in range(K): m.bm.faces.new((ext[r][j], inte[r][j], inte[r][j+1], ext[r][j+1]))
+        m._pose([v for l in ext + inte for v in l], mat, M.Matrix.Identity(4))
+    PAS = 5; k = 0
+    for i0 in range(0, n - 1, PAS):
+        i1 = min(n - 1, i0 + PAS); troncon(i0, i1, "jaune" if k % 2 == 0 else "orange", 3.1416 if i0 < 20 else (2.5 if i0 < 30 else 1.95)); k += 1      # le départ est un tube fermé
+    eau = []                                                # l'eau qui coule au fond
+    for i in range(0, n):
+        S, Nn = cadre(i); eau.append([m.bm.verts.new(P[i] + (S*math.sin(a) - Nn*math.cos(a))*(RI - 0.04)) for a in (-0.6, -0.2, 0.2, 0.6)])
+    for r in range(n - 1):
+        for j in range(3): m.bm.faces.new((eau[r][j+1], eau[r][j], eau[r+1][j], eau[r+1][j+1]))
+    m._pose([v for l in eau for v in l], "eau", M.Matrix.Identity(4))
+    # le mât du milieu et ses bras, les poteaux de la fin
+    m.cyl("bleu", 0.38, 11.6, 3.8, 5.8, 6.0, axe="y", cotes=10); m.boule("or", 0.5, 3.8, 11.8, 6.0); m.cyl("pierre_parc", 0.9, 0.3, 3.8, 0.15, 6.0, axe="y", cotes=10)
+    for i in range(12, n - 26, 15):
+        q = P[i]; m.barre("bleu", 0.14, (3.8, q.y - 1.25, 6.0), (q.x, q.y - 0.98, q.z)); m.boite("bleu", 0.5, 0.12, 0.5, q.x, q.y - 0.98, q.z)
+    for i in (n - 20, n - 11):
+        q = P[i]; m.boite("bleu", 0.22, q.y - 0.9, 0.22, q.x, (q.y - 0.9)/2, q.z); m.boite("bleu", 1.5, 0.14, 0.3, q.x, q.y - 0.95, q.z)
+    # la tour : quatre poteaux, des croisillons, la plate-forme, les garde-corps, le toit
+    H = 10.6
+    for sx in (-1.6, 1.6):
+        for sz in (-1.6, 1.6): m.boite("bleu", 0.3, H + 2.7, 0.3, sx, (H + 2.7)/2, sz)
+    for y0 in (0.4, 3.8, 7.2):
+        for sx in (-1.6, 1.6): m.barre("acier_clair", 0.1, (sx, y0, -1.6), (sx, y0 + 3.2, 1.6)); m.barre("acier_clair", 0.1, (sx, y0 + 3.2, -1.6), (sx, y0, 1.6))
+        m.barre("acier_clair", 0.1, (-1.6, y0, 1.6), (1.6, y0 + 3.2, 1.6)); m.barre("acier_clair", 0.1, (-1.6, y0 + 3.2, 1.6), (1.6, y0, 1.6))
+    m.boite("bois", 3.7, 0.3, 3.7, 0, H - 0.15, 0)
+    for y in (H + 0.55, H + 1.1):
+        m.boite("blanc", 3.5, 0.1, 0.1, 0, y, 1.6); m.boite("blanc", 0.1, 0.1, 3.5, -1.6, y, 0); m.boite("blanc", 0.1, 0.1, 1.5, 1.6, y, -0.9); m.boite("blanc", 1.9, 0.1, 0.1, 0.65, y, -1.6)
+    m.cyl("rouge", 3.0, 2.0, 0, H + 3.7, 0, axe="y", cotes=4, r2=0.06, ry=math.pi/4); m.boule("or", 0.26, 0, H + 4.85, 0); m.cyl("or", 0.04, 1.2, 0, H + 5.5, 0, axe="y", cotes=5); m.boite("rouge", 0.7, 0.4, 0.03, 0.37, H + 5.85, 0)
+    m.boite("bleu", 3.5, 0.2, 0.2, 0, H + 2.65, 1.6); m.boite("bleu", 3.5, 0.2, 0.2, 0, H + 2.65, -1.6); m.boite("bleu", 0.2, 0.2, 3.5, 1.6, H + 2.65, 0); m.boite("bleu", 0.2, 0.2, 3.5, -1.6, H + 2.65, 0)
+    # l'escalier en zigzag, côté nord : quatre volées, de vraies marches, des paliers, une rampe
+    V = 4; dh = H/V
+    for v in range(V):
+        s = 1 if v % 2 == 0 else -1; y0 = v*dh; zc = -2.15 if v % 2 == 0 else -3.05
+        for k in range(9):
+            t = (k + 0.5)/9; m.boite("bois", 0.3, 0.07, 0.8, -s*1.35 + s*2.7*t, y0 + dh*(k + 1)/9.6, zc)
+        for dz in (-0.4, 0.4): m.barre("acier", 0.1, (-s*1.5, y0 + 0.05, zc + dz), (s*1.5, y0 + dh - 0.05, zc + dz))
+        m.barre("blanc", 0.07, (-s*1.5, y0 + 1.0, zc - 0.42 if v % 2 else zc + 0.42), (s*1.5, y0 + dh + 0.95, zc - 0.42 if v % 2 else zc + 0.42))
+        m.boite("bois", 0.9, 0.1, 1.8, s*1.95, y0 + dh, -2.6)                                             # le palier, au bout de la volée
+        m.boite("bleu", 0.14, y0 + dh, 0.14, s*2.3, (y0 + dh)/2, -3.4); m.boite("bleu", 0.14, y0 + dh, 0.14, s*2.3, (y0 + dh)/2, -1.8)
+    m.boite("bois", 1.0, 0.1, 1.0, -1.95 + 0.5, H - 0.05, -2.15)
+    return m
 PIECES = [cheval("cheval_blanc", "blanc"), cheval("cheval_brun", "robe_brune"), carrousel()] + [nacelle("nacelle_" + t, t) for t in TEINTES] + [wagon("wagon_" + t, t) for t in TEINTES[:4]] \
-       + [portail(), stand_glaces(), chaises_mat(), chaises_haut(), chaise_volante(), chaise_volante("chaise_volante_bleu", "bleu"), bateau_portique(), bateau_coque(), trampoline()] + [transat("transat_" + t, t) for t in ("rouge", "bleu", "vert")]
+       + [portail(), stand_glaces(), chaises_mat(), chaises_haut(), chaise_volante(), chaise_volante("chaise_volante_bleu", "bleu"), bateau_portique(), bateau_coque(), trampoline()] + [transat("transat_" + t, t) for t in ("rouge", "bleu", "vert")] + [toboggan_piscine()]
 if __name__ == "__main__":
     sortie = {}; OU = {"cheval_blanc": (-9, 1.0, 6), "cheval_brun": (-7.4, 1.0, 6), "carrousel": (-8, 0, 0), "nacelle_rouge": (-1.5, 2.0, 6.5), "nacelle_bleu": (1, 2.0, 6.5), "wagon_jaune": (3.5, 0, 7), "wagon_vert": (5.6, 0, 7),
                        "portail": (0, 0, 13), "stand_glaces": (9, 0, 11), "chaises_mat": (3, 0, -1), "chaises_haut": (3, 7.5, -1), "bateau_portique": (16, 0, -2), "bateau_coque": (16, 9.0, -2), "trampoline": (10, 0, 6), "transat_bleu": (14.5, 0, 9)}
@@ -175,7 +242,7 @@ if __name__ == "__main__":
     for k in range(10):
         a = k*math.pi/5; c = chaise_volante("c", "bleu" if k % 2 else "rouge"); obs = c.objets(3 + math.cos(a)*4.4, -1 + math.sin(a)*4.4)
         for o in obs: o.location.z = 7.55
-    open("modeles-parc.js", "w").write("// Le parc d'attractions, fait avec Blender par cao/parc.py — ne pas modifier à la main\nwindow.MODELES_PARC = " + json.dumps({"couleurs": [[round(x, 3) for x in M.COUL[n]] for n in M.NOMS], "machines": sortie}, separators=(",", ":")) + ";\n")
+    open("modeles-parc.js", "w").write("// Le parc d'attractions, fait avec Blender par cao/parc.py — ne pas modifier à la main\nwindow.MODELES_PARC = " + json.dumps({"couleurs": [[round(x, 3) for x in M.COUL[n]] for n in M.NOMS], "machines": sortie, "chemins": {"toboggan_piscine": [[round(c, 2) for c in q] for q in chemin_toboggan()]}}, separators=(",", ":")) + ";\n")
     if len(sys.argv) > 1:
         sc = bpy.context.scene
         bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=90); me = bpy.data.meshes.new("sol"); bm.to_mesh(me)
