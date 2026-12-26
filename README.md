@@ -95,3 +95,9 @@ Elles remplacent l'ancien modèle importé. `cao/maisons.py` se sert des outils 
 Chez le marchand de machines du bourg : un quad, un pick-up, un gros tracteur (qui tire les outils) et une moissonneuse (qui récolte seule et se vide au silo).
 Ils sont faits avec Blender (dans `cao/machines.py`). Le bouton 🔁, ou la touche Tab, fait passer d'un véhicule au suivant sans marcher jusqu'à lui.
 Dans la bétaillère, les animaux sont à leur vraie taille : une vache prend deux places, un mouton une.
+
+## Le parc d'attractions
+
+Les pièces du parc sont faites avec Blender par `cao/parc.py`, qui écrit `modeles-parc.js` : carrousel et chevaux, nacelles de la grande roue, wagons, portails, transats,
+et trois manèges ajoutés à l'ouest — le bateau pirate, les chaises volantes et les trampolines — plus un marchand de glaces. Le jeu les assemble et les fait bouger ;
+le fermier s'assoit sur les manèges où l'on s'assoit et lève les bras sur les autres. Si ce fichier manque, le parc garde ses anciens manèges, sans les nouveaux.

@@ -1,0 +1,174 @@
+# Le parc d'attractions de « La ferme de Théo », fait avec Blender (bpy) : les pièces des manèges, que le jeu assemble et fait bouger.
+# Lancer : python parc.py [image.png]   → écrit modeles-parc.js
+import sys, math, json
+import machines as M
+from machines import Machine, bpy, bmesh, Vector
+PLUS = {"violet": (0.56, 0.31, 0.77), "orange": (0.94, 0.54, 0.14), "or": (0.95, 0.76, 0.2), "blanc": (0.98, 0.98, 0.96), "robe_brune": (0.6, 0.4, 0.24), "crin": (0.25, 0.18, 0.12),
+        "eau": (0.25, 0.7, 0.9), "glace_fraise": (0.96, 0.6, 0.7), "glace_vanille": (0.98, 0.93, 0.7), "gaufre": (0.85, 0.62, 0.32), "toile": (0.2, 0.22, 0.26)}
+for n, c in PLUS.items():
+    if n in M.COUL: continue
+    M.COUL[n] = c; M.NOMS.append(n); m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.85; M.MATS[n] = m
+TEINTES = ["rouge", "jaune", "bleu", "vert", "violet", "orange"]
+
+def cheval(nom, robe):                                   # un cheval de carrousel : il regarde vers z négatif, sa barre dorée le traverse
+    m = Machine(nom)
+    m.boule(robe, 1, 0, 0, 0.05, 0.27, 0.3, 0.62, fin=2)                                                  # le corps
+    m.boule(robe, 1, 0, 0.38, -0.55, 0.15, 0.36, 0.2, fin=2, rx=0.5); m.boule(robe, 1, 0, 0.68, -0.82, 0.14, 0.16, 0.3, fin=2, rx=-0.35)     # l'encolure, la tête
+    for s in (-1, 1):
+        m.boule(robe, 1, s*0.09, 0.86, -0.68, 0.04, 0.09, 0.04); m.boule("tache", 0.03, s*0.12, 0.72, -0.9)                       # les oreilles, les yeux
+        m.barre(robe, 0.1, (s*0.14, -0.15, -0.38), (s*0.14, -0.6, -0.62)); m.barre(robe, 0.09, (s*0.14, -0.6, -0.62), (s*0.14, -0.85, -0.4)); m.boule("or", 0.07, s*0.14, -0.88, -0.38)     # les pattes avant, repliées : il galope
+        m.barre(robe, 0.11, (s*0.14, -0.15, 0.48), (s*0.14, -0.62, 0.72)); m.barre(robe, 0.09, (s*0.14, -0.62, 0.72), (s*0.14, -0.9, 0.95)); m.boule("or", 0.07, s*0.14, -0.93, 0.98)
+    for k in range(5): m.boule("crin", 0.09, 0, 0.72 - k*0.11, -0.52 + k*0.06, 0.5, 1, 1)                                         # la crinière
+    m.barre("crin", 0.1, (0, 0.18, 0.62), (0, -0.25, 0.95)); m.boule("crin", 0.1, 0, -0.32, 0.98, 0.7, 1.4, 0.7)                   # la queue
+    m.boite("rouge", 0.58, 0.07, 0.62, 0, 0.3, 0.08); m.boite("or", 0.6, 0.05, 0.1, 0, 0.3, -0.25); m.boite("or", 0.6, 0.05, 0.1, 0, 0.3, 0.4)     # la selle
+    m.boule("rouge", 0.14, 0, 0.36, 0.38, 1.6, 0.7, 0.6); m.boite("bleu", 0.3, 0.035, 0.035, 0, 0.62, -1.06); m.barre("bleu", 0.03, (0.15, 0.62, -1.06), (0.2, 0.4, -0.5)); m.barre("bleu", 0.03, (-0.15, 0.62, -1.06), (-0.2, 0.4, -0.5))
+    m.cyl("or", 0.045, 4.4, 0, 1.1, -0.18, axe="y", cotes=6)
+    return m
+def carrousel():                                         # tout ce qui tourne, sauf les chevaux : le plateau, le mât, le chapiteau rayé
+    m = Machine("carrousel")
+    m.cyl("rouge", 5.2, 0.4, 0, 0.2, 0, axe="y", cotes=20); m.cyl("or", 5.3, 0.1, 0, 0.42, 0, axe="y", cotes=20); m.cyl("creme", 4.9, 0.06, 0, 0.47, 0, axe="y", cotes=20)
+    m.cyl("creme", 0.7, 4.3, 0, 2.6, 0, axe="y", cotes=10)
+    for k in range(5): m.cyl("rouge" if k % 2 else "or", 0.76, 0.22, 0, 1.0 + k*0.85, 0, axe="y", cotes=10)
+    N = 16
+    for k in range(N):                                                                                       # le chapiteau : des quartiers rouges et crème
+        a0, a1 = 2*math.pi*k/N, 2*math.pi*(k+1)/N; c = "rouge" if k % 2 else "creme"
+        P = [m.bm.verts.new((0, 6.9, 0)), m.bm.verts.new((math.cos(a0)*5.7, 4.9, math.sin(a0)*5.7)), m.bm.verts.new((math.cos(a1)*5.7, 4.9, math.sin(a1)*5.7))]
+        Q = [m.bm.verts.new((math.cos(a0)*5.7, 4.25, math.sin(a0)*5.7)), m.bm.verts.new((math.cos(a1)*5.7, 4.25, math.sin(a1)*5.7))]
+        m.bm.faces.new((P[0], P[2], P[1])); m.bm.faces.new((P[1], P[2], Q[1], Q[0])); m._pose(P + Q, "rouge" if k % 2 == 0 else "creme", M.Matrix.Identity(4))
+        am = (a0 + a1)/2; m.boule("or", 0.16, math.cos(a0)*5.75, 4.2, math.sin(a0)*5.75); m.boule("phare", 0.11, math.cos(am)*5.74, 4.6, math.sin(am)*5.74)
+    m.cyl("creme", 5.6, 0.12, 0, 4.86, 0, axe="y", cotes=16); m.boule("or", 0.42, 0, 7.15, 0); m.cyl("or", 0.05, 0.9, 0, 7.8, 0, axe="y", cotes=5); m.boite("rouge", 0.5, 0.3, 0.03, 0.27, 8.0, 0)
+    return m
+def nacelle(nom, teinte):                                # une nacelle de grande roue : elle pend sous son axe (y = 0), le plancher est à y = -1,95
+    m = Machine(nom)
+    m.profil(teinte, [(-0.95, -2.0), (-1.05, -1.15), (-0.95, -1.05), (0.95, -1.05), (1.05, -1.15), (0.95, -2.0)], -0.85, 0.85)
+    m.boite("creme", 1.5, 0.5, 1.7, 0, -1.3, 0); m.boite("toile", 1.4, 0.06, 1.6, 0, -1.9, 0)                # le creux, où l'on s'assoit
+    for z in (-0.6, 0.6): m.boite("or", 1.4, 0.1, 0.42, 0, -1.5, z)
+    for x in (-0.8, 0.8):
+        for z in (-0.9, 0.9): m.boite("acier_clair", 0.07, 1.0, 0.07, x, -0.6, z)
+    m.cyl(teinte, 1.45, 0.5, 0, -0.1, 0, axe="y", cotes=10, r2=0.1); m.cyl("creme", 1.5, 0.08, 0, -0.38, 0, axe="y", cotes=10); m.boule("or", 0.14, 0, 0.2, 0)     # le toit en parasol
+    return m
+def wagon(nom, teinte):                                  # un wagon de montagnes russes : il roule vers z négatif, posé sur le rail (y = 0)
+    m = Machine(nom)
+    m.profil(teinte, [(-1.05, 0.25), (-0.95, 0.75), (-0.45, 1.0), (-0.3, 0.6), (0.75, 0.6), (0.85, 1.25), (0.95, 1.25), (0.95, 0.25)], -0.6, 0.6)
+    m.boite("toile", 1.0, 0.12, 0.9, 0, 0.62, 0.25); m.boite("or", 1.24, 0.1, 1.9, 0, 0.3, -0.05); m.boite("acier_clair", 1.1, 0.06, 0.06, 0, 1.0, -0.25)       # le siège, la barre qu'on tient
+    for s in (-1, 1):
+        m.barre("acier_clair", 0.05, (s*0.52, 0.7, -0.25), (s*0.52, 1.0, -0.25)); m.boule("phare", 0.1, s*0.3, 0.6, -1.06)
+        for z in (-0.6, 0.6): m.cyl("noir", 0.17, 0.12, s*0.66, 0.12, z, cotes=8)
+    return m
+def portail():                                           # l'entrée : deux tours rayées et une arche ; le nom est posé dessus par le jeu
+    m = Machine("portail")
+    for s in (-1, 1):
+        for k in range(5): m.cyl("rouge" if k % 2 else "creme", 0.55, 1.0, s*3.6, 0.5 + k, 0, axe="y", cotes=8)
+        m.cyl("bleu", 0.85, 1.3, s*3.6, 5.65, 0, axe="y", cotes=8, r2=0.02); m.boule("or", 0.16, s*3.6, 6.4, 0); m.cyl("or", 0.62, 0.14, s*3.6, 5.0, 0, axe="y", cotes=8)
+    m.boite("jaune", 7.8, 2.4, 0.4, 0, 5.2, 0); m.boite("rouge", 8.0, 0.2, 0.5, 0, 6.45, 0); m.boite("rouge", 8.0, 0.2, 0.5, 0, 3.95, 0)
+    for k in range(9): m.boule("phare", 0.13, -3.2 + k*0.8, 6.62, 0)
+    return m
+def stand_glaces():                                      # le marchand de glaces, avec son grand cornet sur le toit
+    m = Machine("stand_glaces")
+    m.boite("creme", 3.2, 1.1, 2.2, 0, 0.55, 0); m.boite("rose", 3.3, 0.12, 2.3, 0, 1.14, 0)
+    for x in (-1.5, 1.5):
+        for z in (-1.0, 1.0): m.boite("blanc", 0.12, 1.5, 0.12, x, 1.9, z)
+    for k in range(8): m.boite("rose" if k % 2 else "blanc", 0.42, 0.1, 2.9, -1.47 + k*0.42, 2.72, 0.1, rx=0.14)        # le store rayé
+    m.boite("blanc", 3.4, 0.3, 0.06, 0, 2.52, 1.52)
+    m.cyl("gaufre", 0.5, 1.5, 0, 3.6, 0, axe="y", cotes=8, r2=0.03, rx=math.pi); m.boule("glace_fraise", 0.6, 0, 4.6, 0, 1, 0.9, 1, fin=2); m.boule("glace_vanille", 0.5, 0, 5.3, 0, 1, 0.9, 1, fin=2); m.boule("rouge", 0.16, 0, 5.85, 0)
+    for k, c in enumerate(("glace_fraise", "glace_vanille", "gaufre")): m.cyl(c, 0.2, 0.3, -0.9 + k*0.9, 1.3, 0.5, axe="y", cotes=8)
+    return m
+def chaises_mat():                                       # les chaises volantes : le socle et le mât, qui ne bougent pas
+    m = Machine("chaises_mat")
+    m.cyl("bleu", 3.2, 0.5, 0, 0.25, 0, axe="y", cotes=12); m.cyl("or", 3.3, 0.1, 0, 0.52, 0, axe="y", cotes=12)
+    for k in range(7): m.cyl("rouge" if k % 2 else "creme", 0.6, 1.0, 0, 1.0 + k, 0, axe="y", cotes=8)
+    return m
+def chaises_haut():                                      # la couronne qui tourne, au sommet (y = 0 à sa base)
+    m = Machine("chaises_haut")
+    m.cyl("rouge", 5.2, 0.5, 0, 0.25, 0, axe="y", cotes=12); m.cyl("or", 5.3, 0.14, 0, 0.0, 0, axe="y", cotes=12)
+    N = 12
+    for k in range(N):
+        a0, a1 = 2*math.pi*k/N, 2*math.pi*(k+1)/N
+        P = [m.bm.verts.new((0, 2.6, 0)), m.bm.verts.new((math.cos(a0)*5.2, 0.5, math.sin(a0)*5.2)), m.bm.verts.new((math.cos(a1)*5.2, 0.5, math.sin(a1)*5.2))]
+        m.bm.faces.new((P[0], P[2], P[1])); m._pose(P, "jaune" if k % 2 else "bleu", M.Matrix.Identity(4))
+        m.boule("phare", 0.14, math.cos(a0)*5.3, 0.25, math.sin(a0)*5.3)
+    m.boule("or", 0.4, 0, 2.8, 0)
+    return m
+def chaise_volante():                                    # une chaise : elle pend sous son attache (y = 0), l'assise est à y = -3,6
+    m = Machine("chaise_volante")
+    for s in (-1, 1): m.barre("acier_clair", 0.035, (s*0.3, 0, 0), (s*0.34, -3.3, 0.22)); m.barre("acier_clair", 0.035, (s*0.3, 0, 0), (s*0.34, -3.55, -0.3))
+    m.boite("rouge", 0.8, 0.08, 0.6, 0, -3.6, 0); m.boite("rouge", 0.8, 0.6, 0.08, 0, -3.3, 0.3); m.boite("acier_clair", 0.82, 0.05, 0.05, 0, -3.3, -0.32)
+    return m
+def bateau_portique():                                   # le bateau pirate : le portique, avec l'axe à 9 m de haut
+    m = Machine("bateau_portique")
+    for s in (-1, 1):
+        for c in (-1, 1): m.barre("bleu", 0.38, (c*4.2, 0, s*2.6), (0, 9.0, s*2.3)); m.boite("acier", 1.2, 0.3, 1.2, c*4.2, 0.15, s*2.6)
+        m.boule("or", 0.45, 0, 9.0, s*2.45)
+    m.cyl("acier", 0.26, 5.2, 0, 9.0, 0, axe="z", cotes=8)
+    m.boite("bois", 12, 0.3, 3.2, 0, 0.9, 4.6); m.boite("bois_fonce", 12, 0.12, 0.12, 0, 2.0, 6.1)       # le quai d'embarquement et sa rambarde
+    for x in (-5.8, -2.9, 0, 2.9, 5.8): m.boite("bois_fonce", 0.14, 1.0, 0.14, x, 1.5, 6.1); m.boite("bois_fonce", 0.3, 0.9, 0.3, x, 0.45, 4.6)
+    return m
+def bateau_coque():                                      # la coque, qui se balance : elle pend sous l'axe (y = 0), le pont est à y = -6,6
+    m = Machine("bateau_coque")
+    for s in (-1, 1): m.barre("acier", 0.22, (s*0.0 + s*0.01, 0, s*1.2), (s*0.01, -6.0, s*1.2))
+    m.profil("bois_fonce", [], 0, 0) if False else None
+    A = [(-6.4, -5.2), (-5.2, -7.3), (5.2, -7.3), (6.4, -5.2), (5.0, -6.0), (-5.0, -6.0)]                 # la coque, vue de côté (ici x est le long du bateau)
+    for s in (-1, 1):
+        P = [m.bm.verts.new((x, y, s*1.5)) for x, y in A]; Q = [m.bm.verts.new((x*0.97, y, s*1.35)) for x, y in A]
+        m.bm.faces.new(P if s > 0 else P[::-1]); m.bm.faces.new(Q[::-1] if s > 0 else Q); m._pose(P + Q, "bois_fonce", M.Matrix.Identity(4))
+    m.boite("bois", 10.2, 0.2, 2.9, 0, -6.7, 0); m.boite("bois_fonce", 10.6, 0.3, 3.1, 0, -7.3, 0)
+    for s in (-1, 1): m.boite("rouge", 11.6, 0.3, 0.14, 0, -5.9, s*1.52); m.boite("or", 11.6, 0.1, 0.16, 0, -6.15, s*1.53)
+    for x in (-3.6, -1.8, 0, 1.8, 3.6): m.boite("rouge", 0.5, 0.45, 2.6, x, -6.38, 0)                      # les bancs
+    m.barre("bois_fonce", 0.3, (-6.2, -5.4, 0), (-7.4, -3.6, 0)); m.boule("or", 0.5, -7.6, -3.3, 0, 1.3, 1, 0.8); m.boule("tache", 0.08, -7.9, -3.2, 0.3); m.boule("tache", 0.08, -7.9, -3.2, -0.3)     # la figure de proue
+    m.barre("bois_fonce", 0.3, (6.2, -5.4, 0), (7.0, -4.0, 0)); m.boite("toile", 0.05, 1.3, 1.6, 7.0, -3.2, 0); m.boule("blanc", 0.28, 7.05, -3.1, 0, 0.3, 1, 1)                                     # le drapeau noir
+    return m
+def trampoline():
+    m = Machine("trampoline")
+    m.cyl("bleu", 2.4, 0.22, 0, 0.75, 0, axe="y", cotes=12); m.cyl("toile", 2.0, 0.24, 0, 0.76, 0, axe="y", cotes=12)
+    for k in range(6):
+        a = k*math.pi/3; m.barre("acier_clair", 0.1, (math.cos(a)*2.2, 0.7, math.sin(a)*2.2), (math.cos(a)*2.5, 0, math.sin(a)*2.5))
+        m.boite("jaune", 0.5, 0.06, 0.5, math.cos(a + 0.52)*2.2, 0.88, math.sin(a + 0.52)*2.2)
+    return m
+def transat(nom, teinte):                                # un transat et son parasol, au bord de la piscine
+    m = Machine(nom)
+    m.boite("blanc", 0.9, 0.08, 1.5, 0, 0.36, 0.3); m.boite("blanc", 0.9, 0.08, 0.9, 0, 0.62, -0.75, rx=-0.7); m.boite(teinte, 0.8, 0.06, 1.4, 0, 0.42, 0.3); m.boite(teinte, 0.8, 0.06, 0.8, 0, 0.68, -0.74, rx=-0.7)
+    for x in (-0.38, 0.38):
+        for z in (-0.3, 0.9): m.boite("blanc", 0.07, 0.34, 0.07, x, 0.17, z)
+    m.cyl("acier_clair", 0.05, 2.6, 1.1, 1.3, -0.6, axe="y", cotes=6)
+    for k in range(8):
+        a0, a1 = 2*math.pi*k/8, 2*math.pi*(k+1)/8
+        P = [m.bm.verts.new((1.1, 2.9, -0.6)), m.bm.verts.new((1.1 + math.cos(a0)*1.6, 2.35, -0.6 + math.sin(a0)*1.6)), m.bm.verts.new((1.1 + math.cos(a1)*1.6, 2.35, -0.6 + math.sin(a1)*1.6))]
+        m.bm.faces.new((P[0], P[2], P[1])); m._pose(P, teinte if k % 2 else "blanc", M.Matrix.Identity(4))
+    return m
+
+PIECES = [cheval("cheval_blanc", "blanc"), cheval("cheval_brun", "robe_brune"), carrousel()] + [nacelle("nacelle_" + t, t) for t in TEINTES] + [wagon("wagon_" + t, t) for t in TEINTES[:4]] \
+       + [portail(), stand_glaces(), chaises_mat(), chaises_haut(), chaise_volante(), bateau_portique(), bateau_coque(), trampoline()] + [transat("transat_" + t, t) for t in ("rouge", "bleu", "vert")]
+if __name__ == "__main__":
+    sortie = {}; OU = {"cheval_blanc": (-9, 1.0, 6), "cheval_brun": (-7.4, 1.0, 6), "carrousel": (-8, 0, 0), "nacelle_rouge": (-1.5, 2.0, 6.5), "nacelle_bleu": (1, 2.0, 6.5), "wagon_jaune": (3.5, 0, 7), "wagon_vert": (5.6, 0, 7),
+                       "portail": (0, 0, 13), "stand_glaces": (9, 0, 11), "chaises_mat": (3, 0, -1), "chaises_haut": (3, 7.5, -1), "bateau_portique": (16, 0, -2), "bateau_coque": (16, 9.0, -2), "trampoline": (10, 0, 6), "transat_bleu": (14.5, 0, 9)}
+    for m in PIECES:
+        vu = m.nom in OU; x, y, z = OU.get(m.nom, (200, 0, 200)); obs = m.objets(x, z)
+        for o in obs: o.location.z = y; o.hide_render = not vu
+        pieces = []; total = 0
+        for p in m.pieces:
+            me = p["me"]; P = []; C = []; o = p["o"]
+            for f in me.polygons:
+                for i in f.vertices: v = me.vertices[i].co; P += [round(v.x - o[0], 3), round(v.z - o[1], 3), round(-v.y - o[2], 3)]
+                C.append(f.material_index)
+            total += len(C); pieces.append({"n": p["n"], "o": [round(q, 3) for q in o], "r": p["r"], "t": p["t"], "p": P, "c": C})
+        sortie[m.nom] = pieces; print(m.nom, total, "triangles")
+    # dans l'image : dix chaises autour de la couronne
+    for k in range(10):
+        a = k*math.pi/5; c = chaise_volante(); obs = c.objets(3 + math.cos(a)*4.4, -1 + math.sin(a)*4.4)
+        for o in obs: o.location.z = 7.55
+    open("modeles-parc.js", "w").write("// Le parc d'attractions, fait avec Blender par cao/parc.py — ne pas modifier à la main\nwindow.MODELES_PARC = " + json.dumps({"couleurs": [[round(x, 3) for x in M.COUL[n]] for n in M.NOMS], "machines": sortie}, separators=(",", ":")) + ";\n")
+    if len(sys.argv) > 1:
+        sc = bpy.context.scene
+        bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=90); me = bpy.data.meshes.new("sol"); bm.to_mesh(me)
+        ms = bpy.data.materials.new("sol"); ms.use_nodes = True; ms.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.78, 0.74, 0.6, 1); me.materials.append(ms); sc.collection.objects.link(bpy.data.objects.new("sol", me))
+        so = bpy.data.lights.new("soleil", "SUN"); so.energy = 2.3; so.angle = 0.05; o = bpy.data.objects.new("soleil", so); o.rotation_euler = (0.8, 0.1, 0.5); sc.collection.objects.link(o)
+        w = bpy.data.worlds.new("ciel"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.8, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.55; sc.world = w
+        cam = bpy.data.cameras.new("cam"); cam.lens = 38; oc = bpy.data.objects.new("cam", cam); oc.location = (5, -42, 17); sc.collection.objects.link(oc); sc.camera = oc
+        d = Vector((4, -3, 4.2)) - oc.location; oc.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 18; sc.cycles.use_denoising = False; sc.render.threads_mode = "FIXED"; sc.render.threads = 2
+        sc.render.resolution_x = 1600; sc.render.resolution_y = 800; sc.view_settings.view_transform = "Standard"
+        try:
+            sc.render.use_freestyle = True; ls = sc.view_layers[0].freestyle_settings.linesets.new("encre"); ls.linestyle.thickness = 1.4; ls.linestyle.color = (0.1, 0.09, 0.07)
+            ls.select_silhouette = True; ls.select_border = True; ls.select_crease = True; sc.view_layers[0].freestyle_settings.crease_angle = math.radians(120)
+        except Exception: print("pas de trait")
+        sc.render.filepath = sys.argv[1]; bpy.ops.render.render(write_still=True)
