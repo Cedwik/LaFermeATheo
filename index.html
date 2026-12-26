@@ -197,32 +197,17 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
-<script src="style.js"></script>
 <script src="peerjs.min.js"></script>
-<script src="aventure.js"></script>
-<!-- le modèle 3D du tracteur (si ce fichier manque, le jeu garde le tracteur en blocs) -->
-<script src="tracteur-modele.js"></script>
-<!-- les modèles 3D du décor : arbres, brouette, éolienne (s'il manque, le jeu garde ses formes d'origine) -->
-<script src="modeles-decor.js"></script>
-<!-- les modèles 3D de la vache et du mouton (s'il manque, le jeu garde ses animaux en blocs) -->
-<script src="modeles-animaux.js"></script>
-<!-- les modèles 3D des voitures qui passent sur la route (s'il manque, la route reste vide) -->
-<script src="modeles-voitures.js"></script>
-<!-- le modèle 3D du fermier (s'il manque, le jeu garde le fermier en blocs) -->
-<script src="charger-cao.js"></script>
-<!-- les arbres faits avec Blender (s'il manque, le jeu garde ses anciens arbres) -->
-<script src="modeles-arbres.js"></script>
-<!-- les outils et l'abatteuse faits avec Blender (s'il manque, le jeu garde ses machines en blocs) -->
-<script src="modeles-machines.js"></script>
-<!-- les maisons faites avec Blender (s'il manque, il n'y a pas de maisons) -->
-<script src="modeles-maisons.js"></script>
-<!-- le parc d'attractions fait avec Blender (s'il manque, le parc garde ses anciens manèges, sans les nouveaux) -->
-<script src="modeles-parc.js"></script>
-<script src="modeles-ferme.js"></script>
-<script src="carte.js"></script>
-<script src="modele-fermier.js"></script>
-<script src="modele-fermiere.js"></script>
-<script src="modeles-batiments.js"></script>
+<!-- Les fichiers du jeu : le style, l'aventure, la carte et les modèles 3D (tracteur, décor, animaux, voitures, fermier, arbres, machines, maisons, parc, ferme, bâtiments).
+     S'il en manque un, le jeu garde ses formes d'origine. Sur GitHub, on ajoute le numéro de version au nom demandé : sans cela, le navigateur peut garder
+     un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
+<script>
+(function(){
+  var VERSION = "2026-12-26-f", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
+  for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
+})();
+</script>
 <script>
 "use strict";
 /* ============================================================
@@ -1910,8 +1895,7 @@ function lampadaire(x, z){
   const a = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), mAmpoule); a.position.set(x, 4.4, z); scene.add(a);
   halo(scene, x, z, 15, 15);
 }
-// les lampadaires de la ferme : dans les coins, contre les bâtiments, jamais au milieu du passage
-for(const [x,z] of [[-13.7,14.2],[13.5,35.0],[-13.4,35.0],[18.8,38.4],[40.6,35.9]]) lampadaire(x, z);
+// (les lampadaires de la cour de la ferme ont été retirés : ils gênaient le passage)
 
 /* ================= la ville ================= */
 // Théoville, à l'ouest de la ferme, le long de la route. On se gare, on descend, et on entre à pied dans les bâtiments.
