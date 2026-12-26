@@ -217,7 +217,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-u", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-v", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -1608,24 +1608,27 @@ for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const c of ["g", "d"]){
 // la garde-robe : des chapeaux faits avec Blender, posés sur la tête à la place du chapeau de paille
 const TENUES = [
   { id: "travail",   nom: "👒 Travail" },
-  { id: "casquette", nom: "🧢 Casquette", chapeau: "chapeau_casquette", chemise: 0x3b82c4, carreaux: 0x2a5f96 },
-  { id: "cire",      nom: "🌧️ Ciré",      chapeau: "chapeau_capuche",   chemise: 0xf2c81e, carreaux: 0xd9ae10, pantalon: 0xe0b414 },
-  { id: "bucheron",  nom: "🪓 Bûcheron",  chapeau: "chapeau_casque",    chemise: 0xc0392b, carreaux: 0x2b2b2b, il_faut: () => !!S.medailles.arbres, comment: "Gagne la médaille du bûcheron (100 arbres coupés)." },
-  { id: "fete",      nom: "🎉 Fête",      chapeau: "chapeau_fete",      chemise: 0xf5f1e6, carreaux: 0xe6b422, pantalon: 0x7d3c98, il_faut: () => Object.keys(S.medailles).filter(k => S.medailles[k]).length >= 3, comment: "Gagne trois médailles." }
+  { id: "casquette", nom: "🧢 Casquette", chapeau: "chapeau_casquette", pose: [0.5, -0.02], chemise: 0x3b82c4, carreaux: 0x2a5f96 },
+  { id: "cire",      nom: "🌧️ Ciré",      chapeau: "chapeau_capuche",   pose: [0.4, 0.13], chemise: 0xf2c81e, carreaux: 0xd9ae10, pantalon: 0xe0b414 },
+  { id: "bucheron",  nom: "🪓 Bûcheron",  chapeau: "chapeau_casque",    pose: [0.5, -0.02], chemise: 0xc0392b, carreaux: 0x2b2b2b, il_faut: () => !!S.medailles.arbres, comment: "Gagne la médaille du bûcheron (100 arbres coupés)." },
+  { id: "fete",      nom: "🎉 Fête",      chapeau: "chapeau_fete",      pose: [0.36, -0.03], haut: true, chemise: 0xf5f1e6, carreaux: 0xe6b422, pantalon: 0x7d3c98, il_faut: () => Object.keys(S.medailles).filter(k => S.medailles[k]).length >= 3, comment: "Gagne trois médailles." }
 ];
 const SALOPETTES = ["", "#2f6fb5", "#b03a2e", "#6c3483", "#d68910", "#555555"];
 for(const [m, cle] of [[FERMIER3D, "fermier"], [FERMIERE3D, "fermiere"]]) if(m){
   m.cle = cle; m.paille = []; m.chapeaux = {};
   m.groupes.tete.traverse(o => { if(o.isMesh && /(^| )(ble|bord|calotte|bord_dessous|brins|epi|tressage|ruban|plume|fleur|coeur_fleur)( |$)/.test(o.name)) m.paille.push(o); });
-  for(const t of TENUES) if(t.chapeau){ const g = new THREE.Group(); if(!poserMachine(g, t.chapeau)) continue; g.name = "chapeau:" + t.id; g.position.set(0, 0.29, -0.03); g.scale.setScalar(1.42); g.visible = false; m.groupes.tete.add(g); m.chapeaux[t.id] = g; }
+  for(const t of TENUES) if(t.chapeau){ const g = new THREE.Group(); if(!poserMachine(g, t.chapeau)) continue; g.name = "chapeau:" + t.id; g.position.set(0, t.pose[0], t.pose[1]); g.scale.setScalar(1.42); g.visible = false; m.groupes.tete.add(g); m.chapeaux[t.id] = g; }
 }
 function tenuePortee(){ const t = TENUES.find(q => q.id === (meteo() === 2 ? "cire" : S.reg.tenue)) || TENUES[0]; return t.il_faut && !t.il_faut() ? TENUES[0] : t; }      // sous la pluie, on enfile le ciré
 function vetir(m, t){
   const origine = piece => { const pc = window.MODELES_CAO[m.cle].pieces.find(x => x.n.includes(piece)); return pc ? new THREE.Color(...pc.c) : null; };
   for(const piece of ["chemise", "carreaux", "pantalon"]){ const o = origine(piece); if(!o) continue; m.peindre(piece, t[piece] !== undefined ? t[piece] : piece === "pantalon" && t === tenuePortee() && S.reg.salopette ? S.reg.salopette : o); }
+  { const pc = window.MODELES_CAO[m.cle].pieces.find(x => x.n.includes("pantalon")), po = origine("poche"); if(pc && po){ const c = new THREE.Color(...pc.c); m.peindre("poche", t.pantalon !== undefined ? new THREE.Color(t.pantalon).multiplyScalar(0.72) : t === tenuePortee() && S.reg.salopette ? new THREE.Color(S.reg.salopette).multiplyScalar(0.72) : po); } }      // la poche et l'ourlet suivent la salopette
   for(const o of m.paille) o.visible = !(t.chapeau && m.chapeaux[t.id]);
   for(const k in m.chapeaux) m.chapeaux[k].visible = k === t.id;
+  m.haut = t.haut && m.chapeaux[t.id] ? m.chapeaux[t.id] : null;
 }
+function chapeauSousToit(){ for(const m of [FERMIER3D, FERMIERE3D]) if(m && m.haut) m.haut.visible = actif === 2 || actif === 3; }      // le chapeau pointu ne passe pas sous un toit : on l'enlève au volant (sauf sur le quad)
 for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const k in m.groupes) m.groupes[k].name = "art:" + k;      // pour retrouver les bras et les jambes, aussi sur les copies des autres joueurs
 // où s'assoit celui qui conduit : hauteur du siège, recul par rapport au milieu du véhicule, taille du personnage une fois assis
 const SIEGES = [ { y: MODELE ? 1.62 : 1.5, z: MODELE ? 0.75 : 0.8, t: 0.8 }, { y: 1.9, z: 0.95, t: 0.8 } ];
@@ -2150,7 +2153,9 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     const l = ligne(points);
     const t = new THREE.Mesh(ruban(l, large + 6.4, 0.03, 8), mPave); t.receiveShadow = true; scene.add(t);
     const c = new THREE.Mesh(ruban(l, large, 0.045, 8), mRue); c.receiveShadow = true; scene.add(c);
-    if(lampes) for(let d = 16, n = 0; d < l.total - 10; d += 30, n++){ const q = pointSur(l, d), k = (n % 2 ? 1 : -1)*(large/2 + 1.3); lampadaire(q.x - q.tz*k, q.z + q.tx*k); }
+    if(lampes) for(let d = 16, n = 0; d < l.total - 10; d += 30, n++){ const q = pointSur(l, d), k = (n % 2 ? 1 : -1)*(large/2 + 1.3), lx = q.x - q.tz*k, lz = q.z + q.tx*k;
+      if(pres(L_ROUTE, lx, lz, 30).d < ROUTE.largeur/2 + 1.5 || (L_NORD && pres(L_NORD, lx, lz, 30).d < 4.5)) continue;      // pas au milieu d'une autre route
+      lampadaire(lx, lz); }
     return l;
   };
   // un parking : des places tracées au sol
@@ -2208,10 +2213,24 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
         if(mieux){ const q = { cle, x: mieux.x, z: mieux.z, r, a: versRue(mieux.x, mieux.z) }; grands.push(q); }
       }
       BOURG.grands = grands;
-      if(piecesMachine("jardin")) for(const l of Lr) for(let d = 6, n = 0; d < l.total - 4 && BOURG.maisons.length < 38; d += 5, n++){
-        const q = pointSur(l, d), k = (n % 2 ? 1 : -1)*(n % 4 < 2 ? 11.5 : 26), x = Math.round((q.x - q.tz*k)*10)/10, z = Math.round((q.z + q.tx*k)*10)/10;
+      const coins = (x, z, a, d) => { const c = Math.cos(a), si = Math.sin(a), P = []; for(let u=-1;u<=1;u+=0.5) for(let v=-1;v<=1;v+=0.5) if(Math.abs(u) === 1 || Math.abs(v) === 1) P.push([x + (u*c + v*si)*d, z + (-u*si + v*c)*d]); return P; };
+      const dans = (m, x, z, d) => { const c = Math.cos(m.a), si = Math.sin(m.a), dx = x-m.x, dz = z-m.z; return Math.abs(dx*c - dz*si) < d && Math.abs(dx*si + dz*c) < d; };
+      const jardinBon = (x, z, a) => {                       // tout le tour du jardin : hors des trottoirs, de la grand-route, de la place, du parking, des autres terrains
+        const P = coins(x, z, a, 6.8);
+        for(const [qx, qz] of P){
+          if(Lr.some(l => pres(l, qx, qz, 60).d < 6.9) || pres(L_ROUTE, qx, qz, 60).d < ROUTE.largeur/2 + 3 || Math.hypot(qx-px, qz-pz) < pr + 1) return false;
+          if(Math.abs(qx-Qp.x) < Qp.l/2 + 2 && Math.abs(qz-Qp.z) < Qp.p/2 + 2) return false;
+          if(BOURG.lots.some(q => Math.hypot(q.x-qx, q.z-qz) < 8.5) || grands.some(q => Math.hypot(q.x-qx, q.z-qz) < q.r + 1)) return false;
+          if(BOURG.maisons.some(m => m.jardin ? dans(m, qx, qz, 7.0) : Math.hypot(m.x-qx, m.z-qz) < 5.5)) return false;
+        }
+        return !BOURG.maisons.some(m => m.jardin && coins(m.x, m.z, m.a, 6.8).some(([qx, qz]) => dans({ x, z, a }, qx, qz, 7.0)));
+      };
+      if(piecesMachine("jardin")) for(const k0 of [13.9, 29, 44]) for(const l of Lr) for(let d = 8, n = 0; d < l.total - 6 && BOURG.maisons.length < 36; d += 2.5, n++) for(const cote of [-1, 1]){
+        const q = pointSur(l, d), k = cote*k0, x = Math.round((q.x - q.tz*k)*10)/10, z = Math.round((q.z + q.tx*k)*10)/10;
         if(occupe(x, z, 2.2, 13.2)) continue;
-        BOURG.maisons.push({ x, z, a: Math.atan2(q.x-x, q.z-z), l: 6.2, p: 6.2, jardin: true });
+        const pp = Lr.map(li => { const r = pres(li, x, z), p = pointSur(li, r.s); return { d: r.d, x: p.x, z: p.z }; }).sort((u, v) => u.d - v.d)[0], a = Math.atan2(pp.x-x, pp.z-z);      // la porte regarde la rue la plus proche
+        if(!jardinBon(x, z, a)) continue;
+        BOURG.maisons.push({ x, z, a, l: 6.2, p: 6.2, jardin: true });
       }
     }
     BOURG.rues.forEach(r => rue(r, 6.4, true));
@@ -2235,7 +2254,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     { const rond = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xff9f43 })); rond.rotation.x = -Math.PI/2; rond.position.set(MARCHE_LIEU.x, 0.09, MARCHE_LIEU.z); scene.add(rond); }
     if(DECOR) for(let n=0;n<16;n++){                                                              // des arbres autour du bourg, toujours aux mêmes endroits
       const t = n*2.39996 + 0.7, R = BOURG.rayon - 4 - (n*7 % 9), x = BOURG.x + Math.sin(t)*R, z = BOURG.z + Math.cos(t)*R*0.96;
-      if(pres(L_ROUTE, x, z, 30).d > 12 && !BOURG.rues.some(r => pres(ligne(r), x, z, 20).d < 16)) arbreVille(x, z, 1 + n%3);
+      if(pres(L_ROUTE, x, z, 30).d > 12 && !BOURG.rues.some(r => pres(ligne(r), x, z, 20).d < 16) && !BOURG.maisons.some(m => Math.hypot(m.x-x, m.z-z) < (m.jardin ? 10.5 : 6)) && !BOURG.grands.some(q => Math.hypot(q.x-x, q.z-z) < q.r + 3)) arbreVille(x, z, 1 + n%3);
     }
   } else {
     dalle(-208, -80, 36, 54.5, matiere("#b9b2a3", 26)); dalle(-146.5, -80, 61.5, 80, mPave);
@@ -2266,7 +2285,16 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     }
   }
   // les panneaux : le nom aux deux entrées de la ville, et la direction à la sortie de la ferme
-  const panneauRoute = (x, z, tour, lignes, l, h) => {
+  const horsRoute = (x, z) => {                 // pousse un panneau hors des routes, des rues et de leurs trottoirs
+    const R = [[L_ROUTE, ROUTE.largeur/2 + 1.6]]; if(L_NORD) R.push([L_NORD, 4.6]);
+    if(BOURG) for(const r of BOURG.rues) R.push([ligne(r), 7.2]); if(HAMEAU) for(const r of HAMEAU.rues) R.push([ligne(r), 6.5]);
+    for(let tour = 0; tour < 12; tour++){ let bouge = false;
+      for(const [li, w] of R){ const q = pres(li, x, z); if(q.d >= w) continue; const pt = pointSur(li, q.s); let dx = x-pt.x, dz = z-pt.z, d = Math.hypot(dx, dz); if(d < 0.05){ dx = -pt.tz; dz = pt.tx; d = 1; } x = pt.x + dx/d*(w + 0.2); z = pt.z + dz/d*(w + 0.2); bouge = true; }
+      if(!bouge) break; }
+    return [x, z];
+  };
+  const panneauRoute = (x0, z0, tour, lignes, l, h) => {
+    const [x, z] = horsRoute(x0, z0);
     const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = tour; scene.add(p);
     bloc(0.22,3,0.22, mSombre, 0,1.5,0, p); ronds.push({ x, z, r: 0.3 });
     const m = texte(lignes), a = new THREE.Mesh(new THREE.PlaneGeometry(l, h), m); a.position.set(0, 3.1, 0.14); p.add(a);
@@ -2660,7 +2688,7 @@ function animerVille(dt){
     else if(h.mode === "passe"){
       v = h.vit; h.s += h.sens*v*dt;
       if(h.s < 3 || h.s > h.l.total - 3){ h.sens = -h.sens; h.s = Math.max(3, Math.min(h.l.total - 3, h.s)); if(h.sorte !== "facteur") h.cote = -h.cote; }
-      const q = pointSur(h.l, h.s), k = h.sorte === "facteur" ? h.sens*h.cote*3.2 : h.cote*4.3;
+      const q = pointSur(h.l, h.s), k = h.sorte === "facteur" ? h.sens*h.cote*3.2 : h.cote*5.6;
       h.x = q.x - q.tz*k; h.z = q.z + q.tx*k; h.cap = Math.atan2(-q.tx*h.sens, -q.tz*h.sens);
       if(h.sorte !== "facteur" && Math.random() < dt/14) h.pause = 2 + Math.random()*3;
     } else if(h.mode === "joue" || h.mode === "ronde"){
@@ -3607,7 +3635,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
