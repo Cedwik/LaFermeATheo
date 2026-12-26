@@ -27,12 +27,12 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #bCarte{position:fixed;top:188px;left:8px;width:46px;height:40px;padding:0;font-size:20px}
 #bCarte[hidden]{display:none}
 #bTab{position:fixed;top:234px;left:8px;width:46px;height:40px;padding:0;font-size:20px}
-#bCarnet{position:fixed;top:278px;left:8px;width:46px;height:40px;padding:0;font-size:20px}
-#bVue{position:fixed;top:322px;left:8px;width:46px;height:40px;padding:0;font-size:20px}
+#bVue{position:fixed;top:278px;left:8px;width:46px;height:40px;padding:0;font-size:20px}
 #bVue.on{background:#bfe6ff}
-#bDerriere{position:fixed;top:366px;left:8px;width:46px;height:40px;padding:0;font-size:20px;touch-action:none}
+#bDerriere{position:fixed;top:322px;left:8px;width:46px;height:40px;padding:0;font-size:20px;touch-action:none}
 #gps{position:fixed;top:124px;left:0;right:0;text-align:center;font-size:15px;font-weight:700;pointer-events:none}
 #gps[hidden]{display:none}
+@media (max-height:480px){ #bCarte,#bTab,#bVue,#bDerriere{top:188px} #bTab{left:58px} #bVue{left:108px} #bDerriere{left:158px} #contexte{top:232px;left:150px} #ici{top:124px;left:auto;right:8px;text-align:right} #gps{left:auto;right:8px;top:152px;text-align:right} }
 #ici{position:fixed;top:152px;left:0;right:0;text-align:center;font-size:14px;font-weight:700;pointer-events:none}
 #ici[hidden]{display:none}
 #ici span{background:#fff8e1e6;border-radius:10px;padding:3px 10px;display:inline-block}
@@ -50,7 +50,6 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 <div id="vie" title="Santé du véhicule"><span id="vieBarre"></span><b id="vieTexte"></b></div>
 <button id="bCarte" title="La carte">🗺️</button>
 <button id="bTab" title="Changer de véhicule (touche Tab)">🔁</button>
-<button id="bCarnet" title="Le carnet : marché, commande, médailles">📋</button>
 <button id="bVue" title="Vue depuis la cabine (touche V)">👁️</button>
 <button id="bDerriere" title="Regarder derrière (garde le doigt dessus, ou touche C)">↩️</button>
 <div id="gps" hidden><span id="gpsT"></span></div>
@@ -76,6 +75,13 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #bBrouette[hidden]{display:none}
 #bChien{background:#ffe9b8;font-weight:700}
 #bChien[hidden]{display:none}
+#contexte{position:fixed;top:186px;left:136px;right:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;pointer-events:none}
+#contexte button{pointer-events:auto;padding:8px 12px;font-size:15px}
+#menuBoutons{display:grid;gap:8px;margin:8px 0}
+#menuBoutons button{position:static;width:100%;height:auto;padding:12px;font-size:16px;text-align:left}
+#conseil{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:#fff3c4;font-weight:600}
+#legende{margin:6px 0;padding-left:18px;font-size:14px;line-height:1.45}
+#legende[hidden]{display:none}
 #saut{position:fixed;right:14px;bottom:30px;width:96px;height:96px;border-radius:50%;font-size:17px;font-weight:700;touch-action:manipulation}
 #saut.cache{display:none}
 #course{position:fixed;right:24px;bottom:138px;width:76px;height:76px;border-radius:50%;font-size:14px;font-weight:700;touch-action:manipulation}
@@ -96,12 +102,35 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 <button id="course" class="cache">🏃<br>Courir</button>
 <div id="menus">
   <button id="graine">🌾 Blé</button>
-  <button id="bMagasin">🌱 Graines</button>
-  <button id="bAtelier">⚙️ Options</button>
+  <button id="bVehicule">🚶 Descendre</button>
+  <button id="bMenu">☰ Menu</button>
+</div>
+<!-- les boutons qui n'apparaissent que près de quelque chose (brouette, chien) : toujours au même endroit -->
+<div id="contexte">
   <button id="bBrouette" hidden>🛒 Prendre la brouette</button>
   <button id="bChien" hidden>🐶 Reste à la ferme</button>
-  <button id="bVehicule">🚶 Descendre</button>
 </div>
+<div class="voile" id="menu"><div class="boite">
+  <h2>☰ Le menu</h2>
+  <p id="conseil"></p>
+  <div id="menuBoutons">
+    <button id="bCarnet">📋 Carnet : quête, marché, médailles</button>
+    <button id="bMagasin">🛒 Marchand de graines</button>
+    <button id="bLegende">🎨 À quoi servent les ronds de couleur ?</button>
+    <button id="bAtelier">⚙️ Options</button>
+  </div>
+  <ul id="legende" hidden>
+    <li><b style="color:#b8860b">Jaune</b> : le silo (vider la remorque ; à pied, vendre) et le chantier des bâtiments.</li>
+    <li><b style="color:#2e9e3f">Vert</b> : la réserve à graines (remplir le semoir), la mangeoire (nourrir les animaux), les manèges du parc.</li>
+    <li><b style="color:#d0202a">Rouge</b> : le hangar à foin (ranger ou vendre les ballots).</li>
+    <li><b style="color:#e07b1f">Orange</b> : la scierie (vendre le bois), le garage (réparer), le marché de Théoville (vendre le panier).</li>
+    <li><b style="color:#2f80d0">Bleu</b> : la pompe à essence, et l'enclos (charger le lait et la laine, faire descendre les animaux).</li>
+    <li><b style="color:#8e44c9">Violet</b> : la livraison d'une quête, la maison (dormir), le panneau à image, la grotte.</li>
+    <li><b>Blanc</b> : un outil posé, à reprendre en reculant dessus.</li>
+    <li><b style="color:#e0218a">Rose</b> : la balise du GPS, posée depuis la carte.</li>
+  </ul>
+  <button class="fermer" data-fermer>Retour au champ</button>
+</div></div>
 
 <style>
 .voile{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:10px;z-index:5}
@@ -251,7 +280,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-c", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-d", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -2871,6 +2900,34 @@ function direCulture(dt){           // ce qui pousse là où l'on est, écrit en
   if($("iciT").textContent !== t) $("iciT").textContent = t; if(e.hidden) e.hidden = false;
 }
 
+/* ================= le guide : la prochaine chose à faire, écrite en haut du menu ================= */
+function conseil(){
+  const C = { herbe: 0, labour: 0, pousse: 0, mur: 0, paille: 0, foin: 0 }; let aMoi = false;
+  S.cases.forEach((k, n) => { if(!S.champs[caseChamp[n]]) return; aMoi = true;
+    if(k.e === "pousse"){ if(CULTURES[k.c] && k.t >= CULTURES[k.c].temps) C.mur++; else C.pousse++; } else if(C[k.e] !== undefined) C[k.e]++; else C.herbe++; });
+  const auSilo = Object.keys(CULTURES).reduce((a, k) => a + S.silo[k], 0), g = CULTURES[S.graine];
+  if(!aMoi) return "Achète ton premier champ à l'agence des terrains, à Théoville.";
+  if(S.charge >= capacite(S)) return "🚛 La remorque est pleine : va la vider au silo (rond jaune).";
+  if(C.mur) return "🌾 " + C.mur + " cases sont mûres : attelle la faucheuse au hangar à outils, récolte, puis vide au silo.";
+  if(C.labour){
+    if(S.semoir.n > 0) return "🌱 Le semoir porte " + S.semoir.n + " doses : sème dans ton champ labouré.";
+    if(S.sacs[S.graine] > 0) return "🌱 Attelle le semoir, passe dans le rond vert de la réserve à graines (à gauche du hangar à outils) pour le remplir, puis sème.";
+    return "🎒 Plus de graines de " + g.nom.toLowerCase() + " : achète des sacs chez le marchand de graines (bouton ci-dessous), puis remplis le semoir à la réserve.";
+  }
+  if(S.charge > 0) return "🚛 Tu portes " + S.charge + " récoltes : vide-les au silo (rond jaune)" + (S.quete && !TACHES[S.quete.t] ? ", ou livre ta quête" : "") + ".";
+  if(C.foin || C.paille) return "🟡 Il reste " + (C.foin ? "du foin fauché" : "de la paille") + " dans ton champ : presse-le en ballots, puis ramasse-les avec la remorque.";
+  if(C.herbe && !C.pousse) return "🟫 Attelle la charrue au hangar à outils et laboure ton champ.";
+  if(auSilo || S.silo.autre) return "🏭 Ton silo garde " + (auSilo ? auSilo + " récoltes" : "des produits") + " (cours du jour : " + pourcent("silo") + ") : descends et va au silo à pied pour vendre.";
+  if(S.quete) return "❗ Ta quête : " + texteQuete(S.quete) + " (" + S.quete.f + " sur " + S.quete.n + ", encore " + Math.max(0, S.quete.fin - S.jour + 1) + " jour(s)).";
+  if(S.offre){ const P = postesQuete(); return "❗ Quelqu'un a besoin de toi " + P[S.offre.p % P.length].nom + " : le carnet peut te montrer le chemin."; }
+  if(C.herbe) return "🟫 Une partie de ton champ est en herbe : laboure-la avec la charrue.";
+  if(C.pousse) return "⏳ Ça pousse ! En attendant : coupe du bois avec l'abatteuse, occupe-toi des animaux, ou va faire un tour à Théoville.";
+  return "Tout est en ordre ! Tu peux acheter un autre champ ou des animaux à Théoville.";
+}
+$("bMenu").addEventListener("click", () => { for(const k in touches) touches[k] = false; $("conseil").textContent = "👉 " + conseil(); $("legende").hidden = true; ouvrir("menu"); });
+for(const b of document.querySelectorAll("#menuBoutons button")) if(b.id !== "bLegende") b.addEventListener("click", () => $("menu").classList.remove("ouvert"), true);
+$("bLegende").addEventListener("click", () => { $("legende").hidden = !$("legende").hidden; });
+
 /* ================= les quêtes : un personnage, quelque part, demande une livraison avant une date ================= */
 function viderCargo(){ for(const k in S.cargo) S.cargo[k] = 0; }
 let lieuxQ = null, postesQ = null;
@@ -3046,7 +3103,7 @@ function visiterReserve(){          // avec le semoir dans le rond vert : il se 
   if(S.semoir.c !== c){ S.sacs[S.semoir.c] = Math.min(9999, S.sacs[S.semoir.c] + S.semoir.n); S.semoir.c = c; S.semoir.n = 0; }      // on change de graine : les anciennes retournent à la réserve
   const pris = Math.min(PLACE_SEMOIR - S.semoir.n, S.sacs[c]); S.sacs[c] -= pris; S.semoir.n += pris;
   majSemoir(); majReserve(); majHud(); sauver();
-  dire(pris ? "🌱 Semoir rempli : " + S.semoir.n + " doses de " + CULTURES[c].nom.toLowerCase() + " (il en reste " + S.sacs[c] + " à la réserve)." : S.semoir.n ? "🌱 Le semoir est déjà plein de " + CULTURES[c].nom.toLowerCase() + "." : "🎒 Plus de graines de " + CULTURES[c].nom.toLowerCase() + " à la réserve : achètes-en chez le marchand de graines (bouton 🛒 ou en ville).");
+  dire(pris ? "🌱 Semoir rempli : " + S.semoir.n + " doses de " + CULTURES[c].nom.toLowerCase() + " (il en reste " + S.sacs[c] + " à la réserve)." : S.semoir.n ? "🌱 Le semoir est déjà plein de " + CULTURES[c].nom.toLowerCase() + "." : "🎒 Plus de graines de " + CULTURES[c].nom.toLowerCase() + " à la réserve : achètes-en chez le marchand de graines (Menu → Marchand de graines, ou en ville).");
 }
 
 /* ================= les bâtiments à acheter : poulailler, porcherie, appentis ================= */
