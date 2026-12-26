@@ -70,6 +70,8 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #lacher[hidden]{display:none}
 #bBrouette{background:#ffd9c9;font-weight:700}
 #bBrouette[hidden]{display:none}
+#bChien{background:#ffe9b8;font-weight:700}
+#bChien[hidden]{display:none}
 #saut{position:fixed;right:14px;bottom:30px;width:96px;height:96px;border-radius:50%;font-size:17px;font-weight:700;touch-action:manipulation}
 #saut.cache{display:none}
 #course{position:fixed;right:24px;bottom:138px;width:76px;height:76px;border-radius:50%;font-size:14px;font-weight:700;touch-action:manipulation}
@@ -93,6 +95,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
   <button id="bMagasin">🌱 Graines</button>
   <button id="bAtelier">🔧 Atelier</button>
   <button id="bBrouette" hidden>🛒 Prendre la brouette</button>
+  <button id="bChien" hidden>🐶 Reste à la ferme</button>
   <button id="bVehicule">🚶 Descendre</button>
 </div>
 
@@ -217,7 +220,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-v", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-w", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -333,6 +336,7 @@ function etatNeuf(){
     stats: { arbres: 0, recoltes: 0, ballots: 0, vendus: 0, ranges: 0, oeufs: 0, truffes: 0, commandes: 0, maneges: [] }, cmd: null, medailles: {},      // les compteurs, la commande en cours, les médailles gagnées
     panier: { o: 0, t: 0 },      // les œufs et les truffes ramassés, pas encore vendus
     bat: { enclos: 0, outils: 0, poulailler: 0, porcherie: 0 }, poules: 0, oeufs: 0, cochons: 0, truffes: 0,      // les bâtiments achetés ou agrandis, et leurs animaux
+    chienReste: false,      // le chien garde la ferme, couché devant sa niche
     mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -46, z: 30, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
     vie: [100, 100, 100, 100, 100, 100, 100],                // la santé de chaque véhicule, de 0 à 100
@@ -388,6 +392,7 @@ function charger(){
     }
     if(d.cmd && typeof d.cmd === "object" && typeof d.cmd.t === "string" && d.cmd.t.length < 12) s.cmd = { t: d.cmd.t, n: Math.floor(num(d.cmd.n,1,10000,1)), f: Math.floor(num(d.cmd.f,0,10000,0)), prime: Math.floor(num(d.cmd.prime,0,100000,0)) };
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
+    if(typeof d.chienReste === "boolean") s.chienReste = d.chienReste;
     if(d.panier && typeof d.panier === "object"){ s.panier.o = Math.floor(num(d.panier.o,0,5000,0)); s.panier.t = Math.floor(num(d.panier.t,0,5000,0)); }
     if(d.bat && typeof d.bat === "object"){
       s.bat.enclos = Math.floor(num(d.bat.enclos,0,NIVEAUX_ENCLOS.length-1,0)); s.bat.outils = d.bat.outils === 1 ? 1 : 0; s.bat.poulailler = d.bat.poulailler === 1 ? 1 : 0; s.bat.porcherie = d.bat.porcherie === 1 ? 1 : 0;
@@ -2761,23 +2766,38 @@ function pleuvoir(dt, oui){         // la pluie tombe autour de la caméra, et l
 /* ================= le chien : il suit le fermier, court derrière les véhicules et monte dans le pick-up ================= */
 const chien = { g: new THREE.Group(), x: 34, z: 36, cap: 0, t: 0, pret: false, queue: null };
 { const a = poserMachine(chien.g, "chien"); if(a){ chien.pret = true; chien.queue = a.noms.queue ? a.noms.queue[0] : null; chien.g.scale.setScalar(1.25); scene.add(chien.g); } }
+const NICHE = { x: MAISON.x - 7.5, z: MAISON.z - 1.5 };      // la niche, à côté de la maison, l'entrée vers la cour
+{ const g = new THREE.Group(); if(poserMachine(g, "niche")){ g.position.set(NICHE.x, relief(NICHE.x, NICHE.z), NICHE.z); scene.add(g); murs.push({ x: NICHE.x, z: NICHE.z, l: 1.7, p: 2.0 }); NICHE.prete = true; } }
+function ordreChien(){               // à pied, près du chien ou de sa niche : « reste à la ferme » ou « viens avec moi »
+  if(!chien.pret || $("bChien").hidden) return;
+  S.chienReste = !S.chienReste; sauver();
+  dire(S.chienReste ? "🐶 Compris ! Il garde la ferme, couché devant sa niche." : "🐶 Ouaf ! Il te suit de nouveau partout.");
+}
 function animerChien(dt){
   if(!chien.pret) return;
   const c = chien; c.t += dt;
-  const dx = tr.x-c.x, dz = tr.z-c.z, d = Math.hypot(dx, dz), vite = Math.abs(tr.v);
-  const enPickup = actif === 4 && d < 5 && !tour;
+  const reste = S.chienReste && NICHE.prete, bx = reste ? NICHE.x : tr.x, bz = reste ? NICHE.z - 1.9 : tr.z;      // son but : toi, ou le devant de sa niche
+  const dx = bx-c.x, dz = bz-c.z, d = Math.hypot(dx, dz), vite = Math.abs(tr.v), dj = Math.hypot(tr.x-c.x, tr.z-c.z);
+  const enPickup = !reste && actif === 4 && d < 5 && !tour;
+  let couche = false;
   if(enPickup){                                           // dans la benne du pick-up, le museau au vent
     c.x = tr.x + Math.sin(tr.cap)*1.7; c.z = tr.z + Math.cos(tr.cap)*1.7; c.cap = tr.cap;
     c.g.position.set(c.x, relief(tr.x, tr.z) + 0.62, c.z); c.g.rotation.set(0, c.cap, 0);
   } else {
-    const garde = actif === 2 ? 1.9 : 4.2; let court = 0;
-    if(d > 90){ c.x = tr.x + 3; c.z = tr.z + 3; }         // trop loin : il rattrape d'un coup
-    else if(d > garde){ court = Math.min(12, Math.max(2.5, (d-garde)*2.2, vite)); const pas = Math.min(court*dt, d-garde); c.x += dx/d*pas; c.z += dz/d*pas; let e = Math.atan2(-dx, -dz) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*10); }
-    c.g.position.set(c.x, relief(c.x, c.z) + (court ? Math.abs(Math.sin(c.t*14))*0.12 : 0), c.z);
-    c.g.rotation.set(court ? 0 : -0.0, c.cap, 0);
+    const garde = reste ? 0.15 : actif === 2 ? 1.9 : 4.2; let court = 0;
+    if(d > 90 && !reste){ c.x = tr.x + 3; c.z = tr.z + 3; }         // trop loin : il rattrape d'un coup
+    else if(d > 400){ c.x = bx; c.z = bz; }
+    else if(d > garde){ court = Math.min(12, Math.max(2.5, (d-garde)*2.2, reste ? 0 : vite)); const pas = Math.min(court*dt, d-garde); c.x += dx/d*pas; c.z += dz/d*pas; let e = Math.atan2(-dx, -dz) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*10); }
+    else if(reste){ couche = true; let e = (dj < 12 ? Math.atan2(-(tr.x-c.x), -(tr.z-c.z)) : 0) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*4); }      // couché, il te regarde passer
+    c.g.position.set(c.x, relief(c.x, c.z) + (court ? Math.abs(Math.sin(c.t*14))*0.12 : couche ? -0.2 : 0), c.z);
+    c.g.rotation.set(0, c.cap, 0);
   }
-  if(c.queue) c.queue.rotation.z = Math.sin(c.t*(enPickup ? 16 : 9))*0.5;      // la queue remue
+  if(c.queue) c.queue.rotation.z = couche && dj > 12 ? 0 : Math.sin(c.t*(enPickup ? 16 : 9))*0.5;      // la queue remue (au repos, seulement quand tu es là)
+  const b = $("bChien"), pres = actif === 2 && !tour && NICHE.prete && (dj < 3.2 || Math.hypot(tr.x-NICHE.x, tr.z-NICHE.z) < 4);
+  if(b.hidden === pres){ b.hidden = !pres; } if(pres) { const t = S.chienReste ? "🐶 Viens avec moi" : "🐶 Reste à la ferme"; if(b.textContent !== t) b.textContent = t; }
 }
+$("bChien").addEventListener("click", ordreChien);
+window.addEventListener("keydown", ev => { if(String(ev.key).toLowerCase() === "n" && !document.querySelector(".voile.ouvert") && !ev.repeat) ordreChien(); });
 
 /* ================= les bâtiments à acheter : poulailler, porcherie, appentis ================= */
 const CHANTIER = { x: -27, z: 38.5, rx: -27, rz: 34 }, POULAILLER = { x: 54, z: 46, rx: 54, rz: 40 }, PORCHERIE = { x: 106, z: 22, rx: 106, rz: 15.5 }, ANNEXE = { x: 22, z: 39.5 };
