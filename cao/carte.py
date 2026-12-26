@@ -64,12 +64,46 @@ chemins = unary_union([c["forme"] for c in champs]).buffer(9).difference(interdi
 # un pont de pierre sur la rivière, en travers du courant
 d = riviere.project(Point(-105, -305)); a, b = riviere.interpolate(d-4), riviere.interpolate(d+4); m = riviere.interpolate(d)
 pont = {"x": round(m.x, 1), "z": round(m.y, 1), "cap": round(math.atan2(b.x-a.x, b.y-a.y) + math.pi/2, 3), "long": 36, "large": 8}
+# ----- le bourg et le hameau : des rues courbes, des bâtiments tournés vers la rue -----
+from shapely.affinity import rotate, translate
+def lot(x, z, a, l, p):                       # l'emprise d'un bâtiment : centre, angle (la façade regarde vers sin a, cos a), largeur, profondeur
+    return translate(rotate(box(-l/2, -p/2, l/2, p/2), -math.degrees(a), origin=(0, 0)), x, z)
+def le_long(rue, tailles, pris, pas=2.0, recul=7.5, cotes=(1, -1), debut=14, fin=14, etale=False):
+    """Pose des bâtiments de chaque côté d'une rue, façade vers la rue, sans qu'ils se touchent. etale : répartis sur toute la longueur."""
+    out = []; s = debut; k = 0; n2 = math.ceil(len(tailles)/2); ecart = (rue.length - debut - fin)/max(1, n2)
+    while k < len(tailles) and s < rue.length - fin:
+        if etale and k % 2 == 0: s = max(s if k else 0, debut + (k//2 + 0.5)*ecart - 4)
+        l, p = tailles[k]; pose = False
+        for c in (cotes if k % 2 == 0 else cotes[::-1]):
+            m = rue.interpolate(s); m2 = rue.interpolate(s + 1); tx, tz = m2.x - m.x, m2.y - m.y; n = math.hypot(tx, tz); nx, nz = -tz/n*c, tx/n*c
+            x, z = m.x + nx*(recul + p/2), m.y + nz*(recul + p/2); a = math.atan2(-nx, -nz); f = lot(x, z, a, l, p)
+            if all(f.buffer(2.2).disjoint(q) for q in pris):
+                pris.append(f); out.append({"x": round(x, 1), "z": round(z, 1), "a": round(a, 3), "l": l, "p": p}); pose = True; break
+        if pose: k += 1; s += 0 if etale and k % 2 else 7
+        else: s += pas
+    return out
+grand_rue = LineString(lisse([(-398, 91.5), (-407, 128), (-394, 170), (-352, 194), (-308, 178), (-290, 134), (-297, 62.5)], 6))
+rue_place = LineString(lisse([(-349, 78.5), (-352, 112), (-349, 150)], 6))
+place = Point(-349, 160)
+parking_b = {"x": -330, "z": 112, "l": 30, "p": 34}
+pris = [route.buffer(11), grand_rue.buffer(3.6), rue_place.buffer(3.6), place.buffer(15), box(parking_b["x"]-parking_b["l"]/2-1, parking_b["z"]-parking_b["p"]/2-1, parking_b["x"]+parking_b["l"]/2+1, parking_b["z"]+parking_b["p"]/2+1)]
+TAILLES = [(9, 7)]*7 + [(10, 7), (12, 8), (13, 8)]              # dans l'ordre des bâtiments du jeu : 7 boutiques, la police, la mairie, l'hôpital
+lots = le_long(grand_rue, TAILLES, pris, etale=True, debut=22, fin=30)
+assert len(lots) == len(TAILLES), len(lots)
+maisons_b = le_long(grand_rue, [(6.2, 6.2)]*12, pris, debut=10, fin=12, recul=6, etale=True) + le_long(rue_place, [(6.2, 6.2)]*2, pris, debut=14, fin=6, recul=6, cotes=(-1, 1))
+sh = route_nord.project(Point(322, -330)); A, B = route_nord.interpolate(sh - 48), route_nord.interpolate(sh + 48); M = route_nord.interpolate(sh)
+tx, tz = B.x - A.x, B.y - A.y; n = math.hypot(tx, tz); nx, nz = (-tz/n, tx/n) if -tz > 0 else (tz/n, -tx/n)        # la ruelle fait une boucle du côté est de la route
+ruelle = LineString(lisse([(A.x, A.y), (A.x*0.75 + M.x*0.25 + nx*26, A.y*0.75 + M.y*0.25 + nz*26), (M.x + nx*40, M.y + nz*40), (B.x*0.75 + M.x*0.25 + nx*26, B.y*0.75 + M.y*0.25 + nz*26), (B.x, B.y)], 6))
+pris_h = [route_nord.buffer(9), ruelle.buffer(2.8)]
+maisons_h = le_long(ruelle, [(6.2, 6.2)]*7, pris_h, debut=14, fin=14, recul=5.5, etale=True) + le_long(route_nord.intersection(Point(M.x, M.y).buffer(40)), [(6.2, 6.2)]*2, pris_h, debut=8, fin=8, recul=10, cotes=(-1, 1) if nx > 0 else (1, -1))
+pts = lambda l: [[round(x, 1), round(z, 1)] for x, z in l.coords]
 json.dump({"largeur": L, "hauteur": H, "pont": pont,
   "route": [[round(x,1), round(z,1)] for x, z in route.coords], "route_nord": [[round(x,1), round(z,1)] for x, z in route_nord.coords],
   "riviere": [[round(x,1), round(z,1)] for x, z in riviere.coords], "lac": [[round(x,1), round(z,1)] for x, z in lac.simplify(0.3).exterior.coords],
   "lac_eau": [[round(x,1), round(z,1)] for x, z in lac.buffer(9).simplify(0.4).exterior.coords],
   "bois": [[[round(x,1), round(z,1)] for x, z in b.simplify(2).exterior.coords] for b in bois],
-  "bourg": [round(bourg.centroid.x), round(bourg.centroid.y)], "hameau": [round(hameau.centroid.x), round(hameau.centroid.y)],
+  "bourg": {"x": -349, "z": 140, "rayon": 88, "rues": [pts(grand_rue), pts(rue_place)], "lots": lots, "maisons": maisons_b, "place": [place.x, place.y, 13], "parking": parking_b},
+  "hameau": {"x": round(M.x + nx*16), "z": round(M.y + nz*16), "rayon": 62, "rues": [pts(ruelle)], "maisons": maisons_h},
   "champs": [{"n": c["n"], "type": c["type"], "aire": c["aire"], "prix": c["prix"], "bord": [[round(x,1), round(z,1)] for x, z in c["forme"].simplify(1.2).exterior.coords]} for c in champs]},
   open("carte.json", "w"), ensure_ascii=False)
 # ----- le dessin -----
@@ -80,12 +114,12 @@ for g in (chemins.geoms if hasattr(chemins, "geoms") else [chemins]): des(g, fc=
 x, z = riviere.xy; ax.plot(x, z, color="#5aa9dc", lw=9, solid_capstyle="round"); des(lac, fc="#5aa9dc", ec="#3d86b6", lw=1)
 for r, l in ((route, 6), (route_nord, 4.5)): x, z = r.xy; ax.plot(x, z, color="#55585d", lw=l, solid_capstyle="round"); ax.plot(x, z, color="#f2efe4", lw=.7, ls=(0, (6, 6)))
 des(bourg, fc="#d9d2c3", ec="#8b8477", lw=1.2); des(hameau, fc="#d9d2c3", ec="#8b8477", lw=1.2); des(parc, fc="#f3c4d8", ec="#c7789c", lw=1.2)
-for k in range(26):                                   # des maisons le long de rues courbes
-    a = k*2.4; r = 18 + (k*37 % 62); px, pz = bourg.centroid.x + math.cos(a)*r*1.1, bourg.centroid.y + math.sin(a)*r*.85
-    ax.add_patch(Rectangle((px-5, pz-4), 10, 8, angle=math.degrees(a), fc=["#c8553d", "#3f7fc4", "#5f9a4a", "#d9a441"][k % 4], ec="#4a3320", lw=.5))
-for k in range(8):
-    a = k*0.8; px, pz = hameau.centroid.x + math.cos(a)*26, hameau.centroid.y + math.sin(a)*22
-    ax.add_patch(Rectangle((px-5, pz-4), 10, 8, angle=math.degrees(a), fc=["#c8553d", "#5f9a4a"][k % 2], ec="#4a3320", lw=.5))
+for r in (grand_rue, rue_place, ruelle): x, z = r.xy; ax.plot(x, z, color="#6b6e73", lw=3.2, solid_capstyle="round")
+ax.add_patch(plt.Circle((place.x, place.y), 13, fc="#c9c2b3", ec="#8b8477", lw=.6)); ax.add_patch(Rectangle((parking_b["x"]-parking_b["l"]/2, parking_b["z"]-parking_b["p"]/2), parking_b["l"], parking_b["p"], fc="#565b62", ec="#33363a", lw=.5))
+for k, q in enumerate(lots + maisons_b + maisons_h):
+    x, z = lot(q["x"], q["z"], q["a"], q["l"], q["p"]).exterior.xy
+    ax.fill(x, z, fc=["#c8553d", "#3f7fc4", "#5f9a4a", "#d9a441"][k % 4] if k < len(lots) else "#e9dcc0", ec="#4a3320", lw=.5, zorder=5)
+    ax.plot([q["x"], q["x"] + math.sin(q["a"])*q["p"]*0.5], [q["z"], q["z"] + math.cos(q["a"])*q["p"]*0.5], color="#111", lw=.6, zorder=6)
 tons = {"B": ["#b06a41", "#e2c24f", "#8a4a2c", "#c9d27a"], "C": ["#a4613b", "#e7cc5c", "#7f452a", "#b9cf6f"]}
 for c in champs:
     f = c["forme"]; des(f, fc=tons[c["type"]][c["n"] % 4], ec="#4a2d18" if c["type"] == "C" else "#2f6a33", lw=1.1 if c["type"] == "C" else 2.2)

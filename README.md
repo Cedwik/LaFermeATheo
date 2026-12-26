@@ -63,3 +63,17 @@ Les arbres (chêne, sapin, bouleau, baobab, pommier) sont faits avec Blender par
 
     python cao/arbres.py            # refait modeles-arbres.js
     python cao/arbres.py image.png  # et fait une image des arbres
+
+## Les outils et l'abatteuse
+
+La charrue, le semoir, la faucheuse, la presse, la remorque, la bétaillère et l'abatteuse sont faits avec Blender par `cao/machines.py`,
+qui écrit `modeles-machines.js` : une pièce fixe par machine, plus ses roues et ses rotors, qui tournent quand on avance.
+Si ce fichier manque, le jeu garde ses machines en blocs.
+
+    python cao/machines.py            # refait modeles-machines.js
+    python cao/machines.py image.png  # et fait une image des machines
+
+## Le bourg et le hameau
+
+`cao/carte.py` trace aussi les rues courbes de Théoville et du hameau et place chaque bâtiment le long de la rue, façade vers elle.
+Le jeu lit ces places dans `carte.js` ; les murs peuvent donc être de biais.
