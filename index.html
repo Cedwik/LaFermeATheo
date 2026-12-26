@@ -246,7 +246,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-z", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-a", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -737,6 +737,15 @@ function dansForme(f, x, z){     // le point est-il à l'intérieur de cette for
 }
 const L_ROUTE = ligne(CARTE ? CARTE.route : [[-300, 58], [220, 58]]), L_NORD = CARTE ? ligne(CARTE.route_nord) : null, L_RIVIERE = CARTE ? ligne(CARTE.riviere) : null;
 const L_LAC = CARTE ? ligne(CARTE.lac) : null, PONT = CARTE ? CARTE.pont : null;
+// La route du pont : d'un côté elle rejoint la route du hameau, de l'autre elle mène à Pontown. Tracé cherché entre les champs, les bois et l'eau (26/12/2026).
+const adoucir = (pts, fois) => { for(let k=0;k<fois;k++){ const r = [pts[0]]; for(let i=0;i<pts.length-1;i++){ const a = pts[i], b = pts[i+1]; r.push([a[0]*0.75+b[0]*0.25, a[1]*0.75+b[1]*0.25], [a[0]*0.25+b[0]*0.75, a[1]*0.25+b[1]*0.75]); } r.push(pts[pts.length-1]); pts = r; } return pts; };
+const AVEC_PONTOWN = !!(PONT && Math.abs(PONT.x + 106) < 1 && Math.abs(PONT.z + 306.3) < 1 && window.CARTE.largeur >= 1200);      // seulement sur la carte pour laquelle le tracé a été fait
+const L_PONT = AVEC_PONTOWN ? [
+  ligne(adoucir([[-93.9,-290.4],[-84,-286],[-26,-286],[18,-242],[48,-242],[62,-236],[88,-232],[100,-222],[109,-221],[118,-214],[190,-214],[206,-200],[216,-187]], 3)),
+  ligne(adoucir([[-118.1,-322.2],[-123,-326.5],[-131,-320],[-160,-318],[-210,-318],[-230,-298],[-238,-294]], 3)) ] : [];
+const PONTOWN = AVEC_PONTOWN ? { nom: "Pontown", x: -300, z: -268, rayon: 70, place: [-300, -270, 10], maisons: [],
+  rues: [[[-238,-294],[-262,-283],[-284,-274],[-291,-272]], [[-300,-261],[-300,-240],[-297,-226]], [[-309,-270],[-335,-272],[-362,-268]]] } : null;
+const presPont = (x, z, marge) => { let d = 999; for(const l of L_PONT){ const q = pres(l, x, z, marge).d; if(q < d) d = q; } return d; };
 // le bourg et le hameau du plan : des rues courbes et des bâtiments tournés vers la rue (on vérifie les données avant de s'en servir)
 const nombre = v => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 2000;
 const lieuBon = (q, lots) => !!q && nombre(q.x) && nombre(q.z) && nombre(q.rayon) && q.rayon > 10 && q.rayon < 200 && Array.isArray(q.rues) && q.rues.length > 0 && q.rues.length < 8
@@ -764,9 +773,9 @@ function mouille(x, z){          // vrai si l'on ne peut pas aller là : dans l'
 function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe sous le pont
   const VALLONS = 0.3;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-100, 52, 12, 52), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon - 24) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
+  const loin = Math.min(PONTOWN ? Math.hypot(x-PONTOWN.x, z-PONTOWN.z) - PONTOWN.rayon - 10 : 999, ecart(-48, 36, -48, 47), ecart(-100, 52, 12, 52), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon - 24) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
-  const dRoute = Math.min(pres(L_ROUTE, x, z, 30).d, L_NORD ? pres(L_NORD, x, z, 30).d : 999);
+  const dRoute = Math.min(pres(L_ROUTE, x, z, 30).d, L_NORD ? pres(L_NORD, x, z, 30).d : 999, presPont(x, z, 30));
   const masque = doux(loin/14) * doux((dRoute-6)/10);
   let h = 0;
   if(masque > 0){
@@ -817,7 +826,8 @@ if(CARTE){        // au-delà de la carte, une grande prairie plate tout autour,
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping;
   const mRoute = new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
   const route = new THREE.Mesh(ruban(L_ROUTE, ROUTE.largeur, 0.04, 8), mRoute); route.receiveShadow = true; scene.add(route);        // la grande route suit sa ligne, avec ses virages
-  if(L_NORD){ const nord = new THREE.Mesh(ruban(L_NORD, 6, 0.045, 8), mRoute); nord.receiveShadow = true; scene.add(nord); }          // la petite route du hameau
+  if(L_NORD){ const nord = new THREE.Mesh(ruban(L_NORD, 6, 0.045, 8), mRoute); nord.receiveShadow = true; scene.add(nord); }
+  for(const l of L_PONT){ const r = new THREE.Mesh(ruban(l, 6, 0.05, 8), mRoute); r.receiveShadow = true; scene.add(r); }                 // la route du pont          // la petite route du hameau
   if(CARTE){                                                                                                                         // la rivière, le lac et le pont de pierre
     const mEau = new THREE.MeshLambertMaterial({ color: 0x4aa3df, side: THREE.DoubleSide });
     scene.add(new THREE.Mesh(ruban(L_RIVIERE, 34, -0.55, 8), mEau));          // plus large que le lit : l'eau entre dans les berges, elle ne flotte pas
@@ -1958,7 +1968,7 @@ if(CARTE){
     const combien = Math.round((x1-x0)*(z1-z0)/60);
     for(let n=0;n<combien;n++){
       const x = x0 + hasard()*(x1-x0), z = z0 + hasard()*(z1-z0), t = 0.8 + hasard()*0.75, a = hasard()*6.283, tirage = hasard(), sorte = FORMES.length === 3 ? (tirage < 0.5 ? 0 : tirage < 0.8 ? 1 : 2) : (tirage < 0.62 ? 0 : 1);
-      if(!dansForme(b, x, z) || eau(x, z) < 6 || pres(L_ROUTE, x, z, 20).d < 14 || pres(L_NORD, x, z, 20).d < 12) continue;
+      if(!dansForme(b, x, z) || eau(x, z) < 6 || pres(L_ROUTE, x, z, 20).d < 14 || pres(L_NORD, x, z, 20).d < 12 || presPont(x, z, 20) < 9 || (PONTOWN && Math.hypot(x-PONTOWN.x, z-PONTOWN.z) < PONTOWN.rayon)) continue;
       m4.compose(new THREE.Vector3(x, relief(x, z) - 0.05, z), q4.setFromAxisAngle(haut, a), new THREE.Vector3(t, t, t)); places[sorte].push({ m: m4.clone(), x, z, r: 0.45*t });
     }
   });
@@ -2330,7 +2340,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
   }
   // les panneaux : le nom aux deux entrées de la ville, et la direction à la sortie de la ferme
   const horsRoute = (x, z) => {                 // pousse un panneau hors des routes, des rues et de leurs trottoirs
-    const R = [[L_ROUTE, ROUTE.largeur/2 + 1.6]]; if(L_NORD) R.push([L_NORD, 4.6]);
+    const R = [[L_ROUTE, ROUTE.largeur/2 + 1.6]]; if(L_NORD) R.push([L_NORD, 4.6]); for(const l of L_PONT) R.push([l, 4.6]); if(PONTOWN) for(const r of PONTOWN.rues) R.push([ligne(r), 7.2]);
     if(BOURG) for(const r of BOURG.rues) R.push([ligne(r), 7.2]); if(HAMEAU) for(const r of HAMEAU.rues) R.push([ligne(r), 6.5]);
     for(let tour = 0; tour < 12; tour++){ let bouge = false;
       for(const [li, w] of R){ const q = pres(li, x, z); if(q.d >= w) continue; const pt = pointSur(li, q.s); let dx = x-pt.x, dz = z-pt.z, d = Math.hypot(dx, dz); if(d < 0.05){ dx = -pt.tz; dz = pt.tx; d = 1; } x = pt.x + dx/d*(w + 0.2); z = pt.z + dz/d*(w + 0.2); bouge = true; }
@@ -2349,6 +2359,31 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     panneauRoute(a[0] - 7, a[1] + 7, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(z[0] + 7, z[1] + 7, Math.PI/2, [NOM_VILLE], 5, 1.5);
     if(HAMEAU){ const h = HAMEAU.rues[0][0]; panneauRoute(h[0] + 6, h[1] - 6, 0, ["LE HAMEAU"], 5, 1.5); }
   } else { panneauRoute(-77.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(-210.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); }
+  if(PONTOWN){   // Pontown, de l'autre côté du pont : trois rues, une place et sa fontaine, des maisons avec jardin
+    const T = PONTOWN, [px, pz, pr] = T.place, Lr = T.rues.map(r => rue(r, 6.4, true));
+    T.lignes = Lr;
+    { const d = new THREE.Mesh(new THREE.CircleGeometry(pr + 3, 28), mPave); d.rotation.x = -Math.PI/2; d.position.set(px, 0.055, pz); d.receiveShadow = true; scene.add(d); }
+    fontaine(px, pz);
+    const coins = (x, z, a, d) => { const c = Math.cos(a), si = Math.sin(a), P = []; for(let u=-1;u<=1;u+=0.5) for(let v=-1;v<=1;v+=0.5) if(Math.abs(u) === 1 || Math.abs(v) === 1) P.push([x + (u*c + v*si)*d, z + (-u*si + v*c)*d]); return P; };
+    const dans = (m, x, z, d) => { const c = Math.cos(m.a), si = Math.sin(m.a), dx = x-m.x, dz = z-m.z; return Math.abs(dx*c - dz*si) < d && Math.abs(dx*si + dz*c) < d; };
+    const bon = (x, z, a) => {
+      for(const [qx, qz] of coins(x, z, a, 6.8).concat([[x, z]])){
+        if(Lr.some(l => pres(l, qx, qz, 60).d < 6.9) || presPont(qx, qz, 40) < 6 || Math.hypot(qx-px, qz-pz) < pr + 4.5 || Math.hypot(qx-T.x, qz-T.z) > T.rayon) return false;
+        if(caseEn(qx, qz) >= 0 || eau(qx, qz) < 10 || CARTE.bois.some(b => dansForme(b, qx, qz))) return false;
+        if(T.maisons.some(m => dans(m, qx, qz, 7.0))) return false;
+      }
+      return !T.maisons.some(m => coins(m.x, m.z, m.a, 6.8).some(([qx, qz]) => dans({ x, z, a }, qx, qz, 7.0)));
+    };
+    if(piecesMachine("jardin")) for(const k0 of [13.9, 29]) for(const l of Lr) for(let d = 4; d < l.total - 2 && T.maisons.length < 18; d += 2.5) for(const cote of [-1, 1]){
+      const q = pointSur(l, d), x = Math.round((q.x - q.tz*cote*k0)*10)/10, z = Math.round((q.z + q.tx*cote*k0)*10)/10;
+      const pp = Lr.map(li => { const r = pres(li, x, z), p = pointSur(li, r.s); return { d: r.d, x: p.x, z: p.z }; }).sort((u, v) => u.d - v.d)[0], a = Math.atan2(pp.x-x, pp.z-z);
+      if(bon(x, z, a)) T.maisons.push({ x, z, a, l: 6.2, p: 6.2, jardin: true });
+    }
+    T.maisons.forEach((m, n) => { poserMaison(m.x, m.z, m.a, n + 2); const g = new THREE.Group(); poserMachine(g, "jardin"); g.position.set(m.x, relief(m.x, m.z) + 0.02, m.z); g.rotation.y = m.a + Math.PI; scene.add(g); });
+    if(DECOR) for(const [x, z] of [[px+9, pz+9], [px-9, pz+8], [px+8, pz-10]]) if(!Lr.some(l => pres(l, x, z, 30).d < 7)) arbreVille(x, z, 1 + (Math.abs(Math.round(x)) % 3));
+    panneauRoute(-232, -306, 0.6, [T.nom.toUpperCase()], 5, 1.5);
+    panneauRoute(206, -182, 0, ["← " + T.nom, "par le pont"], 5, 2.2); panneauRoute(-80, -279, 0, ["← " + T.nom], 5, 1.5);
+  }
   {   // le panneau de direction : de l'autre côté de la route, en face de la sortie de la ferme ; la flèche montre l'ouest sur ses deux faces
     const p = new THREE.Group(); p.position.set(1.5, 0, 63.2); p.rotation.y = Math.PI; scene.add(p);
     bloc(0.22,3,0.22, mSombre, 0,1.5,0, p); ronds.push({ x: 1.5, z: 63.2, r: 0.3 });
@@ -2721,6 +2756,10 @@ if(BOURG && SOURCES_B.some(m => m.machines.passant1)){
   if(MARCHE_LIEU && MARCHE_LIEU.etals[0]){ const e = MARCHE_LIEU.etals[0], t = e.rotation.y; nouvelHabitant("passant6", "poste", e.position.x + Math.sin(t)*1.0, e.position.z + Math.cos(t)*1.0, { cap: t, sorte: "vendeur" }); }
   { const g = new THREE.Group(); if(poserMachine(g, "bus")){ g.visible = false; scene.add(g); bus = { g, l: Lr[0], s: 4, sens: 1, pause: 2, arret: pres(Lr[0], px, pz).s, fait: false, rond: { x: 0, z: 0, r: 2.6 } }; ronds.push(bus.rond); } }
 }
+if(PONTOWN && PONTOWN.lignes && SOURCES_B.some(m => m.machines.passant1)){
+  for(let n=0;n<4;n++){ const l = PONTOWN.lignes[n % 3]; nouvelHabitant("passant" + (1 + (n*2 + 1) % 6), "passe", 0, 0, { l, s: 6 + n*7 % Math.max(8, l.total - 8), sens: n % 2 ? 1 : -1, cote: n % 2 ? 1 : -1, vit: 1.1 + (n % 3)*0.2 }); }
+  nouvelHabitant("enfant2", "joue", PONTOWN.place[0] + 3, PONTOWN.place[1] + 5, { cx: PONTOWN.place[0], cz: PONTOWN.place[1], r: 8, vit: 2.5 });
+}
 const mFumee = new THREE.MeshLambertMaterial({ color: 0xd9d9d9, transparent: true, opacity: 0.55 }), gFumee = new THREE.SphereGeometry(0.34, 7, 5);
 function animerVille(dt){
   const cx = camera.position.x, cz = camera.position.z, aPied = actif === 2 && !tour;
@@ -2798,6 +2837,7 @@ function lieuxQuete(){              // où livrer : devant quatre bâtiments de 
     let m = null; for(const r of BOURG.rues){ const l = ligne(r), q = pres(l, b.x, b.z), pt = pointSur(l, q.s); if(!m || q.d < m.d) m = { d: q.d, x: pt.x, z: pt.z }; }
     lieuxQ.push({ nom, x: m.x, z: m.z }); }
   if(HAMEAU){ const l = ligne(HAMEAU.rues[0]), pt = pointSur(l, l.total/2); lieuxQ.push({ nom: "la ferme du hameau", x: pt.x, z: pt.z }); }
+  if(PONTOWN) lieuxQ.push({ nom: "la place de Pontown", x: PONTOWN.place[0] - 1, z: PONTOWN.place[1] + 16 });
   if(!lieuxQ.length) lieuxQ.push({ nom: "le silo de la ferme", x: SILOS[0].x, z: SILOS[0].z - 6 });
   return lieuxQ;
 }
@@ -2805,6 +2845,7 @@ function postesQuete(){             // où attend celui qui demande
   if(postesQ) return postesQ; postesQ = [{ nom: "devant ta maison", x: PORTE_MAISON.x + 3, z: PORTE_MAISON.z - 3 }];
   if(BOURG) postesQ.push({ nom: "sur la place de Théoville", x: BOURG.place[0] + 6, z: BOURG.place[1] - 7 });
   if(HAMEAU){ const l = ligne(HAMEAU.rues[0]), pt = pointSur(l, l.total*0.3); postesQ.push({ nom: "au hameau", x: pt.x - pt.tz*5.2, z: pt.z + pt.tx*5.2 }); }
+  if(PONTOWN) postesQ.push({ nom: "sur la place de Pontown", x: PONTOWN.place[0] + 6, z: PONTOWN.place[1] + 6 });
   postesQ.push({ nom: "devant la réserve à graines", x: GRENIER.rx + 6, z: GRENIER.rz + 2 });
   return postesQ;
 }
@@ -2863,7 +2904,7 @@ function matinQuetes(){             // chaque matin : la quête trop vieille est
   if(invite) return;
   if(S.quete && S.jour > S.quete.fin){ const q = S.quete; S.quete = null; setTimeout(() => dire("⌛ Trop tard pour la quête : " + quoiQuete(q) + " (" + q.f + " livrés). Ce sera pour une autre fois !"), 3500); }
   const avant = S.offre; majQuete();
-  if(S.offre && S.offre !== avant){ const P = postesQuete(), p = P[S.offre.p % P.length]; setTimeout(() => dire("❗ Quelqu'un a besoin de toi " + p.nom + " : va le voir !"), 6000); }
+  if(S.offre && S.offre !== avant){ const P = postesQuete(), p = P[S.offre.p % P.length]; setTimeout(() => dire("❗ Quelqu'un a besoin de toi " + p.nom + " : va le voir ! Il est marqué sur la carte 🗺️, et le carnet 📋 peut te montrer le chemin."), 6000); }
 }
 
 /* ================= la météo : soleil, nuages ou pluie, tirée au sort chaque jour ================= */
@@ -3744,7 +3785,8 @@ function dessinerPlan(){
   CARTE.bois.slice(1).forEach(b => forme(b, "#3f7d3c")); carre(FORET.x0, FORET.x1, FORET.z0, FORET.z1, "#3f7d3c");
   CHAMPS.forEach(ch => forme(ch.bord, "rgba(201,168,119,0.35)", "#7a5a34", true));
   trait(CARTE.riviere, "#5aa9dc", 17*e); forme(CARTE.lac, "#5aa9dc");
-  trait(CARTE.route, "#55585d", 9*e); trait(CARTE.route_nord, "#55585d", 7*e);
+  trait(CARTE.route, "#55585d", 9*e); trait(CARTE.route_nord, "#55585d", 7*e); for(const l of L_PONT) trait(l.p, "#55585d", 7*e);
+  if(PONTOWN){ PONTOWN.rues.forEach(r => trait(r, "#6b6e73", 6*e)); PONTOWN.maisons.forEach(m => { x.fillStyle = "#f4ead2"; x.fillRect(X(m.x)-3, Z(m.z)-3, 6, 6); }); }
   if(BOURG){
     carre(-203, -159, 62, 114, "#8d9198");
     for(const q of [BOURG, HAMEAU]) if(q){
@@ -3756,7 +3798,9 @@ function dessinerPlan(){
   carre(-250, -116, 98, 188, "#f3c4d8"); carre(-48, 36, 18, 47, "#c98a5c");
   CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillStyle = S.champs[n] ? "#fff" : "#5b3a20"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+4); });
   x.save(); x.translate(X(PONT.x), Z(PONT.z)); x.rotate(-PONT.cap); x.fillStyle = "#9a948a"; x.fillRect(-PONT.large*e/2-1, -PONT.long*e/2, PONT.large*e+2, PONT.long*e); x.restore();
-  mot("La ferme", 0, 10); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
+  mot("La ferme", 0, 10); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
+  if(S.offre){ const P = postesQuete(), p = P[S.offre.p % P.length]; x.beginPath(); x.arc(X(p.x), Z(p.z), 10, 0, 6.283); x.fillStyle = "#ffd23f"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#333"; x.stroke(); x.fillStyle = "#333"; x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.fillText("!", X(p.x), Z(p.z) + 5); }
+  if(S.quete){ const L = lieuxQuete(), l = L[S.quete.l % L.length]; x.beginPath(); x.arc(X(l.x), Z(l.z), 10, 0, 6.283); x.fillStyle = "#b04cff"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#fff"; x.stroke(); x.fillStyle = "#fff"; x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillText("📦", X(l.x), Z(l.z) + 5); }
   if(gps){ x.setLineDash([8, 6]); x.beginPath(); x.moveTo(X(tr.x), Z(tr.z)); x.lineTo(X(gps.x), Z(gps.z)); x.strokeStyle = "#e0218a"; x.lineWidth = 3; x.stroke(); x.setLineDash([]);
     x.beginPath(); x.arc(X(gps.x), Z(gps.z), 8, 0, 6.283); x.fillStyle = "#e0218a"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#fff"; x.stroke(); }
   x.beginPath(); x.arc(X(tr.x), Z(tr.z), 7, 0, 6.283); x.fillStyle = "#e0262c"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#fff"; x.stroke();
@@ -3919,7 +3963,10 @@ function remplirMagasin(rayon){
     const texteL = t => { const p = document.createElement("p"); p.style.margin = "2px 0"; p.textContent = t; r.append(p); };
     titre("❗ La quête");
     if(S.quete){ const L = lieuxQuete(); texteL("Livrer " + quoiQuete(S.quete) + " à " + L[S.quete.l % L.length].nom + " : " + S.quete.f + " sur " + S.quete.n + ". Avant la fin du jour " + S.quete.fin + " (encore " + Math.max(0, S.quete.fin - S.jour + 1) + " jour(s)). Prime : " + S.quete.prime + " 💰."); }
-    else if(S.offre){ const P = postesQuete(); texteL("Quelqu'un t'attend " + P[S.offre.p % P.length].nom + " (cherche le point d'exclamation jaune)."); }
+    else if(S.offre){ const P = postesQuete(); texteL("Quelqu'un t'attend " + P[S.offre.p % P.length].nom + " (cherche le point d'exclamation jaune ; il est aussi sur la carte 🗺️)."); }
+    if(S.offre || S.quete){ const b = document.createElement("button"); b.textContent = "📍 Montre-moi le chemin"; b.style.margin = "4px 0 8px";
+      b.addEventListener("click", () => { const q = S.quete ? lieuxQuete()[S.quete.l % lieuxQuete().length] : postesQuete()[S.offre.p % postesQuete().length]; gps = null; choisirGps(q.x, q.z); document.querySelectorAll(".voile").forEach(v => v.classList.remove("ouvert")); }); r.append(b); }
+    if(S.offre || S.quete){}
     else texteL("Personne ne demande rien aujourd'hui. Reviens demain matin !");
     titre("📦 La commande");
     nouvelleCommande();
@@ -4186,7 +4233,7 @@ foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n
 // Des silos un peu partout près des champs : on choisit les champs les plus éloignés des silos déjà posés, et pour chacun un coin libre au bord, côté route.
 if(GRANDE && piecesMachine("silo_champ")){
   const centres = CHAMPS.map(c => { let x = 0, z = 0; for(const p of c.bord){ x += p[0]; z += p[1]; } return { x: x/c.bord.length, z: z/c.bord.length, bord: c.bord }; });
-  const versRoute = (x, z) => Math.min(pres(L_ROUTE, x, z).d, L_NORD ? pres(L_NORD, x, z).d : 999);
+  const versRoute = (x, z) => Math.min(pres(L_ROUTE, x, z).d, L_NORD ? pres(L_NORD, x, z).d : 999, presPont(x, z));
   const libre = (x, z) => {
     if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12) return false;
     for(let a=0;a<8;a++) if(caseEn(x + Math.cos(a*0.785)*6.5, z + Math.sin(a*0.785)*6.5) >= 0) return false;
