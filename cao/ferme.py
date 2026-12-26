@@ -3,7 +3,7 @@
 import sys, math, json
 import machines as M
 from machines import Machine, bpy, bmesh, Vector
-PLUS = {"foin": (0.5, 0.68, 0.29), "paille": (0.89, 0.77, 0.32), "tole": (0.72, 0.76, 0.8), "tole_ombre": (0.55, 0.6, 0.65)}
+PLUS = {"mur_garage": (0.78, 0.83, 0.88), "pierre": (0.66, 0.66, 0.64), "porte": (0.42, 0.28, 0.16), "blanc": (0.98, 0.98, 0.96), "or": (0.95, 0.76, 0.2), "foin": (0.5, 0.68, 0.29), "paille": (0.89, 0.77, 0.32), "tole": (0.72, 0.76, 0.8), "tole_ombre": (0.55, 0.6, 0.65)}
 for n, c in PLUS.items():
     if n in M.COUL: continue
     M.COUL[n] = c; M.NOMS.append(n); m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.85; M.MATS[n] = m
@@ -77,9 +77,34 @@ def silo():                                              # le silo des champs : 
     m.boite("vert", 1.6, 0.9, 0.06, 0, 6.3, -2.32); m.boite("creme", 1.3, 0.6, 0.07, 0, 6.3, -2.33)                                            # la plaque
     return m
 
-MODELES = [brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo()]
+def garage():                                            # l'atelier du mécanicien : un bureau à gauche, une baie ouverte à droite ; la façade regarde z négatif
+    m = Machine("garage")
+    m.boite("pierre", 10.4, 0.2, 8.4, 0, 0.1, 0)                                                      # la dalle
+    m.boite("mur_garage", 4.6, 4.0, 7.8, -2.6, 2.2, 0.1)                                              # le bureau
+    m.boite("mur_garage", 5.4, 4.0, 0.3, 2.4, 2.2, 3.85); m.boite("mur_garage", 0.3, 4.0, 7.8, 4.95, 2.2, 0.1)     # le fond et le côté de la baie
+    m.boite("tole_ombre", 10.6, 0.35, 8.6, 0, 4.37, 0); m.boite("rouge", 10.7, 0.7, 0.2, 0, 4.2, -4.25)            # le toit plat, le bandeau rouge
+    m.boite("rouge", 0.2, 0.7, 8.6, -5.3, 4.2, 0); m.boite("rouge", 0.2, 0.7, 8.6, 5.3, 4.2, 0)
+    m.boite("porte", 1.0, 2.1, 0.1, -3.9, 1.25, -3.82); m.boule("or", 0.06, -3.55, 1.25, -3.9)                        # la porte du bureau
+    m.boite("blanc", 2.2, 1.5, 0.1, -1.9, 2.1, -3.82); m.boite("vitre", 2.0, 1.3, 0.12, -1.9, 2.1, -3.84); m.boite("blanc", 0.08, 1.3, 0.14, -1.9, 2.1, -3.85)     # la vitrine
+    m.boite("acier", 5.0, 0.12, 0.12, 2.4, 3.95, -3.75)                                                # le rail du rideau de fer
+    m.boite("tole", 5.0, 0.5, 0.1, 2.4, 3.65, -3.75)                                                   # le rideau, relevé
+    # dans la baie : l'établi, l'armoire à outils, le pont élévateur
+    m.boite("bois", 3.2, 0.12, 0.8, 2.6, 0.95, 3.25); m.boite("acier", 0.1, 0.9, 0.1, 1.1, 0.5, 3.25); m.boite("acier", 0.1, 0.9, 0.1, 4.1, 0.5, 3.25)
+    m.boite("rouge", 0.9, 0.5, 0.5, 2.0, 1.27, 3.3); m.boite("acier_clair", 0.5, 0.12, 0.2, 3.4, 1.07, 3.2); m.boite("jaune", 0.25, 0.3, 0.25, 3.9, 1.16, 3.3)
+    m.boite("bleu", 1.0, 1.9, 0.5, 0.35, 1.15, 3.35)
+    for k in range(4): m.boite("acier_clair", 0.9, 0.04, 0.02, 0.35, 0.6 + k*0.4, 3.09)
+    for x in (0.75, 4.25): m.boite("jaune", 0.3, 2.6, 0.3, x, 1.5, 0.4); m.boite("jaune_fonce", 0.5, 0.12, 0.5, x, 0.26, 0.4)
+    for x in (1.25, 3.75): m.boite("acier", 0.7, 0.1, 2.6, x, 0.42, 0.4)
+    # dehors : une pile de pneus, un bidon, l'enseigne sur le toit (le jeu écrit GARAGE dessus)
+    for k in range(4): m.cyl("noir", 0.42, 0.24, -4.6, 0.33 + k*0.25, -4.6 + (k % 2)*0.04, axe="y", cotes=12); 
+    m.cyl("jaune", 0.2, 0.26, -4.6, 1.2, -4.58, axe="y", cotes=8)
+    m.cyl("bleu", 0.32, 0.9, -0.3, 0.65, -4.55, axe="y", cotes=10); m.cyl("acier_clair", 0.33, 0.05, -0.3, 0.9, -4.55, axe="y", cotes=10)
+    m.boite("acier", 0.14, 1.0, 0.14, -2.2, 5.0, -3.9); m.boite("acier", 0.14, 1.0, 0.14, 2.2, 5.0, -3.9); m.boite("rouge_fonce", 5.6, 1.5, 0.14, 0, 6.0, -3.9)
+    m.barre("acier", 0.5, (3.6, 5.2, 2.5), (3.6, 4.55, 2.5)); m.boule("acier_clair", 0.42, 3.6, 5.3, 2.5, 1, 0.4, 1)     # l'aération
+    return m
+MODELES = [brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo(), garage()]
 if __name__ == "__main__":
-    sortie = {}; OU = {"brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3)}
+    sortie = {}; OU = {"brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3), "garage": (40, 0)}
     for m in MODELES:
         x, z = OU[m.nom]; obs = m.objets(x, z); pieces = []; total = 0
         if m.nom == "ballot_foin":

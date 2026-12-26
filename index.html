@@ -681,7 +681,7 @@ function mouille(x, z){          // vrai si l'on ne peut pas aller là : dans l'
 function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe sous le pont
   const VALLONS = 0.3;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 80, 27, 50), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 80, 27, 50), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const dRoute = Math.min(pres(L_ROUTE, x, z, 30).d, L_NORD ? pres(L_NORD, x, z, 30).d : 999);
   const masque = doux(loin/14) * doux((dRoute-6)/10);
@@ -1078,8 +1078,8 @@ $("grotteOui").addEventListener("click", () => {
   Aventure.ouvrir(() => { for(const k in touches) touches[k] = false; dire("🕳️ Te revoilà à la ferme !"); });
 });
 
-// les pompes à essence : une à la sortie de la ferme, une en ville. On roule dans le rond pour faire le plein.
-const POMPES = [ { x: -21, z: 46, px: -25.2, pz: 46 }, { x: -143.6, z: 70, px: -139.6, pz: 70 } ];
+// les pompes à essence : une en face de la ferme, de l'autre côté de la route, à côté du garage ; une près du parc. On roule dans le rond pour faire le plein.
+const POMPES = [ { x: -32, z: 68.5, px: -36.2, pz: 68.5 }, { x: -143.6, z: 70, px: -139.6, pz: 70 } ];
 for(const p of POMPES){
   const g = new THREE.Group(); g.position.set(p.px, 0, p.pz); scene.add(g); ronds.push({ x: p.px, z: p.pz, r: 1.3 });
   bloc(2.6,0.25,3.4, mat(0x9aa0a6), 0,0.12,0, g);                                              // le socle
@@ -1095,6 +1095,29 @@ for(const p of POMPES){
   g.rotation.y = Math.PI/2;                                                                     // les panneaux regardent le chemin
   const rond = new THREE.Mesh(new THREE.RingGeometry(2.7,3.2,28), new THREE.MeshBasicMaterial({ color: 0x3a8fe0 }));
   rond.rotation.x = -Math.PI/2; rond.position.set(p.x, 0.06, p.z); scene.add(rond);
+}
+// la station en face de la ferme : une dalle, la pompe, et le garage du mécanicien (rond orange : il répare le véhicule qu'on conduit)
+const MECANO = { x: -15, z: 76, rx: -12.6, rz: 68.5 };
+{
+  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(40, 21.5), matiere("#8a8f96", 8));
+  dalle.rotation.x = -Math.PI/2; dalle.position.set(-23, 0.045, 71.9); dalle.receiveShadow = true; scene.add(dalle);
+  const g = new THREE.Group(); g.position.set(MECANO.x, 0, MECANO.z); scene.add(g);
+  if(poserMachine(g, "garage")){
+    const m = texte(["GARAGE", "réparations"]), e = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.35), m); e.position.set(0, 6.0, -3.99); e.rotation.y = Math.PI; g.add(e);
+    murs.push({ x: MECANO.x-2.6, z: MECANO.z+0.1, l: 4.6, p: 7.8 }, { x: MECANO.x+2.4, z: MECANO.z+3.85, l: 5.4, p: 0.3 }, { x: MECANO.x+4.95, z: MECANO.z+0.1, l: 0.3, p: 7.8 });
+    ronds.push({ x: MECANO.x-4.6, z: MECANO.z-4.6, r: 0.5 }, { x: MECANO.x-0.3, z: MECANO.z-4.55, r: 0.4 });
+    const rond = new THREE.Mesh(new THREE.RingGeometry(2.7,3.2,28), new THREE.MeshBasicMaterial({ color: 0xff8a1f }));
+    rond.rotation.x = -Math.PI/2; rond.position.set(MECANO.rx, 0.07, MECANO.rz); scene.add(rond);
+  } else MECANO.absent = true;
+}
+function reparerIci(){            // dans le rond orange du garage : le mécanicien remet à neuf le véhicule qu'on conduit
+  const manque = 100 - S.vie[actif]; let points = manque;
+  if(S.argent < Math.ceil(manque*PRIX_REPARATION)) points = Math.floor(S.argent/PRIX_REPARATION);
+  if(points < 1){ if(!reparerIci.dit){ reparerIci.dit = true; dire("🔧 Pas assez de pièces pour la réparation. Vends quelque chose au silo d'abord."); } return; }
+  reparerIci.dit = false;
+  const prix = Math.ceil(points*PRIX_REPARATION);
+  S.argent -= prix; S.vie[actif] = Math.min(100, S.vie[actif] + points); majVie(); majHud(); sauver();
+  dire(points >= manque ? "🔧 Réparé, comme neuf ! −" + prix + " 💰" : "🔧 Réparé en partie, avec les pièces qu'il restait. −" + prix + " 💰");
 }
 function faireLePlein(){
   const manque = 100 - S.essence[actif]; let points = manque;
@@ -2083,7 +2106,12 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     panneauRoute(a[0] - 7, a[1] + 7, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(z[0] + 7, z[1] + 7, Math.PI/2, [NOM_VILLE], 5, 1.5);
     if(HAMEAU){ const h = HAMEAU.rues[0][0]; panneauRoute(h[0] + 6, h[1] - 6, 0, ["LE HAMEAU"], 5, 1.5); }
   } else { panneauRoute(-77.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); panneauRoute(-210.5, 52.8, Math.PI/2, [NOM_VILLE], 5, 1.5); }
-  panneauRoute(-23.5, 52.6, Math.PI, ["← " + NOM_VILLE, "les magasins"], 5, 2.5);
+  {   // le panneau de direction : de l'autre côté de la route, en face de la sortie de la ferme ; la flèche montre l'ouest sur ses deux faces
+    const p = new THREE.Group(); p.position.set(1.5, 0, 63.2); p.rotation.y = Math.PI; scene.add(p);
+    bloc(0.22,3,0.22, mSombre, 0,1.5,0, p); ronds.push({ x: 1.5, z: 63.2, r: 0.3 });
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), texte([NOM_VILLE + " →", "les magasins"])); a.position.set(0, 3.1, 0.14); p.add(a);
+    const dos = new THREE.Mesh(a.geometry, texte(["← " + NOM_VILLE, "les magasins"])); dos.position.set(0, 3.1, -0.14); dos.rotation.y = Math.PI; p.add(dos);
+  }
 }
 
 /* ================= le parc de Théo : parc d'attractions, piscine et plaine de jeux ================= */
@@ -2718,6 +2746,7 @@ function scier(dt){
 function travailler(){
   if(actif===2) return;   // à pied, on ne travaille pas
   for(const p of POMPES) if(S.essence[actif] < 95 && Math.hypot(tr.x-p.x, tr.z-p.z) < 3.2){ faireLePlein(); return; }
+  if(!MECANO.absent && S.vie[actif] < 100 && Math.hypot(tr.x-MECANO.rx, tr.z-MECANO.rz) < 3.2){ reparerIci(); return; }
   if(actif===1){ couper(); return; }
   if(actif===6){ moissonner(); return; }
   if(!estTracteur(actif)) return;
@@ -2819,7 +2848,7 @@ function avancer(dt){
       const avant = Math.ceil(S.essence[actif]);
       S.essence[actif] = Math.max(0, S.essence[actif] - dt*100/(MINUTES_PLEIN*60)*Math.min(1, Math.abs(tr.v)/S.reg.vitesse));
       const apres = Math.ceil(S.essence[actif]);
-      if(apres !== avant){ majVie(); if(apres === 15) dire("⛽ Il reste peu d'essence. Passe à la pompe : à la sortie de la ferme ou en ville."); if(apres === 0) dire("⛽ Réservoir vide ! Le moteur tourne au ralenti. Va doucement jusqu'à une pompe."); }
+      if(apres !== avant){ majVie(); if(apres === 15) dire("⛽ Il reste peu d'essence. Passe à la pompe : en face de la ferme, de l'autre côté de la route, ou près du parc."); if(apres === 0) dire("⛽ Réservoir vide ! Le moteur tourne au ralenti. Va doucement jusqu'à une pompe."); }
     }
     for(const r of tr.roues) r.rotation.x -= tr.v*dt / (r.userData.rayon || r.geometry.parameters.radiusTop);
     const an = actif === porteur && outil ? OUTILS[outil].attele.userData.anim : null;                      // l'outil attelé : ses roues roulent, ses rotors tournent
