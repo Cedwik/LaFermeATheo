@@ -186,15 +186,21 @@ def abatteuse():                                                                
     m.cyl("noir", 0.07, 0.8, 0.55, 2.75, 2.2, axe="y", cotes=6); m.boite("feu", 0.2, 0.14, 0.05, -0.6, 1.5, 3.02); m.boite("feu", 0.2, 0.14, 0.05, 0.6, 1.5, 3.02)
     for k in range(3): m.boite("acier", 0.5, 0.05, 0.22, -1.0, 0.75 + k*0.38, 0.75)          # le marchepied
     m.boite("jaune", 1.62, 0.5, 1.7, 0, 1.52, -0.8)                                           # l'avant, sous la grue
+    # la grue, en quatre pièces articulées que le jeu emboîte : la tourelle pivote, les deux bras se lèvent, la tête pend au bout
+    m.piece("tourelle", (0, 1.95, -0.8))
     m.cyl("acier", 0.3, 0.5, 0, 1.95, -0.8, axe="y", cotes=8); m.cyl("noir", 0.2, 1.0, 0, 2.6, -0.8, axe="y", cotes=8)
-    m.barre("noir", 0.3, (0, 2.9, -0.7), (0, 3.75, -2.1)); m.barre("noir", 0.24, (0, 3.75, -2.1), (0, 2.25, -3.2))       # la grue, en deux bras
-    m.barre("acier_clair", 0.1, (0, 2.35, -1.0), (0, 3.3, -1.55)); m.barre("acier_clair", 0.09, (0, 3.35, -1.75), (0, 2.85, -2.9))
-    m.cyl("acier", 0.2, 0.36, 0, 3.75, -2.1, cotes=8); m.cyl("acier", 0.12, 0.3, 0, 2.2, -3.2, axe="y", cotes=6)
+    m.piece("bras1", (0, 2.9, -0.7))
+    m.barre("noir", 0.3, (0, 2.9, -0.7), (0, 3.75, -2.1)); m.barre("acier_clair", 0.1, (0, 2.55, -1.0), (0, 3.3, -1.55)); m.cyl("acier", 0.2, 0.36, 0, 3.75, -2.1, cotes=8)
+    m.piece("bras2", (0, 3.75, -2.1))
+    m.barre("noir", 0.24, (0, 3.75, -2.1), (0, 2.25, -3.2)); m.barre("acier_clair", 0.09, (0, 3.35, -1.95), (0, 2.85, -2.9))
+    m.piece("tete", (0, 2.2, -3.2))
+    m.cyl("acier", 0.12, 0.3, 0, 2.2, -3.2, axe="y", cotes=6)
     m.boite("rouge", 0.95, 1.2, 0.5, 0, 1.5, -3.2)                                            # la tête d'abattage
     for s in (-1, 1):
         m.boite("rouge_fonce", 0.14, 0.42, 0.6, s*0.5, 1.75, -3.6, ry=s*0.35); m.boite("rouge_fonce", 0.14, 0.42, 0.6, s*0.5, 1.15, -3.6, ry=s*0.35)   # les bras qui serrent le tronc
         m.cyl("noir", 0.17, 0.5, s*0.27, 1.45, -3.5, axe="y", cotes=8)                       # les rouleaux
     m.boite("acier_clair", 0.07, 0.1, 0.95, 0.25, 0.82, -3.55); m.boite("jaune", 0.3, 0.2, 0.3, 0.25, 0.85, -3.1)       # la scie
+    m.suite()
     for i, (x, z) in enumerate([(-1.05, 1.3), (1.05, 1.3), (-1.05, -0.2), (1.05, -0.2), (-1.05, -1.4), (1.05, -1.4)]): m.roue(x, z, 0.7, 0.5, "jaune", "roue")
     return m
 
