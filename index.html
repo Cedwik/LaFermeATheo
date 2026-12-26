@@ -220,7 +220,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-w", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-x", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -328,6 +328,7 @@ function etatNeuf(){
     reg: { ...REGLAGES_DEPART },
     argent: REGLAGES_DEPART.argent,
     cultures: ["ble"], graine: "ble",
+    sacs: { ble: 100, mais: 0, tournesol: 0, citrouille: 0, herbe: 0 }, semoir: { c: "ble", n: 0 },      // les doses de graines à la réserve (une dose = une case), et ce que porte le semoir
     nivRemorque: 0, charge: 0, valeur: 0,
     cases: Array.from({length: NB_CASES}, () => ({e:"herbe", c:"", t:0})), grille: SIGNATURE,
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
@@ -393,6 +394,9 @@ function charger(){
     if(d.cmd && typeof d.cmd === "object" && typeof d.cmd.t === "string" && d.cmd.t.length < 12) s.cmd = { t: d.cmd.t, n: Math.floor(num(d.cmd.n,1,10000,1)), f: Math.floor(num(d.cmd.f,0,10000,0)), prime: Math.floor(num(d.cmd.prime,0,100000,0)) };
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
     if(typeof d.chienReste === "boolean") s.chienReste = d.chienReste;
+    if(d.sacs && typeof d.sacs === "object"){ for(const k of Object.keys(CULTURES)) s.sacs[k] = Math.floor(num(d.sacs[k],0,9999,0)); }
+    else for(const k of s.cultures) if(k !== "ble" && Object.prototype.hasOwnProperty.call(s.sacs, k)) s.sacs[k] = 40;      // ancienne partie : un petit stock offert pour chaque graine déjà achetée
+    if(d.semoir && typeof d.semoir === "object" && Object.prototype.hasOwnProperty.call(CULTURES, d.semoir.c)){ s.semoir.c = d.semoir.c; s.semoir.n = Math.floor(num(d.semoir.n,0,120,0)); }
     if(d.panier && typeof d.panier === "object"){ s.panier.o = Math.floor(num(d.panier.o,0,5000,0)); s.panier.t = Math.floor(num(d.panier.t,0,5000,0)); }
     if(d.bat && typeof d.bat === "object"){
       s.bat.enclos = Math.floor(num(d.bat.enclos,0,NIVEAUX_ENCLOS.length-1,0)); s.bat.outils = d.bat.outils === 1 ? 1 : 0; s.bat.poulailler = d.bat.poulailler === 1 ? 1 : 0; s.bat.porcherie = d.bat.porcherie === 1 ? 1 : 0;
@@ -455,7 +459,7 @@ function majHud(){
   $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.panier.o || S.panier.t ? "🧺 " + (S.panier.o + S.panier.t) + " " : "") + (S.poules ? "🥚 " + S.oeufs + " " : "") + (S.cochons ? "🍄 " + S.truffes + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
   $("charge").textContent = estTracteur(actif) || actif===6 ? (actif===6 ? "🌾 " : "🚜 ") + S.charge + "/" + capacite(S) : actif > 2 ? NOMS[actif] : actif===1 ? "🪵 " + S.bois + "/" + PLACE_BOIS + " 🚚 " + S.camion + "/" + PLACE_CAMION : "🚶 à pied";
   const c = CULTURES[S.graine];
-  $("graine").textContent = c.dessin + " " + c.nom + " (" + c.graine + "💰)";
+  $("graine").textContent = c.dessin + " " + c.nom + " 🎒" + S.sacs[S.graine] + ((() => { try { return outil === "semis"; } catch(e){ return false; } })() ? " · semoir " + CULTURES[S.semoir.c].dessin + S.semoir.n : "");
 }
 
 /* ================= la scène 3D ================= */
@@ -1442,6 +1446,7 @@ if(MODELE){
 const gBallot = new THREE.CylinderGeometry(0.62,0.62,0.95,20), mBallot = mat(0xe3c552), mBallotFoin = mat(0x7fae4a);      // la paille est jaune, le foin vert
 // les outils : la charrue, le semoir, la faucheuse, la presse à ballots et la remorque
 const mAcier = mat(0x556270);
+const gGraines = new THREE.BoxGeometry(5.7, 1, 1.1).translate(0, 0.5, 0), mGraines = new THREE.MeshLambertMaterial({ color: 0xe8c547 }), mGrainesOuvrier = new THREE.MeshLambertMaterial({ color: 0xe8c547 }), tasGraines = [];
 const OUTILS = {
   labour:  { nom: "Charrue",   fabrique(g){
     if(poserMachine(g, "charrue")) return;
@@ -1527,6 +1532,7 @@ const BAIES = [ { k: "labour", x: -10.5 }, { k: "semis", x: -6.3 }, { k: "recolt
     if(o.range.userData.anim && b.k !== "remorque" && b.k !== "betaillere" && b.k !== "presse"){ o.range.rotation.y = Math.PI/2; o.range.position.set(b.x - 1.45, 0, 0.2); }      // les outils larges de 6 m sont rangés en long dans leur baie
     o.attele = new THREE.Group(); o.attele.position.set(0, 0, MODELE ? 2.3 : 1.75); o.fabrique(o.attele); tracteur.add(o.attele);
     o.pose = new THREE.Group(); o.fabrique(o.pose); o.pose.visible = false; scene.add(o.pose);            // le même outil, quand on l'a laissé quelque part
+    if(b.k === "semis" && piecesMachine("semoir")) for(const q of [o.range, o.attele, o.pose]){ const m = new THREE.Mesh(gGraines, mGraines); m.name = "graines"; m.position.set(0, 1.83, 1.375); q.add(m); tasGraines.push(m); }      // les graines, dans la trémie ouverte
     const cercle = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.5, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); cercle.rotation.x = -Math.PI/2; cercle.position.y = 0.08; o.pose.add(cercle);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(3.9,1.95), texte([o.nom.toUpperCase()]));
     p.position.set(b.x, hangarCao ? 5.62 : 6.4, hangarCao ? -4.45 : -3.9); p.rotation.y = Math.PI; g.add(p);
@@ -2799,6 +2805,40 @@ function animerChien(dt){
 $("bChien").addEventListener("click", ordreChien);
 window.addEventListener("keydown", ev => { if(String(ev.key).toLowerCase() === "n" && !document.querySelector(".voile.ouvert") && !ev.repeat) ordreChien(); });
 
+/* ================= la réserve à graines : on y stocke les sacs achetés, on y remplit le semoir ================= */
+const GRENIER = { x: -19.5, z: 39.6, rx: -19.5, rz: 32.6 }, PLACE_SEMOIR = 120, pilesSacs = {};
+{ const g = new THREE.Group(); g.position.set(GRENIER.x, 0, GRENIER.z); scene.add(g);
+  if(poserMachine(g, "reserve")){
+    GRENIER.prete = true;
+    murs.push({ x: GRENIER.x, z: GRENIER.z + 1.7, l: 7.4, p: 0.4 }, { x: GRENIER.x - 3.55, z: GRENIER.z, l: 0.4, p: 3.4 }, { x: GRENIER.x + 3.55, z: GRENIER.z, l: 0.4, p: 3.4 });
+    const gs = new THREE.SphereGeometry(1, 8, 6);
+    Object.keys(CULTURES).forEach((k, i) => { const mt = new THREE.MeshLambertMaterial({ color: CULTURES[k].couleur }); pilesSacs[k] = [];
+      for(let j=0;j<8;j++){ const m = new THREE.Mesh(gs, mt); m.scale.set(0.5, 0.17, 0.36); m.position.set(-2.8 + i*1.4, 0.46 + Math.floor(j/2)*0.3, 0.2 + (j % 2 ? 0.55 : -0.3)); m.castShadow = true; m.visible = false; g.add(m); pilesSacs[k].push(m); } });
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.46), texte(["RÉSERVE À GRAINES"])); e.position.set(0, 2.5, -1.79); e.rotation.y = Math.PI; g.add(e);
+    const rond = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.4, 32), new THREE.MeshBasicMaterial({ color: 0x57c84d })); rond.rotation.x = -Math.PI/2; rond.position.set(GRENIER.rx, 0.07, GRENIER.rz); scene.add(rond);
+  }
+}
+function majReserve(){ for(const k in pilesSacs){ const n = Math.min(8, Math.ceil(S.sacs[k]/60)); pilesSacs[k].forEach((m, j) => { m.visible = j < n; }); } }      // un sac dessiné pour 60 doses
+function majSemoir(){               // les graines qu'on voit dans la trémie : leur couleur, leur hauteur
+  mGraines.color.set(CULTURES[S.semoir.c].couleur); mGrainesOuvrier.color.set(CULTURES[CULTURES[S.graine].foin ? "ble" : S.graine].couleur);
+  for(const m of tasGraines){ m.visible = S.semoir.n > 0; m.scale.y = 0.03 + 0.27*S.semoir.n/PLACE_SEMOIR; }
+}
+let reserveVue = false;
+function visiterReserve(){          // avec le semoir dans le rond vert : il se remplit de la graine choisie ; à pied : on lit le stock
+  if(!GRENIER.prete) return;
+  const d = Math.hypot(tr.x-GRENIER.rx, tr.z-GRENIER.rz);
+  if(d > 5.5){ reserveVue = false; return; }
+  if(d > 3.6 || reserveVue) return;
+  reserveVue = true;
+  if(actif === 2){ dire("🎒 Réserve : " + S.cultures.map(k => CULTURES[k].dessin + " " + S.sacs[k]).join("  ") + ". Viens ici avec le semoir pour le remplir ; les sacs s'achètent chez le marchand de graines."); return; }
+  if(!(estTracteur(actif) && outil === "semis" && actif === porteur)){ dire("🎒 Viens ici avec le semoir attelé pour le remplir de graines."); return; }
+  const c = S.graine;
+  if(S.semoir.c !== c){ S.sacs[S.semoir.c] = Math.min(9999, S.sacs[S.semoir.c] + S.semoir.n); S.semoir.c = c; S.semoir.n = 0; }      // on change de graine : les anciennes retournent à la réserve
+  const pris = Math.min(PLACE_SEMOIR - S.semoir.n, S.sacs[c]); S.sacs[c] -= pris; S.semoir.n += pris;
+  majSemoir(); majReserve(); majHud(); sauver();
+  dire(pris ? "🌱 Semoir rempli : " + S.semoir.n + " doses de " + CULTURES[c].nom.toLowerCase() + " (il en reste " + S.sacs[c] + " à la réserve)." : S.semoir.n ? "🌱 Le semoir est déjà plein de " + CULTURES[c].nom.toLowerCase() + "." : "🎒 Plus de graines de " + CULTURES[c].nom.toLowerCase() + " à la réserve : achètes-en chez le marchand de graines (bouton 🛒 ou en ville).");
+}
+
 /* ================= les bâtiments à acheter : poulailler, porcherie, appentis ================= */
 const CHANTIER = { x: -27, z: 38.5, rx: -27, rz: 34 }, POULAILLER = { x: 54, z: 46, rx: 54, rz: 40 }, PORCHERIE = { x: 106, z: 22, rx: 106, rz: 15.5 }, ANNEXE = { x: 22, z: 39.5 };
 { const p = new THREE.Group(); p.position.set(CHANTIER.x, 0, CHANTIER.z); scene.add(p);        // le panneau du chantier, au bord de la cour
@@ -2998,7 +3038,8 @@ function nouvelOuvrier(poste){
       if(pc.roue){ m.userData.rayon = pc.rayon; roues.push(m); }
     } else { bloc(1.5,0.9,2.0, mOuvrier, 0,1.25,-0.8, g); bloc(1.7,0.5,1.6, mOuvrier, 0,1.05,0.8, g); }
     bonhomme(g, 0, 1.75, 0.75);
-    for(const k of (poste.type === "foin" ? ["recolte", "presse"] : ["labour", "semis", "recolte"])){ const t = new THREE.Group(); t.position.set(0, 0, MODELE ? 2.3 : 1.75); OUTILS[k].fabrique(t); t.visible = false; g.add(t); o.outils[k] = t; }
+    for(const k of (poste.type === "foin" ? ["recolte", "presse"] : ["labour", "semis", "recolte"])){ const t = new THREE.Group(); t.position.set(0, 0, MODELE ? 2.3 : 1.75); OUTILS[k].fabrique(t); t.visible = false; g.add(t); o.outils[k] = t;
+      if(k === "semis" && piecesMachine("semoir")){ const m = new THREE.Mesh(gGraines, mGrainesOuvrier); m.position.set(0, 1.83, 1.375); m.scale.y = 0.24; t.add(m); } }
     phares(g, -1, 2.1);
     if(poste.type === "foin"){ o.x = DEPOSE.x - 8; o.z = DEPOSE.z - 8; o.fane = 0; }
     else { const d = VERS_SILO[poste.f][0]; o.x = d[0]; o.z = d[1]; }
@@ -3053,7 +3094,7 @@ function deciderChamp(o){
   for(const n of liste){ const k = S.cases[n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
   let action = null;
   if(murs_ > 0 && pousse === 0) action = "recolte";
-  else if(laboure > 0 && S.argent >= CULTURES[S.graine].graine*GROS) action = "semis";
+  else if(laboure > 0 && (S.argent >= CULTURES[S.graine].graine*GROS || S.sacs[CULTURES[S.graine].foin ? "ble" : S.graine] > 0)) action = "semis";
   else if(herbe > 0) action = "labour";
   if(!action){ o.etat = "repos"; o.attente = 2; return; }
   o.etat = action; o.chemin = [];
@@ -3125,7 +3166,8 @@ function arrivee(o, p){
     if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
     else if(p.fin === "semis" && k.e==="labour"){
       const cle = CULTURES[S.graine].foin ? "ble" : S.graine, c = CULTURES[cle];        // l'ouvrier ne sème pas d'herbe à foin : il sème du blé à la place
-      if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majHud(); }
+      if(S.sacs[cle] > 0){ S.sacs[cle]--; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majReserve(); majHud(); }       // il se sert à la réserve ; vide, il achète la dose au prix du marchand
+      else if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majHud(); }
       else { o.chemin = []; o.attente = 4; }                       // plus d'argent pour les graines : il attend
     }
     else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){ o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }       // l'herbe à foin, c'est le fermier qui la fauche
@@ -3230,7 +3272,7 @@ function atteler(k){             // k = "" : aucun outil derrière le tracteur
     if(q){ o.pose.position.set(q[0], relief(q[0], q[1]), q[1]); o.pose.rotation.y = q[2]; }
   }
   document.querySelectorAll("#outils button[data-outil]").forEach(x => x.classList.toggle("on", x.dataset.outil===k));
-  $("lacher").hidden = !k;
+  $("lacher").hidden = !k; setTimeout(majHud, 0);      // (le bouton des graines dit ce que porte le semoir)
 }
 // laisser l'outil là où l'on est. Près de sa place au hangar, il se range tout seul.
 let vientDeLacher = "";
@@ -3256,7 +3298,7 @@ $("bCarnet").addEventListener("click", () => { for(const k in touches) touches[k
 window.addEventListener("keydown", ev => { if(String(ev.key).toLowerCase() === "l" && !document.querySelector(".voile.ouvert") && !ev.repeat) lacherOutil(); });
 $("graine").addEventListener("click", () => {
   const i = S.cultures.indexOf(S.graine);
-  S.graine = S.cultures[(i+1) % S.cultures.length];
+  S.graine = S.cultures[(i+1) % S.cultures.length]; reserveVue = false; majSemoir();
   majHud();
   if(S.cultures.length===1) dire("Achète d'autres graines au magasin !");
 });
@@ -3420,9 +3462,9 @@ function travailler(){
     } else dire((foin ? "🟢 Foin ramassé : " : "🟡 Paille ramassée : ") + S[compte] + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
   }
   else if(monOutil==="semis" && k.e==="labour"){
-    const c = CULTURES[S.graine];
-    if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e="pousse"; k.c=S.graine; k.t=0; majCase(idx); majHud(); }
-    else dire("Plus assez de pièces pour semer. Va vendre au silo !");
+    if(S.semoir.n > 0){ S.semoir.n--; k.e="pousse"; k.c=S.semoir.c; k.t=0; majCase(idx); majSemoir(); majHud();
+      if(!S.semoir.n) dire("🌱 Le semoir est vide ! Va le remplir à la réserve à graines, à côté du hangar à outils."); }
+    else dire("🌱 Le semoir est vide ! Remplis-le à la réserve à graines, à côté du hangar à outils (rond vert).");
   }
   else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && CULTURES[k.c].foin){ k.e = "foin"; k.c = ""; k.t = 0; majCase(idx); }      // l'herbe fauchée reste au sol : la presse en fait des ballots de foin
   else if(monOutil==="recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps){
@@ -3655,7 +3697,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3793,6 +3835,14 @@ function remplirMagasin(rayon){
     if(k==="ble") continue;
     r.append(ligneMagasin(c.dessin+" Graines "+(c.foin ? "d'herbe (pour faire du foin : fauche, puis presse)" : "de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)"), c.prix, S.cultures.includes(k),
       () => { S.cultures.push(k); S.graine = k; }));
+  }
+  if(rayon === "graines"){
+    { const h = document.createElement("p"); h.style.fontWeight = "800"; h.style.margin = "8px 0 2px"; h.textContent = "🎒 Des sacs de graines, livrés à la réserve de la ferme (une dose sème une case)"; r.append(h); }
+    for(const k of S.cultures){ const c = CULTURES[k], u = c.graine*GROS;
+      const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = c.dessin + " " + c.nom + " — en réserve : " + S.sacs[k]; l.append(t);
+      for(const [n, prix] of [[20, 20*u], [100, 100*u], [500, Math.round(500*u*0.9)]]){ const b = document.createElement("button"); b.textContent = "+" + n + " : " + prix + " 💰"; b.disabled = S.argent < prix || S.sacs[k] + n > 9999; b.style.marginLeft = "4px";
+        b.addEventListener("click", () => { if(S.argent < prix || S.sacs[k] + n > 9999) return; S.argent -= prix; S.sacs[k] += n; majReserve(); majHud(); sauver(); remplirMagasin(); }); l.append(b); }
+      r.append(l); }
   }
   if(rayon === "terrains") CHAMPS.forEach((ch, f) => {
     if(f===0) return;
@@ -4338,10 +4388,10 @@ $("rZero").addEventListener("click", e => {
   if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); batirEnclos(); for(const k of ["poulailler", "porcherie", "outils"]) if(bati[k] && !S.bat[k]) bati[k].visible = false; majPetits(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); batirHangarFoin(); batirEnclos(); for(const k of ["poulailler", "porcherie", "outils"]) if(bati[k] && !S.bat[k]) bati[k].visible = false; majPetits(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
-toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
+toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); majSemoir(); majReserve(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);
 requestAnimationFrame(boucle);
 </script>
 </body>

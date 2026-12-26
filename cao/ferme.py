@@ -178,9 +178,20 @@ def niche():                                             # la niche du chien : l
     m.boite("blanc", 0.7, 0.2, 0.05, 0, 1.36, -0.88); m.boule("rouge", 0.05, 0, 1.36, -0.92)             # la plaque du nom
     m.cyl("acier_clair", 0.24, 0.14, 1.15, 0.07, -0.75, axe="y", cotes=10, r2=0.19); m.cyl("bois_fonce", 0.17, 0.03, 1.15, 0.14, -0.75, axe="y", cotes=10)   # la gamelle
     return m
-MODELES = [niche(), brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo(), garage(), poulailler(), poule("poule_blanche", "blanc"), poule("poule_rousse", "bois"), porcherie(), cochon(), annexe(), chien()]
+def reserve():                                           # la réserve à graines : un abri ouvert vers z négatif, des palettes où l'on empile les sacs
+    m = Machine("reserve")
+    m.boite("acier_clair", 7.4, 0.16, 3.6, 0, 0.08, 0)
+    for x in (-3.5, 0, 3.5):
+        m.boite("bois_fonce", 0.22, 3.0, 0.22, x, 1.6, 1.6); m.boite("bois_fonce", 0.22, 2.4, 0.22, x, 1.3, -1.6)
+    m.boite("bois", 7.2, 2.6, 0.1, 0, 1.5, 1.72)                                               # le fond en planches
+    for s in (-1, 1): m.boite("bois", 0.1, 2.3, 3.3, s*3.55, 1.3, 0.05)
+    m.boite("rouge_fonce", 7.9, 0.14, 4.3, 0, 2.85, 0, rx=0.17)                                      # le toit, en pente vers l'avant
+    for x in (-2.8, -1.4, 0, 1.4, 2.8): m.boite("bois_fonce", 1.15, 0.14, 2.3, x, 0.23, 0.2)   # cinq palettes, une par sorte de graine
+    m.boite("blanc", 2.6, 0.5, 0.06, 0, 2.5, -1.75)                                            # l'enseigne
+    return m
+MODELES = [reserve(), niche(), brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo(), garage(), poulailler(), poule("poule_blanche", "blanc"), poule("poule_rousse", "bois"), porcherie(), cochon(), annexe(), chien()]
 if __name__ == "__main__":
-    sortie = {}; OU = {"niche": (120, 0), "brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3), "garage": (40, 0), "poulailler": (60, 0), "poule_blanche": (60, 10), "poule_rousse": (61, 10), "porcherie": (80, 0), "cochon": (80, 10), "annexe": (100, 0), "chien": (100, 10)}
+    sortie = {}; OU = {"reserve": (140, 0), "niche": (120, 0), "brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3), "garage": (40, 0), "poulailler": (60, 0), "poule_blanche": (60, 10), "poule_rousse": (61, 10), "porcherie": (80, 0), "cochon": (80, 10), "annexe": (100, 0), "chien": (100, 10)}
     for m in MODELES:
         x, z = OU[m.nom]; obs = m.objets(x, z); pieces = []; total = 0
         if m.nom == "ballot_foin":

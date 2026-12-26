@@ -87,7 +87,10 @@ def semoir():
     m = Machine("semoir"); m.attelage()
     m.boite("acier", 6.0, 0.2, 0.26, 0, 0.7, 1.1); m.barre("acier", 0.16, (0, 0.85, 0.9), (0, 0.8, 1.2))
     m.profil("jaune", [(0.75, 1.8), (2.0, 1.8), (1.7, 0.95), (1.0, 0.95)], -2.9, 2.9)       # la trémie à graines
-    m.boite("bleu", 5.92, 0.09, 1.36, 0, 1.84, 1.375)
+    m.boite("noir", 5.7, 0.04, 1.1, 0, 1.81, 1.375)                                            # le fond de la trémie, ouverte : on voit les graines
+    for z in (0.78, 1.97): m.boite("jaune", 5.92, 0.34, 0.07, 0, 1.95, z)
+    for s in (-1, 1): m.boite("jaune", 0.07, 0.34, 1.26, s*2.925, 1.95, 1.375)
+    m.boite("bleu", 5.92, 0.09, 1.2, 0, 2.62, 2.2, rx=-1.2)                                    # le couvercle, relevé vers l'arrière
     for s in (-1, 1): m.boite("jaune_fonce", 0.08, 0.95, 1.3, s*2.94, 1.38, 1.37)
     for i in range(13):
         x = -2.7 + i*0.45
