@@ -242,14 +242,14 @@ def pickup():
     m.boite("bleu", 1.9, 0.62, 1.7, 0, 0.81, -0.1); m.boite("bleu", 1.9, 0.12, 1.9, 0, 0.56, 1.65)                                                   # le bas de la cabine, le fond de la benne
     for s in (-1, 1):
         m.boite("bleu", 0.1, 0.55, 1.9, s*0.9, 0.86, 1.65); m.boite("bleu_fonce", 0.12, 0.06, 1.9, s*0.9, 1.15, 1.65)                                # les côtés de la benne
-        m.barre("bleu", 0.1, (s*0.88, 1.1, -0.92), (s*0.82, 1.82, -0.5)); m.boite("bleu", 0.1, 0.72, 0.1, s*0.84, 1.46, 0.7)                         # les montants : on voit le conducteur
+        m.barre("bleu", 0.1, (s*0.88, 1.1, -0.92), (s*0.82, 2.28, -0.5)); m.boite("bleu", 0.1, 1.18, 0.1, s*0.84, 1.69, 0.7)                         # les montants : on voit le conducteur
         m.boite("phare", 0.34, 0.16, 0.06, s*0.66, 0.86, -2.46); m.boite("feu", 0.2, 0.3, 0.05, s*0.8, 0.9, 2.61)
         m.boite("noir", 0.08, 0.14, 0.2, s*1.04, 1.25, -0.8)
         m.boite("bleu_fonce", 0.14, 0.1, 0.9, s*0.98, 0.78, -1.75); m.boite("bleu_fonce", 0.14, 0.1, 0.9, s*0.98, 0.78, 1.7)
     m.boite("bleu", 1.9, 0.55, 0.1, 0, 0.86, 2.55); m.boite("bleu", 1.9, 0.6, 0.08, 0, 0.9, 0.74)                                                    # le hayon, le dos de la cabine
-    m.boite("bleu_fonce", 1.84, 0.09, 1.36, 0, 1.86, 0.1)                                                                                           # le toit
+    m.boite("bleu_fonce", 1.84, 0.09, 1.36, 0, 2.32, 0.1)                                                                                           # le toit
     m.boite("noir", 1.3, 0.3, 0.06, 0, 0.78, -2.47); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, -2.48); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, 2.6)
-    m.boite("noir", 1.5, 0.5, 0.5, 0, 0.75, 0.42)                                                                                                    # la banquette
+    m.boite("noir", 1.5, 0.4, 0.5, 0, 0.72, 0.42)                                                                                                    # la banquette
     for x, z in ((-0.92, -1.75), (0.92, -1.75), (-0.92, 1.7), (0.92, 1.7)): m.roue(x, z, 0.42, 0.3, "acier_clair")
     return m
 def gros_tracteur():
@@ -277,11 +277,11 @@ def moissonneuse():
     m.profil("jaune", [(3.5, 1.5), (3.5, 3.2), (4.3, 2.6), (4.3, 1.7)], -1.3, 1.3); m.boite("noir", 2.2, 0.8, 0.06, 0, 2.35, 4.32)                   # l'arrière, qui rejette la paille
     m.boite("jaune", 2.2, 0.5, 1.5, 0, 1.75, -1.1)                                                                                                   # sous la cabine
     for s in (-1, 1):
-        m.boite("jaune", 0.12, 1.55, 0.12, s*1.02, 2.78, -1.78); m.boite("jaune", 0.12, 1.55, 0.12, s*1.02, 2.78, -0.42)
-        m.boite("phare", 0.3, 0.14, 0.12, s*0.7, 3.72, -1.8); m.boite("feu", 0.24, 0.16, 0.06, s*1.1, 2.0, 4.33)
+        m.boite("jaune", 0.12, 1.85, 0.12, s*1.02, 2.93, -1.78); m.boite("jaune", 0.12, 1.85, 0.12, s*1.02, 2.93, -0.42)
+        m.boite("phare", 0.3, 0.14, 0.12, s*0.7, 4.02, -1.8); m.boite("feu", 0.24, 0.16, 0.06, s*1.1, 2.0, 4.33)
         m.boite("vert_fonce", 0.1, 0.9, 2.2, s*1.52, 2.3, 1.4); m.barre("acier", 0.14, (s*0.9, 1.3, -1.9), (s*1.4, 0.75, -3.2))                      # une trappe sur le côté, les bras de la coupe
         m.profil("vert_fonce", [(-3.2, 0.2), (-3.2, 1.4), (-3.8, 1.4), (-5.1, 0.2)], s*3.1 - 0.06, s*3.1 + 0.06)                                     # les diviseurs, en pointe
-    m.boite("jaune_fonce", 2.3, 0.14, 1.7, 0, 3.62, -1.1); m.boite("noir", 1.0, 0.5, 0.5, 0, 2.2, -0.75)                                             # le toit de la cabine, le siège
+    m.boite("jaune_fonce", 2.3, 0.14, 1.7, 0, 3.92, -1.1); m.boite("noir", 1.0, 0.5, 0.5, 0, 2.2, -0.75)                                             # le toit de la cabine, le siège
     m.barre("jaune", 0.3, (1.4, 3.4, 0.5), (3.6, 3.9, -0.6)); m.cyl("jaune_fonce", 0.2, 0.5, 3.75, 3.75, -0.7, axe="y", cotes=8)                    # le tuyau pour vider le grain
     m.profil("vert", [(-1.9, 0.9), (-1.9, 1.7), (-3.3, 1.0), (-3.3, 0.3)], -0.7, 0.7)                                                               # le convoyeur qui monte la récolte
     m.boite("vert", 6.2, 0.12, 1.45, 0, 0.26, -3.95); m.boite("vert", 6.2, 1.05, 0.12, 0, 0.8, -3.26); m.boite("vert_fonce", 6.2, 0.1, 0.3, 0, 1.36, -3.35)   # la coupe : la table et le fond
