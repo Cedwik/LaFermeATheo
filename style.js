@@ -34,7 +34,7 @@ function appareil(){
 }
 
 let o = null, choix = "auto", nom = "haute", niveau = NIVEAUX.haute, temps = 0;
-let herbe = null, herbeProg = null, carte = null, monde = null;
+let herbe = null, herbeProg = null, herbeLoin = null, herbeLoinProg = null, carte = null, monde = null;
 let cible = null, cibleProf = null, mNormale = null, quad = null, scene2 = null, camera2 = null;
 const STYLE = window.STYLE = { Lambert, pret: false, niveau: "haute", appareil: appareil(), surChange: null, NIVEAUX };
 
@@ -64,7 +64,7 @@ function faireCarte(){
     fragmentShader: "precision highp float; uniform highp sampler2D uCarte; uniform vec4 uMonde; varying highp vec3 vM;\nvoid main(){ float h = texture2D(uCarte, (vM.xz - uMonde.xy) * uMonde.zw).g; if(vM.y > h + 1.2) discard; gl_FragColor = vec4(1.0); }" });
   const caches = [];
   const cacher = x => { if(x && x.visible){ x.visible = false; caches.push(x); } };
-  cacher(o.sol); cacher(herbe); (o.mobiles || []).forEach(cacher);
+  cacher(o.sol); cacher(herbe); cacher(herbeLoin); (o.mobiles || []).forEach(cacher);
   o.scene.traverse(x => { if(x.isPoints || x.isLine || x.isSprite) cacher(x); });
   const fond = o.scene.background, ancienne = o.scene.overrideMaterial, couleur = new THREE.Color(), alpha = o.rendu.getClearAlpha(); o.rendu.getClearColor(couleur);
   const ombres = o.rendu.shadowMap.autoUpdate; o.rendu.shadowMap.autoUpdate = false;
@@ -86,6 +86,7 @@ function faireCarte(){
 /* ---------- 4. l'herbe : des touffes de trois brins, seulement autour du joueur, qui bougent avec le vent ---------- */
 function faireHerbe(){
   if(herbe){ o.scene.remove(herbe); herbe.geometry.dispose(); herbe.material.dispose(); herbe = null; herbeProg = null; }
+  if(herbeLoin){ o.scene.remove(herbeLoin); herbeLoin.geometry.dispose(); herbeLoin.material.dispose(); herbeLoin = null; herbeLoinProg = null; }
   if(!niveau.brins || !carte) return;
   const pos = [], coul = [], norm = [], bas = [0.31, 0.53, 0.19], pointe = [0.64, 0.82, 0.34];
   for(let k=0;k<3;k++){
@@ -93,30 +94,35 @@ function faireHerbe(){
     pos.push(cx-dx, -0.25, cz-dz,  cx+dx, -0.25, cz+dz,  cx*2.3, h, cz*2.3);
     coul.push(...bas, ...bas, ...pointe); norm.push(0,1,0, 0,1,0, 0,1,0);
   }
-  const g = new THREE.InstancedBufferGeometry(), n = niveau.brins, T = niveau.rayon*2, brin = new Float32Array(n*4);
+  // une couche d'herbe : n touffes dans un rond de rayon R ; trou : rien en dessous de cette distance ; gros : taille des touffes
+  const couche = (n, R, trou, gros, proche) => {
+  const g = new THREE.InstancedBufferGeometry(), T = R*2, brin = new Float32Array(n*4);
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(coul, 3));
-  let graine = 12345; const hasard = () => { graine = (graine*1664525 + 1013904223) >>> 0; return graine/4294967296; };     // toujours la même herbe d'une partie à l'autre
+  let graine = proche ? 12345 : 24680; const hasard = () => { graine = (graine*1664525 + 1013904223) >>> 0; return graine/4294967296; };     // toujours la même herbe d'une partie à l'autre
   for(let k=0;k<n;k++){ brin[k*4] = hasard()*T; brin[k*4+1] = hasard()*T; brin[k*4+2] = hasard()*6.283; brin[k*4+3] = 0.7 + hasard()*0.75; }
   g.setAttribute("aBrin", new THREE.InstancedBufferAttribute(brin, 4)); g.instanceCount = n;
   const m = new Lambert({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = prog => {
-    Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: niveau.rayon }, uTemps: { value: 0 }, uCarte: { value: carte }, uMonde: { value: monde } });
+    Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: R }, uTemps: { value: 0 }, uCarte: { value: carte }, uMonde: { value: monde } });
     prog.vertexShader = "attribute vec4 aBrin; uniform vec2 uCentre; uniform float uTuile, uRayon, uTemps; uniform highp sampler2D uCarte; uniform vec4 uMonde;\n" + prog.vertexShader
       .replace("#include <color_vertex>", "#include <color_vertex>\n vColor.xyz *= 0.84 + 0.30 * fract(aBrin.z * 7.31);")
       .replace("#include <begin_vertex>", [
         "vec2 pB = mod(aBrin.xy - uCentre + 0.5 * uTuile, uTuile) - 0.5 * uTuile + uCentre;",          // la touffe se replace toute seule autour du joueur
         "vec4 cB = texture2D(uCarte, (pB - uMonde.xy) * uMonde.zw);",
-        "float eB = aBrin.w * step(0.6, cB.r) * (1.0 - smoothstep(uRayon * 0.72, uRayon, distance(pB, uCentre)));",
+        "float eB = aBrin.w * step(0.6, cB.r) * (1.0 - smoothstep(uRayon * 0.72, uRayon, distance(pB, uCentre)))" + (trou ? " * smoothstep(" + (trou*0.7).toFixed(2) + ", " + trou.toFixed(2) + ", distance(pB, uCentre))" : "") + " * " + gros.toFixed(2) + ";",
         "float sB = sin(aBrin.z), kB = cos(aBrin.z), vB = max(position.y, 0.0);",
         "vec3 lB = vec3(position.x * kB - position.z * sB, position.y, position.x * sB + position.z * kB);",
         "float oB = sin(uTemps * 1.7 + pB.x * 0.35 + pB.y * 0.27) * 0.11 + sin(uTemps * 3.1 + pB.x * 1.3) * 0.03;",   // le vent
         "lB.x += oB * vB * vB; lB.z += oB * 0.6 * vB * vB;",
         "vec3 transformed = vec3(pB.x + lB.x * eB, cB.g + lB.y * eB * 0.37, pB.y + lB.z * eB);"
       ].join("\n"));
-    herbeProg = prog;
+    if(proche) herbeProg = prog; else herbeLoinProg = prog;
   };
-  herbe = new THREE.Mesh(g, m); herbe.frustumCulled = false; herbe.receiveShadow = true; herbe.layers.set(3); herbe.name = "herbe";
-  o.scene.add(herbe);
+  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.receiveShadow = true; me.layers.set(3); me.name = "herbe";
+  o.scene.add(me); return me;
+  };
+  herbe = couche(niveau.brins, niveau.rayon, 0, 1, true);
+  herbeLoin = couche(Math.round(niveau.brins*0.5), niveau.rayon*2.2, niveau.rayon*0.86, 2.3, false);      // plus loin : deux fois moins de touffes, mais plus grosses, pour que le pré ne s'arrête pas net
 }
 const vVue = new THREE.Vector3();
 function majHerbe(){
@@ -127,6 +133,7 @@ function majHerbe(){
   const l = Math.hypot(vVue.x, vVue.z) || 1;
   herbeProg.uniforms.uCentre.value.set(c.position.x + vVue.x/l*d*Math.min(1, l*1.2), c.position.z + vVue.z/l*d*Math.min(1, l*1.2));
   herbeProg.uniforms.uTemps.value = temps;
+  if(herbeLoinProg){ herbeLoinProg.uniforms.uCentre.value.copy(herbeProg.uniforms.uCentre.value); herbeLoinProg.uniforms.uTemps.value = temps; }
 }
 
 /* ---------- 5. les contours à l'encre : on cherche les bords des objets, puis on les repasse en noir ---------- */
@@ -169,7 +176,7 @@ let tri = 9;
 function trier(dt){
   tri += dt; if(tri < 1.5) return; tri = 0;
   o.scene.traverse(x => {
-    if(x === herbe || x.layers.mask !== 1) return;
+    if(x === herbe || x === herbeLoin || x.layers.mask !== 1) return;
     if(x.isPoints || x.isLine || x.isSprite){ x.layers.set(3); return; }
     if(!x.isMesh) return;
     const m = Array.isArray(x.material) ? x.material : [x.material];
@@ -232,8 +239,8 @@ STYLE.installer = function(objets, c){
   o.camera.layers.enableAll();
   const force = /[?&]qualite=(haute|moyenne|legere)/.exec(location.search);      // pour essayer : index.html?qualite=legere
   try { STYLE.regler(force ? force[1] : c); STYLE.pret = true; }
-  catch(e){ STYLE.pret = false; STYLE.erreur = String(e); if(herbe) o.scene.remove(herbe); o.rendu.setRenderTarget(null); o.scene.overrideMaterial = null; o.rendu.shadowMap.autoUpdate = true; }
+  catch(e){ STYLE.pret = false; STYLE.erreur = String(e); if(herbe) o.scene.remove(herbe); if(herbeLoin) o.scene.remove(herbeLoin); o.rendu.setRenderTarget(null); o.scene.overrideMaterial = null; o.rendu.shadowMap.autoUpdate = true; }
 };
 STYLE.dessiner = dessiner;
-STYLE.refaireCarte = function(){ if(o && STYLE.pret){ faireCarte(); if(herbeProg) herbeProg.uniforms.uCarte.value = carte; } };
+STYLE.refaireCarte = function(){ if(o && STYLE.pret){ faireCarte(); if(herbeProg) herbeProg.uniforms.uCarte.value = carte; if(herbeLoinProg) herbeLoinProg.uniforms.uCarte.value = carte; } };
 })();

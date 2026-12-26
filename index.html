@@ -204,7 +204,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-n", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-o", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -812,21 +812,22 @@ for(let j=0;j<HZ;j++) for(let i=0;i<HX;i++){
 }
 const texHaut = new THREE.DataTexture(hautImage, HX, HZ, THREE.RGBAFormat); texHaut.minFilter = texHaut.magFilter = THREE.NearestFilter; texHaut.generateMipmaps = false; texHaut.needsUpdate = true;
 const PLANTES = (window.STYLE && STYLE.appareil === "telephone") ? { nombre: 9000, rayon: 34 } : { nombre: 18000, rayon: 46 };       // moins de plantes sur téléphone
-let cultures = null, culturesProg = null;
-{
+let cultures = null, culturesProg = null, culturesLoin = null, culturesLoinProg = null;
+// une couche de plantes : nombre, rayon du rond ; trou : rien en dessous de cette distance ; gros : taille des plantes
+function coucheCultures(nombre, rayon, trou, gros, proche){
   const pos = [], nor = [], tete = [], col = [];
   for(const [g, estTete] of [[new THREE.BoxGeometry(0.1, 1, 0.1).translate(0, 0.5, 0), 0], [new THREE.BoxGeometry(0.26, 0.26, 0.26).translate(0, 1.13, 0), 1]]){
     const h = g.toNonIndexed(), p = h.attributes.position, n = h.attributes.normal;
     for(let i=0;i<p.count;i++){ pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); tete.push(estTete); col.push(1, 1, 1); }
   }
-  const g = new THREE.InstancedBufferGeometry(), T = PLANTES.rayon*2, brin = new Float32Array(PLANTES.nombre*4); let graine = 4242;
+  const g = new THREE.InstancedBufferGeometry(), T = rayon*2, brin = new Float32Array(nombre*4); let graine = proche ? 4242 : 9753;
   const hasard = () => { graine = (graine*1664525 + 1013904223) >>> 0; return graine/4294967296; };
-  for(let k=0;k<PLANTES.nombre;k++){ brin[k*4] = hasard()*T; brin[k*4+1] = hasard()*T; brin[k*4+2] = hasard()*6.283; brin[k*4+3] = 0.82 + hasard()*0.36; }
+  for(let k=0;k<nombre;k++){ brin[k*4] = hasard()*T; brin[k*4+1] = hasard()*T; brin[k*4+2] = hasard()*6.283; brin[k*4+3] = 0.82 + hasard()*0.36; }
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute("aTete", new THREE.Float32BufferAttribute(tete, 1)); g.setAttribute("aBrin", new THREE.InstancedBufferAttribute(brin, 4)); g.instanceCount = PLANTES.nombre;
+  g.setAttribute("aTete", new THREE.Float32BufferAttribute(tete, 1)); g.setAttribute("aBrin", new THREE.InstancedBufferAttribute(brin, 4)); g.instanceCount = nombre;
   const m = new LambertDoux({ vertexColors: true }), cles = Object.keys(CULTURES);
   m.onBeforeCompile = prog => {
-    Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: PLANTES.rayon }, uTemps: { value: 0 }, uEtat: { value: texEtat }, uHaut: { value: texHaut },
+    Object.assign(prog.uniforms, { uCentre: { value: new THREE.Vector2() }, uTuile: { value: T }, uRayon: { value: rayon }, uTemps: { value: 0 }, uEtat: { value: texEtat }, uHaut: { value: texHaut },
       uGrille: { value: new THREE.Vector4(GRILLE.x0, GRILLE.z0, 1/(GRILLE.nx*CASE), 1/(GRILLE.nz*CASE)) }, uHdim: { value: new THREE.Vector2(HX, HZ) },
       uH: { value: [0].concat(cles.map(k => hauteur[k] || 1)) }, uT: { value: [1].concat(cles.map(k => grosseur[k] || 1)) }, uC: { value: [new THREE.Color(0)].concat(cles.map(k => new THREE.Color(CULTURES[k].couleur))) } });
     const N = cles.length + 1;
@@ -843,17 +844,19 @@ let cultures = null, culturesProg = null;
         "int idC = int(eC.r * 255.0 + 0.5); float grC = eC.g, murC = step(0.995, grC);",
         "vColor.xyz = aTete > 0.5 ? mix(vec3(0.45, 0.66, 0.26), uC[idC], murC) : mix(vec3(0.30, 0.62, 0.24), vec3(0.66, 0.62, 0.26), murC * 0.6);"].join("\n"))
       .replace("#include <begin_vertex>", [
-        "float visC = (idC > 0 ? 1.0 : 0.0) * (1.0 - smoothstep(uRayon * 0.8, uRayon, distance(pC, uCentre)));",
+        "float visC = (idC > 0 ? 1.0 : 0.0) * (1.0 - smoothstep(uRayon * 0.8, uRayon, distance(pC, uCentre)))" + (trou ? " * smoothstep(" + (trou*0.75).toFixed(2) + ", " + trou.toFixed(2) + ", distance(pC, uCentre))" : "") + " * " + gros.toFixed(2) + ";",
         "float sC = sin(aBrin.z), kC = cos(aBrin.z);",
         "vec3 lC = position; if(aTete > 0.5){ lC.xz *= uT[idC]; lC.y = (lC.y - 1.0) * uT[idC] + 1.0; }",
         "lC = vec3(lC.x * kC - lC.z * sC, lC.y, lC.x * sC + lC.z * kC);",
         "lC.y *= uH[idC] * (0.12 + 0.88 * grC) * aBrin.w; lC.xz *= 0.55 + 0.45 * grC;",
         "lC.x += sin(uTemps * 1.6 + pC.x * 0.3 + pC.y * 0.2) * 0.06 * lC.y;",                                  // le vent
         "vec3 transformed = vec3(pC.x + lC.x * visC, solH(pC) + 0.12 + lC.y * visC, pC.y + lC.z * visC);"].join("\n"));
-    culturesProg = prog;
+    if(proche) culturesProg = prog; else culturesLoinProg = prog;
   };
-  cultures = new THREE.Mesh(g, m); cultures.frustumCulled = false; cultures.receiveShadow = true; cultures.layers.set(3); cultures.name = "cultures"; scene.add(cultures);
+  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.receiveShadow = true; me.layers.set(3); me.name = "cultures"; scene.add(me); return me;
 }
+cultures = coucheCultures(PLANTES.nombre, PLANTES.rayon, 0, 1, true);
+culturesLoin = coucheCultures(Math.round(PLANTES.nombre*0.45), PLANTES.rayon*2, PLANTES.rayon*0.88, 1.7, false);      // plus loin : moins de plantes, mais plus grosses, pour voir les champs de loin
 // le sol lit la carte des cultures : là où il y a un champ, il se dessine avec le carreau qui convient
 sol.material.onBeforeCompile = prog => {
   const cles = Object.keys(CULTURES), N = cles.length + 1;
@@ -884,13 +887,14 @@ function rafraichirChamps(dt){        // à chaque image : les plantes suivent l
   if(horlogeChamps > 0.5){
     horlogeChamps = 0; let pousses = 0;
     for(let i=0;i<NB_CASES;i++) if(S.cases[i].e === "pousse"){ pousses++; if(etatImage[caseG[i]*4+1] < 255) majCase(i); }
-    cultures.visible = pousses > 0;                 // rien ne pousse nulle part : inutile de dessiner les plantes
+    cultures.visible = culturesLoin.visible = pousses > 0;                 // rien ne pousse nulle part : inutile de dessiner les plantes
   }
   if(champsSales){ champsSales = false; texEtat.needsUpdate = true; }
   if(culturesProg){
     const d = new THREE.Vector3(); camera.getWorldDirection(d); let l = PLANTES.rayon*0.75; if(d.y < -0.05) l = Math.min(l, camera.position.y / -d.y);
     const n = Math.hypot(d.x, d.z) || 1, f = Math.min(1, n*1.2);
     culturesProg.uniforms.uCentre.value.set(camera.position.x + d.x/n*l*f, camera.position.z + d.z/n*l*f); culturesProg.uniforms.uTemps.value += dt;
+    if(culturesLoinProg){ culturesLoinProg.uniforms.uCentre.value.copy(culturesProg.uniforms.uCentre.value); culturesLoinProg.uniforms.uTemps.value = culturesProg.uniforms.uTemps.value; }
   }
 }
 let champsVus = "";
@@ -3126,7 +3130,7 @@ function montrerQualite(){
 }
 if(window.STYLE){
   STYLE.surChange = montrerQualite;
-  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g, cultures], sansHerbe: (x, z) => { const n = caseEn(x, z); return n >= 0 && S.champs[caseChamp[n]]; } }, S.reg.qualite);
+  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g, cultures, culturesLoin], sansHerbe: (x, z) => { const n = caseEn(x, z); return n >= 0 && S.champs[caseChamp[n]]; } }, S.reg.qualite);
 }
 montrerQualite();
 for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("click", () => {
