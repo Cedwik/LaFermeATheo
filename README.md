@@ -55,3 +55,11 @@ Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en apla
 - Hangar à outils, silo, scierie et bâtiments de la ville : dessinés aussi avec CAO, en low-poly (fichier `modeles-batiments.js`). Leurs textes sont dans le dossier `cao/` ; `cao/boutiques.py` écrit celui des boutiques pour chaque taille. Pour refaire le fichier du jeu : `node outil/cao.mjs hangar.txt hangar.js` dans le dépôt CAO.
 - Le reste des formes (hangar, silo, scierie, outils, abatteuse, fermière, cultures) est dessiné par le code du jeu.
 - Bibliothèque PeerJS 1.5.5 (licence MIT, https://github.com/peers/peerjs), fichier `peerjs.min.js` fourni avec le jeu, version fixée.
+
+## Les arbres
+
+Les arbres (chêne, sapin, bouleau, baobab, pommier) sont faits avec Blender par `cao/arbres.py`, qui écrit `modeles-arbres.js`
+(des triangles et une couleur par triangle). Les bois de la carte utilisent des versions allégées. Si ce fichier manque, le jeu garde ses anciens arbres.
+
+    python cao/arbres.py            # refait modeles-arbres.js
+    python cao/arbres.py image.png  # et fait une image des arbres

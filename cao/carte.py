@@ -54,6 +54,9 @@ for c in cellules.geoms:
     if forme.geom_type != "Polygon" or forme.area < 3200: continue
     champs.append({"forme": forme, "type": "C" if nord else "B", "d": p.distance(Point(10, 30))})
 champs.sort(key=lambda c: c["d"]); champs = champs[:24]
+# le champ de la maison, juste devant la ferme, là où étaient les quatre premiers champs : c'est le champ offert au départ
+maison = Polygon([(-46,-40),(-10,-43),(13,-37),(15,-6),(12,12),(-20,13),(-47,10),(-49,-16)]).buffer(-4).buffer(4)
+champs.insert(0, {"forme": maison, "type": "C", "d": 0})
 for n, c in enumerate(champs):
     c["n"] = n + 1; a = c["forme"].area; c["aire"] = round(a)
     c["prix"] = 0 if n == 0 else int(round((a/9)*(0.55 + c["d"]/900)/50.0)*50)       # plus grand et plus loin = plus cher
