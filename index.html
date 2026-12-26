@@ -54,6 +54,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #outils button{font-size:14px;text-align:left}
 #outils button:not(.on){opacity:.55;min-height:34px;padding:2px 8px}
 #outils.cache{display:none}
+#outils button[data-outil]{display:none}
 #lacher{font-size:14px;font-weight:700;background:#ffe9a8}
 #lacher[hidden]{display:none}
 #bBrouette{background:#ffd9c9;font-weight:700}
@@ -203,7 +204,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-k", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-l", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -426,7 +427,7 @@ const toileCiel = document.createElement("canvas"); toileCiel.width = 4; toileCi
 const crayonCiel = toileCiel.getContext("2d"), texCiel = new THREE.CanvasTexture(toileCiel);
 scene.background = texCiel;
 scene.fog = new THREE.Fog(0xcfe8fa, 80, 190);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.35, 300);      // 0,35 m au plus près : plus de précision au loin, les panneaux ne « clignotent » plus contre leur support
 function tailler(){
   const l = window.innerWidth, h = window.innerHeight;
   rendu.setSize(l, h, false);
@@ -1088,7 +1089,7 @@ const MECANO = { x: -15, z: 76, rx: -12.6, rz: 68.5 };
   dalle.rotation.x = -Math.PI/2; dalle.position.set(-23, 0.045, 71.9); dalle.receiveShadow = true; scene.add(dalle);
   const g = new THREE.Group(); g.position.set(MECANO.x, 0, MECANO.z); scene.add(g);
   if(poserMachine(g, "garage")){
-    const m = texte(["GARAGE", "réparations"]), e = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.35), m); e.position.set(0, 6.0, -3.99); e.rotation.y = Math.PI; g.add(e);
+    const m = texte(["GARAGE", "réparations"]), e = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.35), m); e.position.set(0, 6.0, -4.12); e.rotation.y = Math.PI; g.add(e);
     murs.push({ x: MECANO.x-2.6, z: MECANO.z+0.1, l: 4.6, p: 7.8 }, { x: MECANO.x+2.4, z: MECANO.z+3.85, l: 5.4, p: 0.3 }, { x: MECANO.x+4.95, z: MECANO.z+0.1, l: 0.3, p: 7.8 });
     ronds.push({ x: MECANO.x-4.6, z: MECANO.z-4.6, r: 0.5 }, { x: MECANO.x-0.3, z: MECANO.z-4.55, r: 0.4 });
     const rond = new THREE.Mesh(new THREE.RingGeometry(2.7,3.2,28), new THREE.MeshBasicMaterial({ color: 0xff8a1f }));
@@ -1201,7 +1202,8 @@ function majMangeoire(){            // montre le foin du râtelier, la litière,
     litiereVue = new THREE.Group(); poserMachine(litiereVue, "litiere"); litiereVue.position.set(ENCLOS.x+2, 0.04, ENCLOS.z+2); scene.add(litiereVue);
   } else { bloc(4,0.6,1.1, mBois, MANGEOIRE.x,0.5,MANGEOIRE.z); }
   panneauMangeoire = texte(["FOIN 0", "PAILLE 0"]);
-  const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), panneauMangeoire); pm.position.set(MANGEOIRE.x, 2.9, z0-0.15); pm.rotation.y = Math.PI; scene.add(pm);
+  const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), panneauMangeoire); pm.position.set(MANGEOIRE.x, 2.9, z0-0.32); pm.rotation.y = Math.PI; scene.add(pm);
+  const pm2 = new THREE.Mesh(pm.geometry, panneauMangeoire); pm2.position.set(MANGEOIRE.x, 2.9, z0+0.22); scene.add(pm2);      // le dos, lisible depuis l'enclos
   bloc(0.16,2.4,0.16, mBois, MANGEOIRE.x,1.2,z0-0.05);
   const rondM = new THREE.Mesh(new THREE.RingGeometry(2.6,3.1,32), new THREE.MeshBasicMaterial({ color: 0x35c24a }));
   rondM.rotation.x = -Math.PI/2; rondM.position.set(RATION.x, 0.05, RATION.z); scene.add(rondM);
@@ -1846,12 +1848,18 @@ function conduireCamion(dt){
       dire("🚚 Le camion a vendu pour " + gain + " 💰 de bois. Il revient !"); camion.etat = "suit"; camion.pause = 1.5;
     }
   }
-  else if(roulerCamion(V[1].x, V[1].z, DISTANCE_CAMION, dt) && S.bois > 0 && S.camion < PLACE_CAMION){
-    // il a rejoint l'abatteuse : elle vide ses troncs sur le plateau
-    const n = Math.min(S.bois, PLACE_CAMION - S.camion);
-    S.bois -= n; S.camion += n; majCamion(); majHud();
-    dire("🚚 L'abatteuse a vidé " + n + " tronc" + (n>1 ? "s" : "") + " sur le camion.");
-    if(S.camion >= PLACE_CAMION){ camion.etat = "livre"; camion.pause = 1.2; }
+  else if(roulerCamion(V[1].x, V[1].z, DISTANCE_CAMION, dt)){
+    // il a rejoint l'abatteuse : la grue vide les troncs sur le plateau, un par un ; plein, il part quand la grue a fini
+    if(S.bois > 0 && S.camion < PLACE_CAMION){
+      if(grue.pieces){
+        if(!grue.phase){ S.bois--; S.camion++; grue.versCamion = true; grue.attente = 1; grueSouleve(); majHud(); dire("🚚 La grue charge le camion… encore " + S.bois + " tronc" + (S.bois>1 ? "s" : "") + " sur l'abatteuse."); }
+      } else {
+        const n = Math.min(S.bois, PLACE_CAMION - S.camion);
+        S.bois -= n; S.camion += n; majCamion(); majHud();
+        dire("🚚 L'abatteuse a vidé " + n + " tronc" + (n>1 ? "s" : "") + " sur le camion.");
+      }
+    }
+    if(S.camion >= PLACE_CAMION && !grue.phase){ camion.etat = "livre"; camion.pause = 1.2; dire("🚚 Camion plein ! Il part tout seul à la scierie."); }
   }
   camion.g.position.set(camion.x, relief(camion.x, camion.z), camion.z); camion.g.rotation.y = camion.cap;
 }
@@ -2676,11 +2684,24 @@ $("saut").addEventListener("pointerdown", ev => { ev.preventDefault(); sauter();
 window.addEventListener("keydown", ev => { if(ev.key===" "){ sauter(); ev.preventDefault(); } });
 window.addEventListener("keyup", ev => { const f = fleche(ev); if(f) touches[f] = false; });
 
+let sortie = null;            // le ballot qui est en train de sortir de la presse
+function finirSortie(){ if(!sortie) return; scene.remove(sortie.m); for(const c of sortie.capot) c.rotation.x = 0; sortie = null; majBallots(); }
+function animerPresse(dt){     // la porte se lève, le ballot roule dehors, la porte se referme
+  if(!sortie) return;
+  const q = sortie; q.t += dt;
+  const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
+  const ouvre = doux(q.t/0.35) - doux((q.t-1.05)/0.4), k = doux((q.t-0.25)/0.75);
+  for(const c of q.capot) c.rotation.x = -1.15*ouvre;
+  const x = q.x0 + (q.x-q.x0)*k, z = q.z0 + (q.z-q.z0)*k;
+  q.m.position.set(x, relief(x, z) + 1.6 - 0.88*doux(k*1.6), z); q.m.rotation.x = -k*5;
+  if(q.t >= 1.45) finirSortie();
+}
 const ballotsVus = [];
 function majBallots(){       // dessine les ballots posés dans les champs et ceux de la remorque
   while(ballotsVus.length) scene.remove(ballotsVus.pop());
   for(const b of S.ballots){
-    const m = new THREE.Mesh(gBallot, b.s === "f" ? mBallotFoin : mBallot); m.rotation.z = Math.PI/2; m.position.set(b.x, relief(b.x, b.z) + 0.72, b.z); m.castShadow = true;
+    if(sortie && sortie.x === b.x && sortie.z === b.z) continue;          // celui-là est encore en train de sortir de la presse
+    const m = new THREE.Mesh(gBallot, b.s === "f" ? mBallotFoin : mBallot); m.rotation.order = "YXZ"; m.rotation.z = Math.PI/2; m.rotation.y = b.c || 0; m.position.set(b.x, relief(b.x, b.z) + 0.72, b.z); m.castShadow = true;
     scene.add(m); ballotsVus.push(m);
   }
   for(const g of [OUTILS.remorque.attele, OUTILS.remorque.range, OUTILS.remorque.pose]) g.userData.balles.forEach((m,n) => { m.visible = n < S.remorque; m.material = n < S.remorqueFoin ? mBallotFoin : mBallot; });
@@ -2733,6 +2754,11 @@ function couper(){
   }
 }
 const qChute = new THREE.Quaternion(), vGrue = new THREE.Vector3();
+function grueSouleve(){          // la grue prend un tronc et choisit où le porter
+  const G = grue.pieces; grue.phase = "leve"; grue.t = 0; G.tronc.visible = true;
+  if(grue.versCamion){ abatteuse.updateMatrixWorld(); vGrue.set(camion.x, 0, camion.z); abatteuse.worldToLocal(vGrue); grue.cible = Math.atan2(-vGrue.x, -(vGrue.z + 0.8)); }
+  else grue.cible = 2.5;                                   // pas de camion à portée : le tronc va sur le dos de l'abatteuse
+}
 // La grue de l'abatteuse, après la coupe : elle attend que l'arbre tombe, soulève le tronc, pivote vers le camion, le lâche, puis revient.
 function animerGrue(dt){
   const G = grue.pieces; if(!G || !grue.phase) return;
@@ -2740,11 +2766,7 @@ function animerGrue(dt){
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const poser = (lacet, leve) => { G.T.rotation.y = lacet; G.B1.rotation.x = 0.55*leve; G.B2.rotation.x = 0.5*leve; G.H.rotation.x = -1.05*leve; };
   if(grue.phase === "chute"){                              // l'arbre bascule ; la tête tient le pied du tronc
-    if(grue.t >= 0.9){
-      grue.phase = "leve"; grue.t = 0; G.tronc.visible = true;
-      if(grue.versCamion){ abatteuse.updateMatrixWorld(); vGrue.set(camion.x, 0, camion.z); abatteuse.worldToLocal(vGrue); grue.cible = Math.atan2(-vGrue.x, -(vGrue.z + 0.8)); }
-      else grue.cible = 2.5;                               // pas de camion : le tronc va sur le dos de l'abatteuse
-    }
+    if(grue.t >= 0.9) grueSouleve();
   } else if(grue.phase === "leve"){                        // elle soulève le tronc et pivote
     const k = doux(grue.t/1.1); poser(grue.cible*k, Math.sin(Math.min(1, grue.t/0.5)*Math.PI/2));
     if(grue.t >= 1.1){                                     // elle le lâche : il part vers le plateau du camion
@@ -2777,7 +2799,7 @@ function scier(dt){
   if(!a){ if(scie.arbre) lacherScie(); return; }
   if(grue.phase){ if(scie.arbre) lacherScie(); return; }          // la pince range encore le tronc d'avant
   // le tronc ira sur le plateau du camion s'il est là ; sinon dans l'abatteuse
-  const pret = camion.etat === "suit" && S.camion < PLACE_CAMION && Math.hypot(camion.x-tr.x, camion.z-tr.z) < 30;
+  const pret = camion.etat === "suit" && S.camion < PLACE_CAMION && Math.hypot(camion.x-tr.x, camion.z-tr.z) < 13;      // le camion doit être à portée de la grue
   if(!pret && S.bois >= PLACE_BOIS){ if(scie.arbre) lacherScie(); dire("Abatteuse pleine ! Attends le camion ou va à la scierie."); return; }
   if(a !== scie.arbre){ lacherScie(); scie.arbre = a; }
   scie.t += dt;
@@ -2786,10 +2808,10 @@ function scier(dt){
   if(grue.pieces){ grue.phase = "chute"; grue.t = 0; grue.versCamion = pret; grue.attente = pret ? 1 : 0; }      // l'arbre tombe, puis la pince emporte le tronc
   if(pret){
     S.camion++; majCamion(); majHud();
-    if(S.camion >= PLACE_CAMION){ camion.etat = "livre"; dire("🚚 Camion plein ! Il part tout seul à la scierie."); } else dire("Tronc chargé sur le camion ! 🪵");
+    dire(S.camion >= PLACE_CAMION ? "🚚 Camion plein ! Il part à la scierie dès que la grue a fini." : "Tronc chargé sur le camion ! 🪵");
   } else {
     S.bois++; majHud();
-    dire(S.bois===PLACE_BOIS ? "Abatteuse pleine ! Attends le camion ou va à la scierie." : "Tronc coupé ! 🪵");
+    dire(S.bois===PLACE_BOIS ? "Abatteuse pleine ! Attends le camion ou va à la scierie." : "Tronc coupé ! 🪵 Il reste sur l'abatteuse : la grue le chargera quand le camion sera là.");
   }
 }
 function travailler(){
@@ -2852,7 +2874,17 @@ function travailler(){
     if(foin){ k.e = "pousse"; k.c = "herbe"; k.t = 0; } else k.e = "herbe";
     majCase(idx); S[compte]++;
     if(S[compte] >= PAILLE_PAR_BALLOT){
-      S[compte] = 0; S.ballots.push(foin ? { x: caseX[idx], z: caseZ[idx], s: "f" } : { x: caseX[idx], z: caseZ[idx] }); majBallots();
+      S[compte] = 0;
+      const pr = OUTILS.presse.attele, capot = pr.userData.anim && pr.userData.anim.noms.capot;
+      let bx = caseX[idx], bz = caseZ[idx];
+      if(capot){                                          // le ballot sort par la porte arrière de la presse, et s'arrête juste derrière
+        if(sortie) finirSortie();
+        pr.updateWorldMatrix(true, false); const d = pr.localToWorld(new THREE.Vector3(0, 0, 2.75)), a = pr.localToWorld(new THREE.Vector3(0, 0, 6.2));
+        bx = Math.round(a.x*100)/100; bz = Math.round(a.z*100)/100;
+        const m = new THREE.Mesh(gBallot, foin ? mBallotFoin : mBallot); m.rotation.z = Math.PI/2; m.rotation.y = tr.cap; m.rotation.order = "YXZ"; m.castShadow = true; scene.add(m);
+        sortie = { t: 0, m, x0: d.x, z0: d.z, x: bx, z: bz, capot };
+      }
+      S.ballots.push(foin ? { x: bx, z: bz, s: "f", c: capot ? tr.cap : 0 } : { x: bx, z: bz, c: capot ? tr.cap : 0 }); majBallots();
       dire(foin ? "🟢 Un ballot de foin ! Prends la remorque pour le ramasser." : "Un ballot de paille ! Prends la remorque pour le ramasser.");
     } else dire((foin ? "🟢 Foin ramassé : " : "🟡 Paille ramassée : ") + S[compte] + " sur " + PAILLE_PAR_BALLOT + " pour faire un ballot.");
   }
@@ -2922,7 +2954,7 @@ function avancer(dt){
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
   }
-  animerGrue(dt);
+  animerGrue(dt); animerPresse(dt);
   for(const a of foret){
     if(a.age < 1) a.age = Math.min(1, a.age + dt/(S.reg.repousse*60));
     if(a.chute !== undefined){                          // il est en train de tomber : il bascule de plus en plus vite, puis il ne reste qu'une jeune pousse

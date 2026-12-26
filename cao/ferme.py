@@ -74,7 +74,7 @@ def silo():                                              # le silo des champs : 
     m.barre("jaune", 0.5, (0, 1.3, -0.2), (0, 2.4, -3.6)); m.boite("jaune_fonce", 0.7, 0.5, 0.7, 0, 2.5, -3.7)                                   # la goulotte
     m.barre("acier", 0.08, (2.33, 0.2, 0.3), (2.33, 9.0, 0.3)); m.barre("acier", 0.08, (2.33, 0.2, -0.3), (2.33, 9.0, -0.3))                  # l'échelle
     for k in range(14): m.boite("acier", 0.06, 0.06, 0.6, 2.33, 0.6 + k*0.62, 0)
-    m.boite("vert", 1.6, 0.9, 0.06, 0, 6.3, -2.32); m.boite("creme", 1.3, 0.6, 0.07, 0, 6.3, -2.33)                                            # la plaque
+    m.boite("vert", 1.6, 0.9, 0.1, 0, 6.3, -2.32); m.boite("creme", 1.3, 0.6, 0.1, 0, 6.3, -2.42)                                            # la plaque
     return m
 
 def garage():                                            # l'atelier du mécanicien : un bureau à gauche, une baie ouverte à droite ; la façade regarde z négatif

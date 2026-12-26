@@ -125,12 +125,24 @@ def presse():
     m = Machine("presse")
     m.boite("acier", 0.2, 0.2, 1.5, 0, 0.8, 0.7); m.barre("acier", 0.14, (0, 0.8, 1.0), (0, 1.1, 1.5))
     m.boite("rouge", 2.0, 1.25, 1.2, 0, 1.3, 1.75)                                            # l'avant, où la paille entre
-    m.cyl("rouge", 1.15, 2.0, 0, 1.6, 2.75, cotes=12)                                         # la chambre ronde où le ballot se forme
+    def coque(mat, d0, d1, r0=1.02, r1=1.15, demi=1.0):       # un morceau de la chambre ronde (angles en degrés : 0 = l'arrière, 90 = le dessus, 180 = l'avant)
+        K = 10; A = []; B = []
+        for j in range(K + 1):
+            f = math.radians(d0 + (d1 - d0)*j/K); c, si = math.cos(f), math.sin(f)
+            A.append([m.bm.verts.new((x, 1.6 + si*r1, 2.75 + c*r1)) for x in (-demi, demi)] + [m.bm.verts.new((x, 1.6 + si*r0, 2.75 + c*r0)) for x in (demi, -demi)])
+        for j in range(K):
+            for q in range(4): m.bm.faces.new((A[j][q], A[j][(q+1) % 4], A[j+1][(q+1) % 4], A[j+1][q]))
+        m.bm.faces.new(A[0][::-1]); m.bm.faces.new(A[K])
+        m._pose([v for l in A for v in l], mat, Matrix.Identity(4))
+    coque("rouge", 88, 292)                                                                    # la moitié avant de la chambre, fixe
     for s in (-1, 1): m.cyl("rouge_fonce", 0.92, 0.08, s*1.02, 1.6, 2.75, cotes=12); m.cyl("jaune", 0.2, 0.1, s*1.06, 1.6, 2.75, cotes=6)
-    m.boite("rouge_fonce", 2.04, 0.16, 0.5, 0, 2.72, 2.75); m.boite("rouge_fonce", 2.04, 1.2, 0.12, 0, 1.3, 3.9, rx=-0.25)     # la porte arrière
+    m.boite("rouge_fonce", 2.04, 0.16, 0.5, 0, 2.72, 2.55)
+    m.piece("capot", (0, 2.75, 2.75))                                                          # la porte arrière : elle se lève pour laisser sortir le ballot
+    coque("rouge", -68, 88); m.boite("rouge_fonce", 2.04, 1.0, 0.1, 0, 1.45, 3.93, rx=-0.1)
+    for s in (-1, 1): m.boite("feu", 0.22, 0.14, 0.05, s*0.8, 1.2, 3.99); m.barre("acier_clair", 0.07, (s*1.06, 2.6, 2.9), (s*1.06, 1.3, 3.75))
+    m.suite()
     m.boite("creme", 1.7, 0.34, 0.55, 0, 2.08, 1.6); m.boite("noir", 1.72, 0.08, 0.57, 0, 2.08, 1.6)                          # le rouleau de filet
     m.boite("acier", 2.3, 0.14, 0.14, 0, 0.62, 2.55)
-    for s in (-1, 1): m.boite("feu", 0.22, 0.14, 0.05, s*0.8, 1.1, 4.02)
     m.piece("rotor", (0, 0.42, 1.2), tours=5)                                                 # le ramasseur : ses dents attrapent la paille au sol
     m.cyl("jaune", 0.26, 2.2, 0, 0.42, 1.2, cotes=6)
     for k in range(6):
