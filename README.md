@@ -89,3 +89,9 @@ Elles remplacent l'ancien modèle importé. `cao/maisons.py` se sert des outils 
 - Le camion de bois est fait avec Blender lui aussi (dans `cao/machines.py`).
 - Tous les arbres du jeu se coupent avec l'abatteuse et repoussent : la forêt, les bois de la carte, les arbres de la ferme, du bourg et du hameau.
 - Il n'y a plus de grange. Le grand panneau au bord de la route montre l'image choisie : à pied dans le rond violet, on la change.
+
+## Les véhicules à acheter
+
+Chez le marchand de machines du bourg : un quad, un pick-up, un gros tracteur (qui tire les outils) et une moissonneuse (qui récolte seule et se vide au silo).
+Ils sont faits avec Blender (dans `cao/machines.py`). Le bouton 🔁, ou la touche Tab, fait passer d'un véhicule au suivant sans marcher jusqu'à lui.
+Dans la bétaillère, les animaux sont à leur vraie taille : une vache prend deux places, un mouton une.

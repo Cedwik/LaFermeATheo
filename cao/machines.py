@@ -212,9 +212,86 @@ def camion():                                                                   
     for y in (1.4, 2.25, 3.15): m.boite("acier", 2.5, 0.1, 0.12, 0, y, -0.95)
     for i, (x, z, l) in enumerate([(-1.15, -2.5, 0.42), (1.15, -2.5, 0.42), (-1.12, 1.6, 0.55), (1.12, 1.6, 0.55), (-1.12, 3.0, 0.55), (1.12, 3.0, 0.55)]): m.roue(x, z, 0.6, l, "acier_clair")
     return m
-MACHINES = [camion(), charrue(), semoir(), faucheuse(), presse(), remorque(), betaillere(), abatteuse()]
+# ----- les véhicules à acheter : l'avant est vers z négatif -----
+def quad():
+    m = Machine("quad")
+    m.boite("acier", 0.5, 0.22, 1.7, 0, 0.5, 0.05)
+    m.profil("rouge", [(-1.0, 0.62), (-0.95, 0.9), (-0.45, 1.02), (-0.2, 0.92), (0.75, 0.86), (0.95, 0.7), (0.9, 0.55), (-0.9, 0.5)], -0.3, 0.3)     # le carénage
+    m.boite("noir", 0.42, 0.14, 0.85, 0, 0.94, 0.3); m.boite("noir", 0.5, 0.05, 0.4, 0, 0.9, 0.85)                                                   # la selle, le porte-bagages
+    for s in (-1, 1):
+        m.boite("rouge_fonce", 0.34, 0.08, 0.62, s*0.5, 0.72, -0.62, rx=0.12); m.boite("rouge_fonce", 0.34, 0.08, 0.62, s*0.5, 0.72, 0.62, rx=-0.12)  # les garde-boue
+        m.boite("noir", 0.14, 0.06, 0.3, s*0.38, 0.42, 0.1); m.boite("phare", 0.14, 0.1, 0.06, s*0.14, 0.86, -0.99)
+        m.cyl("noir", 0.035, 0.22, s*0.36, 1.2, -0.38, cotes=6)
+    m.barre("acier", 0.06, (0, 0.95, -0.5), (0, 1.2, -0.38)); m.boite("acier", 0.62, 0.05, 0.05, 0, 1.2, -0.38)                                      # le guidon
+    for x, z in ((-0.5, -0.62), (0.5, -0.62), (-0.5, 0.62), (0.5, 0.62)): m.roue(x, z, 0.32, 0.26, "acier_clair")
+    return m
+def pickup():
+    m = Machine("pickup")
+    m.profil("bleu", [(-2.45, 0.5), (-2.45, 0.98), (-0.95, 1.08), (-0.95, 0.5)], -0.95, 0.95)                                                         # le capot
+    m.boite("bleu", 1.9, 0.62, 1.7, 0, 0.81, -0.1); m.boite("bleu", 1.9, 0.12, 1.9, 0, 0.56, 1.65)                                                   # le bas de la cabine, le fond de la benne
+    for s in (-1, 1):
+        m.boite("bleu", 0.1, 0.55, 1.9, s*0.9, 0.86, 1.65); m.boite("bleu_fonce", 0.12, 0.06, 1.9, s*0.9, 1.15, 1.65)                                # les côtés de la benne
+        m.barre("bleu", 0.1, (s*0.88, 1.1, -0.92), (s*0.82, 1.82, -0.5)); m.boite("bleu", 0.1, 0.72, 0.1, s*0.84, 1.46, 0.7)                         # les montants : on voit le conducteur
+        m.boite("phare", 0.34, 0.16, 0.06, s*0.66, 0.86, -2.46); m.boite("feu", 0.2, 0.3, 0.05, s*0.8, 0.9, 2.61)
+        m.boite("noir", 0.08, 0.14, 0.2, s*1.04, 1.25, -0.8)
+        m.boite("bleu_fonce", 0.14, 0.1, 0.9, s*0.98, 0.78, -1.75); m.boite("bleu_fonce", 0.14, 0.1, 0.9, s*0.98, 0.78, 1.7)
+    m.boite("bleu", 1.9, 0.55, 0.1, 0, 0.86, 2.55); m.boite("bleu", 1.9, 0.6, 0.08, 0, 0.9, 0.74)                                                    # le hayon, le dos de la cabine
+    m.boite("bleu_fonce", 1.84, 0.09, 1.36, 0, 1.86, 0.1)                                                                                           # le toit
+    m.boite("noir", 1.3, 0.3, 0.06, 0, 0.78, -2.47); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, -2.48); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, 2.6)
+    m.boite("noir", 1.5, 0.5, 0.5, 0, 0.75, 0.42)                                                                                                    # la banquette
+    for x, z in ((-0.92, -1.75), (0.92, -1.75), (-0.92, 1.7), (0.92, 1.7)): m.roue(x, z, 0.42, 0.3, "acier_clair")
+    return m
+def gros_tracteur():
+    m = Machine("gros_tracteur")
+    m.boite("acier", 1.0, 0.5, 4.6, 0, 1.15, -0.4)
+    m.profil("rouge", [(-3.1, 1.15), (-3.1, 2.15), (-2.9, 2.3), (-0.75, 2.4), (-0.75, 1.15)], -0.62, 0.62)                                           # le long capot
+    m.boite("noir", 0.95, 0.75, 0.06, 0, 1.75, -3.12)
+    for k in range(5): m.boite("acier_clair", 0.9, 0.05, 0.05, 0, 1.45 + k*0.15, -3.15)
+    for s in (-1, 1):
+        m.boite("phare", 0.22, 0.2, 0.06, s*0.42, 2.12, -3.13); m.boite("rouge_fonce", 0.06, 0.5, 1.6, s*0.63, 1.8, -1.9)
+        m.boite("rouge", 0.12, 1.5, 0.12, s*0.78, 3.05, -0.72); m.boite("rouge", 0.12, 1.5, 0.12, s*0.78, 3.05, 0.9)                                 # les montants de la cabine
+        m.boite("rouge", 0.7, 0.14, 1.9, s*1.2, 2.2, 0.85, rz=0); m.boite("rouge", 0.7, 0.7, 0.14, s*1.2, 1.9, -0.1, rx=0.6); m.boite("rouge", 0.7, 0.7, 0.14, s*1.2, 1.9, 1.8, rx=-0.6)   # les ailes arrière
+        m.boite("feu", 0.2, 0.14, 0.06, s*1.2, 2.0, 2.08); m.boite("phare", 0.2, 0.12, 0.14, s*0.6, 3.92, -0.85)
+        m.boite("acier", 0.5, 0.06, 0.24, s*1.0, 1.0, -0.5); m.boite("acier", 0.5, 0.06, 0.24, s*1.0, 1.4, -0.42)                                    # le marchepied
+    m.boite("rouge", 1.7, 0.5, 1.75, 0, 1.55, 0.1); m.boite("rouge_fonce", 1.8, 0.14, 1.9, 0, 3.86, 0.1); m.boite("noir", 1.0, 0.5, 0.5, 0, 2.0, 0.75)   # le plancher, le toit, le siège
+    m.cyl("noir", 0.08, 1.5, 0.5, 3.0, -1.2, axe="y", cotes=6); m.cyl("acier_clair", 0.1, 0.12, 0.5, 3.8, -1.2, axe="y", cotes=6)                   # l'échappement
+    for k in range(4): m.boite("acier", 1.2, 0.5, 0.14, 0, 1.2, -3.25 - k*0.16)                                                                      # les masses à l'avant
+    m.boite("acier", 0.3, 0.3, 0.6, 0, 0.95, 2.2); m.boite("acier", 1.4, 0.12, 0.12, 0, 1.0, 2.45)                                                   # l'attelage
+    for x, z, r, l in ((-1.05, -2.2, 0.72, 0.5), (1.05, -2.2, 0.72, 0.5), (-1.15, 0.85, 1.05, 0.68), (1.15, 0.85, 1.05, 0.68)): m.roue(x, z, r, l, "jaune")
+    return m
+def moissonneuse():
+    m = Machine("moissonneuse")
+    m.boite("acier", 1.6, 0.5, 5.4, 0, 1.2, 0.9)
+    m.boite("jaune", 3.0, 2.0, 3.9, 0, 2.5, 1.55); m.boite("jaune_fonce", 3.06, 0.14, 3.96, 0, 3.55, 1.55)                                            # le gros corps : la trémie à grain
+    m.profil("jaune", [(3.5, 1.5), (3.5, 3.2), (4.3, 2.6), (4.3, 1.7)], -1.3, 1.3); m.boite("noir", 2.2, 0.8, 0.06, 0, 2.35, 4.32)                   # l'arrière, qui rejette la paille
+    m.boite("jaune", 2.2, 0.5, 1.5, 0, 1.75, -1.1)                                                                                                   # sous la cabine
+    for s in (-1, 1):
+        m.boite("jaune", 0.12, 1.55, 0.12, s*1.02, 2.78, -1.78); m.boite("jaune", 0.12, 1.55, 0.12, s*1.02, 2.78, -0.42)
+        m.boite("phare", 0.3, 0.14, 0.12, s*0.7, 3.72, -1.8); m.boite("feu", 0.24, 0.16, 0.06, s*1.1, 2.0, 4.33)
+        m.boite("vert_fonce", 0.1, 0.9, 2.2, s*1.52, 2.3, 1.4); m.barre("acier", 0.14, (s*0.9, 1.3, -1.9), (s*1.4, 0.75, -3.2))                      # une trappe sur le côté, les bras de la coupe
+        m.profil("vert_fonce", [(-3.2, 0.2), (-3.2, 1.4), (-3.8, 1.4), (-5.1, 0.2)], s*3.1 - 0.06, s*3.1 + 0.06)                                     # les diviseurs, en pointe
+    m.boite("jaune_fonce", 2.3, 0.14, 1.7, 0, 3.62, -1.1); m.boite("noir", 1.0, 0.5, 0.5, 0, 2.2, -0.75)                                             # le toit de la cabine, le siège
+    m.barre("jaune", 0.3, (1.4, 3.4, 0.5), (3.6, 3.9, -0.6)); m.cyl("jaune_fonce", 0.2, 0.5, 3.75, 3.75, -0.7, axe="y", cotes=8)                    # le tuyau pour vider le grain
+    m.profil("vert", [(-1.9, 0.9), (-1.9, 1.7), (-3.3, 1.0), (-3.3, 0.3)], -0.7, 0.7)                                                               # le convoyeur qui monte la récolte
+    m.boite("vert", 6.2, 0.12, 1.45, 0, 0.26, -3.95); m.boite("vert", 6.2, 1.05, 0.12, 0, 0.8, -3.26); m.boite("vert_fonce", 6.2, 0.1, 0.3, 0, 1.36, -3.35)   # la coupe : la table et le fond
+    m.cyl("jaune", 0.27, 5.9, 0, 0.62, -3.65, cotes=8)
+    for i in range(12): m.boite("jaune_fonce", 0.05, 0.72, 0.06, -2.75 + i*0.5, 0.62, -3.65, rx=i*0.9)
+    m.boite("acier_clair", 6.2, 0.05, 0.22, 0, 0.21, -4.72)
+    for i in range(21): m.boite("jaune", 0.12, 0.04, 0.2, -3.0 + i*0.3, 0.22, -4.88, ry=0.785)
+    for s in (-1, 1): m.barre("acier", 0.1, (s*3.0, 1.35, -3.35), (s*3.0, 1.1, -4.4))
+    m.piece("rotor", (0, 1.1, -4.4), tours=-3.2)                                                                                                     # le rabatteur
+    m.cyl("acier", 0.08, 5.9, 0, 1.1, -4.4, cotes=6)
+    for s in (-1, 1): m.cyl("rouge_fonce", 0.62, 0.06, s*2.92, 1.1, -4.4, cotes=5)
+    for k in range(5):
+        a = k*2*math.pi/5; y = 1.1 + math.cos(a)*0.58; z = -4.4 + math.sin(a)*0.58
+        m.boite("rouge", 5.8, 0.08, 0.08, 0, y, z)
+        for i in range(9): m.barre("acier_clair", 0.035, (-2.6 + i*0.65, y, z), (-2.6 + i*0.65, 1.1 + math.cos(a)*0.84, -4.4 + math.sin(a)*0.84))
+    m.suite()
+    for x, z, r, l in ((-1.45, -1.0, 1.0, 0.7), (1.45, -1.0, 1.0, 0.7), (-1.2, 3.0, 0.62, 0.45), (1.2, 3.0, 0.62, 0.45)): m.roue(x, z, r, l, "vert_fonce")
+    return m
+MACHINES = [camion(), quad(), pickup(), gros_tracteur(), moissonneuse(), charrue(), semoir(), faucheuse(), presse(), remorque(), betaillere(), abatteuse()]
 if __name__ == "__main__":
-    sortie = {}; PLACES = [(0, -9), (-8.5, 0), (-0.5, 0), (7.5, 0), (-9, 8.5), (-4, 8.5), (1, 8.5), (7.5, 8.5)]
+    sortie = {}; PLACES = [(0, -9), (-9, 20), (-4, 20), (2, 20), (10, 21), (-8.5, 0), (-0.5, 0), (7.5, 0), (-9, 8.5), (-4, 8.5), (1, 8.5), (7.5, 8.5)]
     for k, m in enumerate(MACHINES):
         m.objets(*PLACES[k]); pieces = []; total = 0
         for p in m.pieces:
