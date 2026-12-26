@@ -202,6 +202,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <script src="modeles-arbres.js"></script>
 <!-- les outils et l'abatteuse faits avec Blender (s'il manque, le jeu garde ses machines en blocs) -->
 <script src="modeles-machines.js"></script>
+<!-- les maisons faites avec Blender (s'il manque, il n'y a pas de maisons) -->
+<script src="modeles-maisons.js"></script>
 <script src="carte.js"></script>
 <script src="modele-fermier.js"></script>
 <script src="modele-fermiere.js"></script>
@@ -500,14 +502,14 @@ function geoArbre(nom){
   return arbrePret[nom] = trianglesBons(a, 90000) ? geoCouleurs(a.p, a.c, BLENDER.couleurs) : null;
 }
 // les outils et l'abatteuse faits avec Blender (modeles-machines.js, fabriqué par cao/machines.py) : une pièce fixe, des roues et des rotors qui tournent
-const MACHINES_B = (() => { const m = window.MODELES_MACHINES; return m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object" ? m : null; })();
+const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
 const machinePrete = {};
 function piecesMachine(nom){
   if(machinePrete[nom] !== undefined) return machinePrete[nom];
-  const l = MACHINES_B && Object.prototype.hasOwnProperty.call(MACHINES_B.machines, nom) ? MACHINES_B.machines[nom] : null, fini = v => Number.isFinite(v) && Math.abs(v) < 50;
+  const source = SOURCES_B.find(m => Object.prototype.hasOwnProperty.call(m.machines, nom)), l = source ? source.machines[nom] : null, fini = v => Number.isFinite(v) && Math.abs(v) < 50;
   const bon = Array.isArray(l) && l.length > 0 && l.length < 40 && l.every(q => trianglesBons(q, 300000) && typeof q.n === "string" && Array.isArray(q.o) && q.o.length === 3 && q.o.every(fini)
     && (q.r === 0 || (Number.isFinite(q.r) && q.r > 0.05 && q.r < 3)) && fini(q.t));
-  return machinePrete[nom] = bon ? l.map(q => ({ nom: q.n, o: q.o, r: q.r, t: q.t, geo: geoCouleurs(q.p, q.c, MACHINES_B.couleurs) })) : null;
+  return machinePrete[nom] = bon ? l.map(q => ({ nom: q.n, o: q.o, r: q.r, t: q.t, geo: geoCouleurs(q.p, q.c, source.couleurs) })) : null;
 }
 function poserMachine(g, nom){        // pose la machine dans le groupe ; rend ses roues et ses rotors, ou rien si le modèle manque
   const l = piecesMachine(nom); if(!l) return null;
@@ -539,6 +541,11 @@ function modeleDecor(nom){
   const groupe = new THREE.Group();
   for(const [g, m] of decorPret[nom]){ const o = new THREE.Mesh(g, m); o.castShadow = true; groupe.add(o); }
   return groupe;
+}
+// une maison faite avec Blender : il y en a trois sortes ; sa façade regarde du côté « tour », et ses murs arrêtent tout le monde
+function poserMaison(x, z, tour, sorte){
+  const g = new THREE.Group(); if(!poserMachine(g, "maison" + (1 + sorte % 3)) && !poserMachine(g, "maison1")) return;
+  g.position.set(x, relief(x, z), z); g.rotation.y = tour; scene.add(g); murs.push({ x, z, l: 5.8, p: 5.8, a: tour });
 }
 function poserDecor(nom, x, z, tour, taille){
   const g = modeleDecor(nom); g.position.set(x, relief(x, z), z); g.rotation.y = tour || 0; if(taille) g.scale.setScalar(taille); scene.add(g); return g;
@@ -890,7 +897,7 @@ if(GRANGE3D){
   panneau.position.set(6.7, 2.5, -5.68);
 }
 grange.add(panneau);
-if(DECOR && DECOR.maison) poserDecor("maison", MAISON.x, MAISON.z);   // la maison du fermier
+poserMaison(MAISON.x, MAISON.z, Math.PI, 0);   // la maison du fermier, la porte du côté de la cour
 
 // un bâtiment dessiné avec CAO (modeles-batiments.js) : on le pose dans un groupe, il fait de l'ombre et en reçoit
 function batimentCao(nom, parent, tourne){
@@ -1526,7 +1533,6 @@ murs.push(
   { x: ENCLOS.x, z: ENCLOS.z-ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true }, { x: ENCLOS.x, z: ENCLOS.z+ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true },
   { x: ENCLOS.x-ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }, { x: ENCLOS.x+ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }
 );
-if(DECOR && DECOR.maison) murs.push({ x: MAISON.x, z: MAISON.z, l: 5.8, p: 5.3 });   // la maison du fermier
 const TRONC = { sapin: 0.6, feuillu: 0.55, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
 function collisions(){
   const r = actif===2 ? 0.45 : 1.4;   // la place que prend le fermier ou un véhicule
@@ -1945,7 +1951,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     voitureGaree("petite voiture", ...place2(0, 1), 0); voitureGaree("4x4", ...place2(1, 4), Math.PI); voitureGaree("berline bleue", ...place2(2, 2), 0); voitureGaree("sportive blanche", ...place2(0, 6), Math.PI);
     panneauP(P2.x0 - 1, P2.z0 - 1);
     { const b = BATIMENTS[7], [vx, vz] = b.vers(3.4, (b.p || 7)/2 + 2.3); voitureGaree("police", vx, vz, b.a + Math.PI/2); }      // la voiture de police, devant le poste
-    if(DECOR && DECOR.maison) for(const m of BOURG.maisons){ poserDecor("maison", m.x, m.z, m.a); murs.push({ x: m.x, z: m.z, l: 5.8, p: 5.8, a: m.a }); }
+    BOURG.maisons.forEach((m, n) => poserMaison(m.x, m.z, m.a, n + 1));
     if(DECOR) for(let n=0;n<16;n++){                                                              // des arbres autour du bourg, toujours aux mêmes endroits
       const t = n*2.39996 + 0.7, R = BOURG.rayon - 4 - (n*7 % 9), x = BOURG.x + Math.sin(t)*R, z = BOURG.z + Math.cos(t)*R*0.96;
       if(pres(L_ROUTE, x, z, 30).d > 12 && !BOURG.rues.some(r => pres(ligne(r), x, z, 20).d < 16)) arbreVille(x, z, 1 + n%3);
@@ -1955,7 +1961,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     dalle(-153.5, -146.5, 20, 117.8, mRue, 0.035);
     fontaine(-181, 50.4);
     voitureGaree("police", -159.5, 49.5, Math.PI/2);                       // la voiture de police, devant le poste
-    if(DECOR && DECOR.maison) for(const [x,z,t] of [[-88,75,Math.PI],[-141.5,27.5,Math.PI/2],[-158.5,27.5,-Math.PI/2],[-141.5,89,Math.PI/2]]){ poserDecor("maison", x, z, t); murs.push({ x, z, l: 5.8, p: 5.8 }); }
+    [[-88,75,Math.PI],[-141.5,27.5,Math.PI/2],[-158.5,27.5,-Math.PI/2],[-141.5,89,Math.PI/2]].forEach(([x, z, t], n) => poserMaison(x, z, t, n));
     if(DECOR) for(const [x,z,n] of [[-86.5,39,1],[-128.9,38.5,2],[-139,63.5,3],[-94.5,77,2],[-108,78,1],[-122,77.5,3],[-173.3,38.5,3],[-189.4,38.5,1],[-143,22,2],[-160,21.5,1]]) arbreVille(x, z, n);
     for(const x of [-87,-101,-115,-129,-143,-158,-173.5,-189.5,-205.5]) lampadaire(x, 52.8);
     for(const x of [-94,-108,-122,-136]) lampadaire(x, 63.2);
@@ -1963,7 +1969,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
   // le hameau : une ruelle en boucle au bord de la petite route, quelques maisons, des arbres
   if(HAMEAU){
     HAMEAU.rues.forEach(r => rue(r, 5, true));
-    if(DECOR && DECOR.maison) for(const m of HAMEAU.maisons){ poserDecor("maison", m.x, m.z, m.a); murs.push({ x: m.x, z: m.z, l: 5.8, p: 5.8, a: m.a }); }
+    HAMEAU.maisons.forEach((m, n) => poserMaison(m.x, m.z, m.a, n + 2));
     if(DECOR) for(let n=0;n<9;n++){
       const t = n*2.39996, R = HAMEAU.rayon - 6 - (n*5 % 11), x = HAMEAU.x + Math.sin(t)*R, z = HAMEAU.z + Math.cos(t)*R;
       if(pres(L_NORD, x, z, 30).d > 11 && !HAMEAU.rues.some(r => pres(ligne(r), x, z, 20).d < 13) && !HAMEAU.maisons.some(m => Math.hypot(m.x-x, m.z-z) < 7)) arbreVille(x, z, 1 + n%3);

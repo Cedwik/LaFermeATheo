@@ -48,7 +48,7 @@ Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en apla
 - Éolienne : « Wind turbine » par Poly by Google, licence CC-BY 3.0, via [Poly Pizza](https://poly.pizza/m/8Tke6WIyZtg).
 - Ces trois modèles sont modifiés pour le jeu : objets isolés, mis à l'échelle et recentrés, hélice de l'éolienne séparée du mât pour tourner (fichier `modeles-decor.js`).
 - Vache et mouton : « Cow » et « Sheep » par Poly by Google, licence CC-BY 3.0, via le lot [Animals de Poly Pizza](https://poly.pizza/bundle/Animals-ULEaWm7bsY). Modifiés : échelle, orientation, texture réduite (fichier `modeles-animaux.js`).
-- Grange et maison : « Storage House » et « House » par Quaternius, domaine public (CC0), via Poly Pizza ([grange](https://poly.pizza/m/d2ZQWcuhwR), [maison](https://poly.pizza/m/oJJIRwv6Bo)).
+- Grange : « Storage House » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/m/d2ZQWcuhwR).
 - Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
 - Fermier : dessiné avec [CAO](https://github.com/Cedwik/CAO) (fichier `modele-fermier.js`, lu par `charger-cao.js`, licence MIT). Sa fourche disparaît sur les manèges.
 - Fermière : dessinée avec CAO elle aussi, à partir du fermier (fichier `modele-fermiere.js` ; texte dans `cao/fermiere.txt`, écrit par `cao/fermiere.py`).
@@ -77,3 +77,10 @@ Si ce fichier manque, le jeu garde ses machines en blocs.
 
 `cao/carte.py` trace aussi les rues courbes de Théoville et du hameau et place chaque bâtiment le long de la rue, façade vers elle.
 Le jeu lit ces places dans `carte.js` ; les murs peuvent donc être de biais.
+
+## Les maisons
+
+Les trois maisons (chaumière, maison de village, longère) sont faites avec Blender par `cao/maisons.py`, qui écrit `modeles-maisons.js`.
+Elles remplacent l'ancien modèle importé. `cao/maisons.py` se sert des outils de dessin de `cao/machines.py`.
+
+    python cao/maisons.py            # refait modeles-maisons.js
