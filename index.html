@@ -204,7 +204,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-p", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-q", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -294,7 +294,12 @@ const PRIX_PAILLE = 8;       // pièces par ballot de paille vendu depuis le han
 const PLACE_BROUETTE = 4, RATIONS_PAR_BALLOT = 4, LITIERE_PAR_BALLOT = 8, PLACE_MANGEOIRE = 48;      // la brouette porte 4 ballots ; un ballot de foin nourrit 4 animaux un jour ; un ballot de paille fait la litière de 8 animaux un jour
 const PRIX_FOIN = 15;        // pièces par ballot vendu depuis le hangar à foin (mieux payé qu'au silo)
 const SALAIRE = 100;         // pièces payées à chaque ouvrier, tous les matins
-const MAX_ANIMAUX = 6;      // nombre maximum de chaque sorte
+const MAX_ANIMAUX = 14;     // nombre maximum de chaque sorte, dans le plus grand enclos
+const NIVEAUX_ENCLOS = [ { l: 22, p: 20, max: 6 }, { l: 30, p: 24, max: 10 }, { l: 38, p: 28, max: 14 } ], PRIX_ENCLOS = [0, 1500, 4000];      // l'enclos s'agrandit : sa taille, le nombre d'animaux de chaque sorte, le prix
+const PRIX_POULAILLER = 800, MAX_POULES = 10, PRIX_POULE = 30, PRIX_OEUF = 4, TEMPS_OEUF = 30, RESERVE_OEUFS = 4;      // les poules : un œuf toutes les 30 secondes chacune
+const PRIX_PORCHERIE = 1500, MAX_COCHONS = 6, PRIX_COCHON = 120, PRIX_TRUFFE = 25, TEMPS_TRUFFE = 75, RESERVE_TRUFFES = 3;      // les cochons trouvent des truffes
+const PRIX_ANNEXE = 3000;   // l'appentis à véhicules, contre le hangar à outils
+function maxAnimaux(){ return NIVEAUX_ENCLOS[S.bat.enclos].max; }
 const RESERVE = 5;          // lait ou laine que chaque animal peut garder en attendant
 /* ================= fin de la zone de Théo ================= */
 
@@ -311,6 +316,7 @@ function etatNeuf(){
     champs: CHAMPS.map((c,i) => i===0), bois: 0, camion: 0,
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, remorqueFoin: 0, paille: 0, fane: 0, foin: 0, pailleStock: 0, nivHangar: 0, nourris: 0,      // foin et pailleStock : les ballots rangés au hangar ; remorqueFoin : ceux de foin parmi ceux de la remorque
+    bat: { enclos: 0, outils: 0, poulailler: 0, porcherie: 0 }, poules: 0, oeufs: 0, cochons: 0, truffes: 0,      // les bâtiments achetés ou agrandis, et leurs animaux
     mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -46, z: 30, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
     vie: [100, 100, 100, 100, 100, 100, 100],                // la santé de chaque véhicule, de 0 à 100
@@ -358,7 +364,12 @@ function charger(){
     if(d.ouvriers && typeof d.ouvriers==="object"){ if(Array.isArray(d.ouvriers.champs) && memeCarte) s.ouvriers.champs = CHAMPS.map((c,i) => d.ouvriers.champs[i]===true); s.ouvriers.foret = d.ouvriers.foret===true; }
     s.remorque = Math.floor(num(d.remorque,0,PLACE_REMORQUE,0)); s.paille = Math.floor(num(d.paille,0,PAILLE_PAR_BALLOT-1,0));
     if(Array.isArray(d.ballots) && memeCarte) s.ballots = d.ballots.slice(0,40).filter(b => b && typeof b.x==="number" && typeof b.z==="number" && Math.abs(b.x)<700 && Math.abs(b.z)<700).map(b => b.s === "f" ? {x:b.x, z:b.z, s:"f"} : {x:b.x, z:b.z});
-    for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,MAX_ANIMAUX,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
+    if(d.bat && typeof d.bat === "object"){
+      s.bat.enclos = Math.floor(num(d.bat.enclos,0,NIVEAUX_ENCLOS.length-1,0)); s.bat.outils = d.bat.outils === 1 ? 1 : 0; s.bat.poulailler = d.bat.poulailler === 1 ? 1 : 0; s.bat.porcherie = d.bat.porcherie === 1 ? 1 : 0;
+      if(s.bat.poulailler){ s.poules = Math.floor(num(d.poules,0,MAX_POULES,0)); s.oeufs = Math.floor(num(d.oeufs,0,s.poules*RESERVE_OEUFS,0)); }
+      if(s.bat.porcherie){ s.cochons = Math.floor(num(d.cochons,0,MAX_COCHONS,0)); s.truffes = Math.floor(num(d.truffes,0,s.cochons*RESERVE_TRUFFES,0)); }
+    }
+    for(const k in ANIMAUX){ s[k] = Math.floor(num(d[k],0,NIVEAUX_ENCLOS[s.bat.enclos].max,0)); s[ANIMAUX[k].produit] = Math.floor(num(d[ANIMAUX[k].produit],0,s[k]*RESERVE,0)); }
     if(d.betail && typeof d.betail==="object"){ s.betail.vache = Math.floor(num(d.betail.vache,0,PLACE_BETAILLERE/2,0)); s.betail.mouton = Math.floor(num(d.betail.mouton,0,PLACE_BETAILLERE-2*s.betail.vache,0)); }
     if(d.poses && typeof d.poses === "object" && memeCarte) for(const k of ["labour","semis","recolte","presse","remorque","betaillere"]){
       const q = d.poses[k]; if(Array.isArray(q) && q.length === 3 && q.every(v => typeof v === "number" && Number.isFinite(v)) && Math.abs(q[0]) < 700 && Math.abs(q[1]) < 700) s.poses[k] = [q[0], q[1], q[2] % 6.2832];
@@ -411,7 +422,7 @@ function majHud(){
   $("argent").textContent = S.argent;
   const betes = S.betail.vache + S.betail.mouton;
   $("stock").hidden = !(S.vache || S.mouton || S.remorque || S.foin || betes);
-  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
+  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.poules ? "🥚 " + S.oeufs + " " : "") + (S.cochons ? "🍄 " + S.truffes + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
   $("charge").textContent = estTracteur(actif) || actif===6 ? (actif===6 ? "🌾 " : "🚜 ") + S.charge + "/" + capacite(S) : actif > 2 ? NOMS[actif] : actif===1 ? "🪵 " + S.bois + "/" + PLACE_BOIS + " 🚚 " + S.camion + "/" + PLACE_CAMION : "🚶 à pied";
   const c = CULTURES[S.graine];
   $("graine").textContent = c.dessin + " " + c.nom + " (" + c.graine + "💰)";
@@ -667,7 +678,7 @@ function mouille(x, z){          // vrai si l'on ne peut pas aller là : dans l'
 function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe sous le pont
   const VALLONS = 0.3;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-84, 52, 12, 51), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-100, 52, 12, 52), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const dRoute = Math.min(pres(L_ROUTE, x, z, 30).d, L_NORD ? pres(L_NORD, x, z, 30).d : 999);
   const masque = doux(loin/14) * doux((dRoute-6)/10);
@@ -948,7 +959,7 @@ const zone = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBa
 zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add(zone);
 
 const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
-const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-86,36],[-40,48]];
+const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-102,38],[-40,48]];
 AUTOUR.forEach(([x,z], n) => {
   if(DECOR){ arbresEnPlus.push({ x, z, r: 0.6, g: poserDecor("arbre" + (1 + n%3), x, z, n*1.7) }); return; }
   ronds.push({ x, z, r: 0.6 });
@@ -1176,7 +1187,9 @@ function nourrir(){              // chaque matin : chaque animal mange une ratio
 function appetit(){ const total = S.vache + S.mouton; return total ? (0.15 + 1.85*Math.min(S.nourris, total)/total)*(S.confort ? 1.5 : 1) : 1; }      // sans foin : presque rien ; bien nourris : deux fois plus ; avec de la litière : encore moitié plus
 
 // l'enclos des animaux
-const ENCLOS = { x: -66, z: 31, l: 22, p: 20 };          // centre, largeur, profondeur
+const ENCLOS = { x: -66, z: 31, l: 22, p: 20 };          // centre, largeur, profondeur (au départ ; il s'agrandit vers l'ouest et vers la route)
+const ENCLOS_X1 = ENCLOS.x + ENCLOS.l/2, ENCLOS_Z0 = ENCLOS.z - ENCLOS.p/2;      // le coin de la porte ne bouge jamais
+const mursEnclos = [{ bas: true }, { bas: true }, { bas: true }, { bas: true }]; let gEnclos = null;
 const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; // où le tracteur vient charger
 const MANGEOIRE = { x: ENCLOS.x - 5, z: ENCLOS.z - ENCLOS.p/2 + 1.3 }, RATION = { x: MANGEOIRE.x, z: ENCLOS.z - ENCLOS.p/2 - 3.4 };      // la mangeoire, contre la clôture ; le rond vert où l'on vide la brouette
 let foinMangeoire = null, litiereVue = null, panneauMangeoire = null;
@@ -1185,20 +1198,31 @@ function majMangeoire(){            // montre le foin du râtelier, la litière,
   if(litiereVue) litiereVue.visible = S.litiere > 0;
   if(panneauMangeoire) reecrire(panneauMangeoire, ["FOIN " + S.mangeoire, "PAILLE " + S.litiere]);
 }
-{
-  const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), matiere("#8fd16a", 6));
-  pre.rotation.x = -Math.PI/2; pre.position.set(ENCLOS.x, 0.03, ENCLOS.z); pre.receiveShadow = true; scene.add(pre);
-  const mBois = mat(0x8a6238), x0 = ENCLOS.x-ENCLOS.l/2, x1 = ENCLOS.x+ENCLOS.l/2, z0 = ENCLOS.z-ENCLOS.p/2, z1 = ENCLOS.z+ENCLOS.p/2;
+const mPre = matiere("#8fd16a", 6);
+function batirEnclos(){          // (re)construit le pré et la clôture à la taille du niveau de l'enclos
+  if(gEnclos) scene.remove(gEnclos);
+  const G = gEnclos = new THREE.Group(); scene.add(G);
+  const N = NIVEAUX_ENCLOS[S.bat.enclos]; ENCLOS.l = N.l; ENCLOS.p = N.p; ENCLOS.x = ENCLOS_X1 - N.l/2; ENCLOS.z = ENCLOS_Z0 + N.p/2;
+  const pre = new THREE.Mesh(new THREE.PlaneGeometry(ENCLOS.l, ENCLOS.p), mPre);
+  pre.rotation.x = -Math.PI/2; pre.position.set(ENCLOS.x, 0.03, ENCLOS.z); pre.receiveShadow = true; G.add(pre);
+  const mBois = mat(0x8a6238), x0 = ENCLOS.x-ENCLOS.l/2, x1 = ENCLOS_X1, z0 = ENCLOS_Z0, z1 = ENCLOS.z+ENCLOS.p/2;
   for(const h of [0.6, 1.2]){
-    bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z0); bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z1);
-    bloc(0.14,0.14,ENCLOS.p, mBois, x0,h,ENCLOS.z); bloc(0.14,0.14,ENCLOS.p, mBois, x1,h,ENCLOS.z);
+    bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z0, G); bloc(ENCLOS.l,0.14,0.14, mBois, ENCLOS.x,h,z1, G);
+    bloc(0.14,0.14,ENCLOS.p, mBois, x0,h,ENCLOS.z, G); bloc(0.14,0.14,ENCLOS.p, mBois, x1,h,ENCLOS.z, G);
   }
-  for(let x=x0; x<=x1+0.1; x+=ENCLOS.l/8){ bloc(0.25,1.5,0.25, mBois, x,0.75,z0); bloc(0.25,1.5,0.25, mBois, x,0.75,z1); }
-  for(let z=z0; z<=z1+0.1; z+=ENCLOS.p/8){ bloc(0.25,1.5,0.25, mBois, x0,0.75,z); bloc(0.25,1.5,0.25, mBois, x1,0.75,z); }
-  bloc(0.3,3,0.3, mBois, x1,1.5,z0);
+  const nx = Math.round(ENCLOS.l/2.75), nz = Math.round(ENCLOS.p/2.5);
+  for(let k=0;k<=nx;k++){ const x = x0 + ENCLOS.l*k/nx; bloc(0.25,1.5,0.25, mBois, x,0.75,z0, G); bloc(0.25,1.5,0.25, mBois, x,0.75,z1, G); }
+  for(let k=0;k<=nz;k++){ const z = z0 + ENCLOS.p*k/nz; bloc(0.25,1.5,0.25, mBois, x0,0.75,z, G); bloc(0.25,1.5,0.25, mBois, x1,0.75,z, G); }
+  bloc(0.3,3,0.3, mBois, x1,1.5,z0, G);
   const ecriteau = new THREE.Mesh(new THREE.PlaneGeometry(5,2.5), texte(["ENCLOS", "lait et laine"]));
-  ecriteau.position.set(x1+0.2, 3.6, z0+2.6); ecriteau.rotation.y = Math.PI/2; scene.add(ecriteau);
-  bloc(3,0.5,1.2, mat(0x8d99a6), ENCLOS.x+4, 0.25, z0+1.5);   // l'abreuvoir
+  ecriteau.position.set(x1+0.2, 3.6, z0+2.6); ecriteau.rotation.y = Math.PI/2; G.add(ecriteau);
+  bloc(3,0.5,1.2, mat(0x8d99a6), x1-7, 0.25, z0+1.5, G);   // l'abreuvoir
+  Object.assign(mursEnclos[0], { x: ENCLOS.x, z: z0, l: ENCLOS.l, p: 0.3 }); Object.assign(mursEnclos[1], { x: ENCLOS.x, z: z1, l: ENCLOS.l, p: 0.3 });
+  Object.assign(mursEnclos[2], { x: x0, z: ENCLOS.z, l: 0.3, p: ENCLOS.p }); Object.assign(mursEnclos[3], { x: x1, z: ENCLOS.z, l: 0.3, p: ENCLOS.p });
+}
+batirEnclos();
+{
+  const mBois = mat(0x8a6238), z0 = ENCLOS_Z0;
   // la mangeoire (le râtelier à foin) et la litière de paille : on les remplit avec la brouette, depuis le rond vert
   const gm = new THREE.Group(); gm.position.set(MANGEOIRE.x, 0, MANGEOIRE.z); scene.add(gm);
   if(poserMachine(gm, "mangeoire")){
@@ -1465,6 +1489,11 @@ const BAIES = [ { k: "labour", x: -10.5 }, { k: "semis", x: -6.3 }, { k: "recolt
 
 // l'abatteuse, pour couper du bois
 const abatteuse = new THREE.Group(); scene.add(abatteuse);
+function pileTroncs(g){            // les troncs en attente, couchés sur le dos de l'abatteuse
+  const pile = [], geo = new THREE.CylinderGeometry(0.2, 0.23, 1.7, 8), m1 = mat(0x8a5a33), m2 = mat(0x9b6b3d);
+  for(let n=0;n<PLACE_BOIS;n++){ const t = new THREE.Mesh(geo, n % 3 ? m1 : m2); t.rotation.z = Math.PI/2; t.position.set(0, 2.62 + Math.floor(n/4)*0.4 + (n % 4 === 3 ? 0.0 : 0), 1.85 + (n % 4)*0.42 - (Math.floor(n/4) % 2)*0.2); t.castShadow = true; t.visible = false; g.add(t); pile.push(t); }
+  return pile;
+}
 function monterGrue(anim){        // la grue : on emboîte la tourelle, les deux bras et la tête, pour qu'ils bougent ensemble ; rend ses pièces, ou rien
   const un = k => anim.noms[k] && anim.noms[k][0], T = un("tourelle"), B1 = un("bras1"), B2 = un("bras2"), H = un("tete");
   if(!(T && B1 && B2 && H)) return null;
@@ -1478,7 +1507,7 @@ const mCabineVitree = new THREE.MeshLambertMaterial({ color: 0xbfe6ff, transpare
 bloc(1.5,1.65,1.4, mCabineVitree, 0,2.62,0.9, abatteuse).castShadow = false;
 { const neuve = poserMachine(abatteuse, "abatteuse");            // l'abatteuse faite avec Blender ; sinon l'ancienne, en blocs
   if(neuve){ rouesA.push(...neuve.roues);
-    grue.pieces = monterGrue(neuve);
+    grue.pieces = monterGrue(neuve); grue.pile = pileTroncs(abatteuse);
   }
   else {
     bloc(1.7,1.0,3.6, mJaune, 0,1.3,0.2, abatteuse);
@@ -1641,8 +1670,7 @@ murs.push(
   { x: HANGAR.x, z: HANGAR.z+3.5, l: 25.6, p: 0.4 },               // le hangar : mur du fond
   { x: HANGAR.x-12.8, z: HANGAR.z, l: 0.4, p: 7 }, { x: HANGAR.x+12.8, z: HANGAR.z, l: 0.4, p: 7 },
   // la clôture de l'enclos : « bas » veut dire que le fermier peut sauter par-dessus
-  { x: ENCLOS.x, z: ENCLOS.z-ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true }, { x: ENCLOS.x, z: ENCLOS.z+ENCLOS.p/2, l: ENCLOS.l, p: 0.3, bas: true },
-  { x: ENCLOS.x-ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }, { x: ENCLOS.x+ENCLOS.l/2, z: ENCLOS.z, l: 0.3, p: ENCLOS.p, bas: true }
+  ...mursEnclos
 );
 const TRONC = { sapin: 0.6, feuillu: 0.55, chene: 0.8, saule: 0.6, baobab: 1.7 };   // grosseur des troncs de la forêt
 function collisions(){
@@ -1903,6 +1931,7 @@ function passerTemps(secondes){        // ce qui continue pendant qu'on dort : l
   for(const k of S.cases) if(k.e === "pousse") k.t += secondes*S.reg.pousse;
   for(const a of foret) if(a.age < 1) a.age = Math.min(1, a.age + secondes/(S.reg.repousse*60));
   for(const k in ANIMAUX){ const A = ANIMAUX[k]; S[A.produit] = Math.min(S[k]*RESERVE, S[A.produit] + Math.floor(secondes*S[k]/A.temps*appetit())); }
+  produirePetits(secondes);
 }
 let dort = false;
 $("dodoNon").addEventListener("click", () => { $("dodo").classList.remove("ouvert"); });
@@ -2477,6 +2506,80 @@ function visiterFoin(){
 }
 
 if(silo.userData.blender && !poserMachine(silo, "silo_champ")) batimentCao("silo", silo, Math.PI/2);      // le beau silo de tôle, la goulotte vers le champ
+/* ================= les bâtiments à acheter : poulailler, porcherie, appentis ================= */
+const CHANTIER = { x: -27, z: 38.5, rx: -27, rz: 34 }, POULAILLER = { x: 54, z: 46, rx: 54, rz: 40 }, PORCHERIE = { x: 106, z: 22, rx: 106, rz: 15.5 }, ANNEXE = { x: 22, z: 39.5 };
+{ const p = new THREE.Group(); p.position.set(CHANTIER.x, 0, CHANTIER.z); scene.add(p);        // le panneau du chantier, au bord de la cour
+  for(const x of [-1.6, 1.6]) bloc(0.2,3.2,0.2, mat(0x6b4a2b), x,1.6,0, p);
+  const t = texte(["CHANTIER", "bâtiments"]), a = new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.8), t); a.position.set(0, 2.6, -0.2); a.rotation.y = Math.PI; p.add(a);
+  bloc(3.8,2.0,0.1, mat(0xf2b705), 0,2.6,0, p); ronds.push({ x: CHANTIER.x-1.6, z: CHANTIER.z, r: 0.3 }, { x: CHANTIER.x+1.6, z: CHANTIER.z, r: 0.3 });
+  const rond = new THREE.Mesh(new THREE.RingGeometry(2.0,2.5,28), new THREE.MeshBasicMaterial({ color: 0xf2b705 })); rond.rotation.x = -Math.PI/2; rond.position.set(CHANTIER.rx, 0.06, CHANTIER.rz); scene.add(rond); }
+const bati = {}, petits = [];
+function batirBatiments(){          // pose les bâtiments achetés (une seule fois chacun)
+  const poser = (cle, nom, P, murs2, couleur) => {
+    if(!S.bat[cle] || bati[cle]) return;
+    const g = new THREE.Group(); if(!poserMachine(g, nom)) return;
+    g.position.set(P.x, relief(P.x, P.z), P.z); scene.add(g); bati[cle] = g; murs.push(...murs2);
+    if(P.rx !== undefined){ const rond = new THREE.Mesh(new THREE.RingGeometry(2.0,2.5,28), new THREE.MeshBasicMaterial({ color: couleur })); rond.rotation.x = -Math.PI/2; rond.position.set(P.rx, relief(P.rx, P.rz) + 0.07, P.rz); scene.add(rond); }
+    if(window.STYLE && STYLE.pret) STYLE.refaireCarte();
+  };
+  poser("poulailler", "poulailler", POULAILLER, [{ x: POULAILLER.x, z: POULAILLER.z+2, l: 2.8, p: 2 }, { x: POULAILLER.x, z: POULAILLER.z, l: 8, p: 6, pieton: true }], 0xfff2a8);
+  poser("porcherie", "porcherie", PORCHERIE, [{ x: PORCHERIE.x-2.6, z: PORCHERIE.z+1.9, l: 4.4, p: 3 }, { x: PORCHERIE.x, z: PORCHERIE.z, l: 10, p: 7, pieton: true }], 0xf3a6b8);
+  poser("outils", "annexe", ANNEXE, [{ x: ANNEXE.x, z: ANNEXE.z+3.5, l: 16, p: 0.3 }], 0);
+  if(bati.outils && !bati.ecrit){ bati.ecrit = true; const e = new THREE.Mesh(new THREE.PlaneGeometry(3.4,0.6), texte(["VÉHICULES"])); e.position.set(0, 4.75, -3.68); e.rotation.y = Math.PI; bati.outils.add(e); }
+  majPetits();
+}
+function majPetits(){              // les poules et les cochons qu'on voit dans leur cour
+  const voulu = { poule: S.bat.poulailler && bati.poulailler ? S.poules : 0, cochon: S.bat.porcherie && bati.porcherie ? S.cochons : 0 };
+  for(const k in voulu){
+    const la = petits.filter(a => a.sorte === k);
+    while(la.length > voulu[k]){ const a = la.pop(); scene.remove(a.g); petits.splice(petits.indexOf(a), 1); }
+    for(let n=la.length; n<voulu[k]; n++){
+      const g = new THREE.Group(); if(!poserMachine(g, k === "poule" ? (n % 2 ? "poule_rousse" : "poule_blanche") : "cochon")) break;
+      const P = k === "poule" ? POULAILLER : PORCHERIE, a = { sorte: k, g, P, x: P.x, z: P.z - 1, but: null, pause: Math.random()*2, t: Math.random()*6 };
+      scene.add(g); petits.push(a);
+    }
+  }
+}
+function animerPetits(dt){          // ils se promènent dans leur cour ; les poules sautillent
+  for(const a of petits){
+    a.t += dt;
+    if(a.pause > 0) a.pause -= dt;
+    else {
+      if(!a.but){ const dl = a.sorte === "poule" ? 3.3 : 4.2, dp = a.sorte === "poule" ? 2.3 : 2.8; a.but = { x: a.P.x + (Math.random()*2-1)*dl, z: a.P.z + (a.sorte === "poule" ? -0.6 - Math.random()*2 + (Math.random() < 0.5 ? 0 : 0) : (Math.random()*2-1)*dp - (Math.random() < 0.5 ? 0 : 0)) }; if(a.sorte === "cochon" && a.but.x < a.P.x - 0.2 && a.but.z > a.P.z + 0.2) a.but.z = a.P.z - 1; }
+      const dx = a.but.x-a.x, dz = a.but.z-a.z, d = Math.hypot(dx, dz), pas = (a.sorte === "poule" ? 1.1 : 0.7)*dt;
+      if(d <= pas){ a.but = null; a.pause = 1 + Math.random()*4; }
+      else { a.x += dx/d*pas; a.z += dz/d*pas; a.g.rotation.y = Math.atan2(-dx, -dz); }
+    }
+    a.g.position.set(a.x, relief(a.x, a.z) + (a.sorte === "poule" && a.pause <= 0 ? Math.abs(Math.sin(a.t*9))*0.07 : 0), a.z);
+  }
+}
+const fabriquePetits = { oeufs: 0, truffes: 0 };
+function produirePetits(secondes){   // les œufs et les truffes arrivent avec le temps
+  if(invite) return;
+  let change = false;
+  for(const [n, cle, temps, reserve] of [[S.poules, "oeufs", TEMPS_OEUF, RESERVE_OEUFS], [S.cochons, "truffes", TEMPS_TRUFFE, RESERVE_TRUFFES]]){
+    if(!n || S[cle] >= n*reserve){ fabriquePetits[cle] = 0; continue; }
+    fabriquePetits[cle] += secondes*n/temps;
+    while(fabriquePetits[cle] >= 1 && S[cle] < n*reserve){ fabriquePetits[cle]--; S[cle]++; change = true; }
+  }
+  if(change) majHud();
+}
+let chantierVu = false;
+function visiterBatiments(){        // à pied dans un rond : le chantier, le poulailler, la porcherie
+  if(actif !== 2 || tour) return;
+  const pres = (P) => Math.hypot(tr.x-P.rx, tr.z-P.rz);
+  const ouvrirRayon = (r) => { chantierVu = true; tr.v = 0; for(const k in touches) touches[k] = false; remplirMagasin(r); ouvrir("magasin"); };
+  const dC = pres(CHANTIER), dP = bati.poulailler ? pres(POULAILLER) : 99, dQ = bati.porcherie ? pres(PORCHERIE) : 99, d = Math.min(dC, dP, dQ);
+  if(d > 4.5){ chantierVu = false; return; }
+  if(d > 2.4 || chantierVu) return;
+  if(d === dC) ouvrirRayon("chantier");
+  else if(d === dP){ if(S.oeufs > 0){ const g = Math.round(S.oeufs*PRIX_OEUF*cours("ferme")); S.argent += g; compter("oeufs", S.oeufs); dire("🥚 " + S.oeufs + " œuf" + (S.oeufs>1 ? "s ramassés et vendus" : " ramassé et vendu") + " ! +" + g + " 💰"); S.oeufs = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("poulailler"); }
+  else { if(S.truffes > 0){ const g = Math.round(S.truffes*PRIX_TRUFFE*cours("ferme")); S.argent += g; compter("truffes", S.truffes); dire("🍄 " + S.truffes + " truffe" + (S.truffes>1 ? "s ramassées et vendues" : " ramassée et vendue") + " ! +" + g + " 💰"); S.truffes = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("porcherie"); }
+}
+function cours(){ return 1; }        // le prix du jour (le marché le fera bouger)
+function compter(){ }                // les compteurs des commandes et des médailles
+batirBatiments();
+
 /* ================= la brouette ================= */
 // On la prend à pied (bouton ou touche B), on la pousse devant soi. Au rond rouge du hangar on la charge ; au rond vert de l'enclos elle se vide.
 const brouette = new THREE.Group(); scene.add(brouette);
@@ -2564,7 +2667,7 @@ function nouvelOuvrier(poste){
     phares(g, -1, 3.3); o.x = 26; o.z = 12;
     o.lot = { bois: 0, camion: 0 };
     o.cam = { g: new THREE.Group(), roues: [], troncs: [], x: o.x + 9, z: o.z, cap: Math.PI/2, etat: "suit", pause: 0 }; batirCamion(o.cam); phares(o.cam.g, -1, 3.6);
-    o.grue = { pieces: o.piecesGrue, phase: "", t: 0, cible: 0, vol: null, attente: 0, engin: g, cam: o.cam, maj: () => majTroncs(o.cam, o.lot.camion - o.grue.attente) };
+    o.grue = { pieces: o.piecesGrue, phase: "", t: 0, cible: 0, vol: null, attente: 0, engin: g, cam: o.cam, maj: () => majTroncs(o.cam, o.lot.camion - o.grue.attente), pile: pileTroncs(g) };
   } else {     // sans le modèle : le bûcheron et son abatteuse orange, comme avant
     const mOrange = mat(0xe8731c);
     bloc(1.7,1.0,3.6, mOrange, 0,1.3,0.2, g); bloc(1.5,1.3,1.4, mVitre, 0,2.4,0.9, g); bloc(1.8,0.14,1.7, mOrange, 0,3.1,0.9, g);
@@ -2591,6 +2694,7 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
     const c = clePoste(o.poste);
     if(S.argent >= SALAIRE){ S.argent -= SALAIRE; greve[c] = false; payes++; } else { greve[c] = true; pasPayes++; o.chemin = []; }
   }
+  if(S.bat.outils && bati.outils) for(const n of [0, 1, 3, 4, 5, 6]) if(possede(n) && Math.abs(V[n].x-ANNEXE.x) < 8.5 && Math.abs(V[n].z-ANNEXE.z) < 4.5){ S.vie[n] = 100; S.essence[n] = 100; }      // sous l'appentis : plein et réparation gratuits
   const betes = S.vache + S.mouton, mange = nourrir();          // les animaux mangent ce qu'on a mis dans la mangeoire avec la brouette
   const repas = !betes ? "" : mange >= betes ? " 🐄 Tous les animaux ont mangé." + (S.confort ? "" : " Pense à leur litière de paille !") : " ⚠️ " + (betes - mange) + " anima" + (betes - mange > 1 ? "ux n'ont" : "l n'a") + " rien à manger : apporte du foin à la mangeoire avec la brouette !";
   if(payes || pasPayes) dire("☀️ Jour " + S.jour + " : " + (payes ? payes*SALAIRE + " 💰 de salaires payés. " : "") + (pasPayes ? pasPayes + " ouvrier(s) sans paie : ils ne travaillent pas aujourd'hui !" : "") + repas);
@@ -2878,7 +2982,7 @@ function travailler(){
     if(k !== vientDeLacher && Math.hypot(ax-q[0], az-q[1]) < 2.6){ atteler(k); dire("Outil attelé : " + OUTILS[k].nom + " !"); sauver(); return; }
   }
   if(monOutil==="betaillere" && (S.betail.vache || S.betail.mouton) && Math.hypot(tr.x-PORTE.x, tr.z-PORTE.z) < 5){     // la bétaillère arrive à l'enclos : les animaux descendent
-    const v = Math.min(S.betail.vache, MAX_ANIMAUX - S.vache), m = Math.min(S.betail.mouton, MAX_ANIMAUX - S.mouton);
+    const v = Math.min(S.betail.vache, maxAnimaux() - S.vache), m = Math.min(S.betail.mouton, maxAnimaux() - S.mouton);
     S.vache += v; S.mouton += m; S.betail = { vache: 0, mouton: 0 };
     majBetail(); majAnimaux(); majHud(); sauver();
     dire("🐄 Les animaux sont dans l'enclos ! " + (v ? v + " vache" + (v>1 ? "s" : "") + " " : "") + (m ? m + " mouton" + (m>1 ? "s" : "") : "")); return;
@@ -3010,7 +3114,8 @@ function avancer(dt){
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
   }
-  animerGrue(grue, dt); for(const o of equipe) if(o.grue) animerGrue(o.grue, dt);
+  animerGrue(grue, dt); for(const o of equipe) if(o.grue){ animerGrue(o.grue, dt); majTroncs({ troncs: o.grue.pile }, o.lot.bois); }
+  if(grue.pile) majTroncs({ troncs: grue.pile }, S.bois);
   animerPresse(dt);
   for(const a of foret){
     if(a.age < 1) a.age = Math.min(1, a.age + dt/(S.reg.repousse*60));
@@ -3143,7 +3248,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); animer(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); animer(dt); animerPetits(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3219,7 +3324,7 @@ function ligneMagasin(titre, prix, possede, acheter){
 function remplirMagasin(rayon){
   if(rayon) rayonCourant = rayon; else rayon = rayonCourant;
   const boutique = BOUTIQUES.find(b => b.rayon === rayon);
-  $("titreMagasin").textContent = boutique ? boutique.titre : rayon === "foin" ? "🛖 Le hangar à foin" : "🛒 Magasin";
+  $("titreMagasin").textContent = boutique ? boutique.titre : rayon === "foin" ? "🛖 Le hangar à foin" : rayon === "chantier" ? "🏗️ Le chantier" : rayon === "poulailler" ? "🐔 Le poulailler" : rayon === "porcherie" ? "🐖 La porcherie" : "🛒 Magasin";
   const r = $("rayons"); r.textContent = "";
   if(rayon === "foin"){
     const ligne = (titre, bouton, possible, action) => {
@@ -3246,6 +3351,22 @@ function remplirMagasin(rayon){
     ligne("🟡 Vendre 10 ballots de paille", "+" + 10*PRIX_PAILLE + " 💰", S.pailleStock >= 10, () => { S.pailleStock -= 10; S.argent += 10*PRIX_PAILLE; });
     ligne("🟡 Vendre toute la paille (" + S.pailleStock + ")", "+" + S.pailleStock*PRIX_PAILLE + " 💰", S.pailleStock > 0, () => { S.argent += S.pailleStock*PRIX_PAILLE; S.pailleStock = 0; });
   }
+  if(rayon === "chantier"){
+    const info = document.createElement("p"); info.textContent = "Ici tu fais construire ou agrandir les bâtiments de la ferme. Le hangar à foin s'agrandit dans son rond rouge."; r.append(info);
+    if(S.bat.enclos < NIVEAUX_ENCLOS.length-1){ const n = S.bat.enclos+1; r.append(ligneMagasin("🐄 Agrandir l'enclos : " + NIVEAUX_ENCLOS[n].max + " animaux de chaque sorte", PRIX_ENCLOS[n], false, () => { S.bat.enclos = n; batirEnclos(); if(window.STYLE && STYLE.pret) STYLE.refaireCarte(); dire("🐄 L'enclos est agrandi !"); })); }
+    else r.append(ligneMagasin("🐄 Enclos au plus grand : " + maxAnimaux() + " animaux de chaque sorte", 0, true, () => {}));
+    r.append(ligneMagasin("🐔 Un poulailler (les poules pondent des œufs)", PRIX_POULAILLER, !!S.bat.poulailler, () => { S.bat.poulailler = 1; S.poules = 2; batirBatiments(); dire("🐔 Le poulailler est construit, derrière la maison, avec deux poules !"); }));
+    r.append(ligneMagasin("🐖 Une porcherie (les cochons trouvent des truffes)", PRIX_PORCHERIE, !!S.bat.porcherie, () => { S.bat.porcherie = 1; S.cochons = 1; batirBatiments(); dire("🐖 La porcherie est construite, après le hangar à foin, avec un cochon !"); }));
+    r.append(ligneMagasin("🚜 Agrandir le hangar à outils : un appentis pour 4 véhicules (plein et réparation gratuits chaque matin)", PRIX_ANNEXE, !!S.bat.outils, () => { S.bat.outils = 1; batirBatiments(); dire("🚜 L'appentis est construit, à côté du hangar à outils !"); }));
+  }
+  if(rayon === "poulailler" || rayon === "porcherie"){
+    const poule = rayon === "poulailler", n = poule ? S.poules : S.cochons, max = poule ? MAX_POULES : MAX_COCHONS, prix = poule ? PRIX_POULE : PRIX_COCHON;
+    const info = document.createElement("p"); info.textContent = poule ? "🐔 " + n + " / " + max + " poules. Chacune pond un œuf toutes les " + TEMPS_OEUF + " secondes ; reviens dans le rond pour les ramasser (" + PRIX_OEUF + " 💰 l'œuf)." : "🐖 " + n + " / " + max + " cochons. Chacun trouve une truffe toutes les " + TEMPS_TRUFFE + " secondes ; reviens dans le rond pour les ramasser (" + PRIX_TRUFFE + " 💰 la truffe)."; r.append(info);
+    const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = poule ? "🐔 Une poule de plus" : "🐖 Un cochon de plus";
+    const b = document.createElement("button"); b.textContent = n >= max ? "✔ Complet" : prix + " 💰"; b.disabled = n >= max || S.argent < prix;
+    b.addEventListener("click", () => { if((poule ? S.poules : S.cochons) >= max || S.argent < prix) return; S.argent -= prix; if(poule) S.poules++; else S.cochons++; majPetits(); majHud(); sauver(); remplirMagasin(); });
+    l.append(t, b); r.append(l);
+  }
   if(rayon === "graines") for(const [k,c] of Object.entries(CULTURES)){
     if(k==="ble") continue;
     r.append(ligneMagasin(c.dessin+" Graines "+(c.foin ? "d'herbe (pour faire du foin : fauche, puis presse)" : "de "+c.nom.toLowerCase()+" (vente "+c.vente+"💰)"), c.prix, S.cultures.includes(k),
@@ -3264,11 +3385,11 @@ function remplirMagasin(rayon){
     for(const [k,A] of Object.entries(ANIMAUX)){
       const total = S[k] + S.betail[k];
       const l = document.createElement("div"); l.className = "ligne";
-      const t = document.createElement("span"); t.textContent = A.dessin + (k==="mouton" ? " Un mouton" : " Une vache") + " — " + total + "/" + MAX_ANIMAUX + " (" + A.icone + " " + A.vente + "💰)";
-      const b = document.createElement("button"); b.textContent = total >= MAX_ANIMAUX ? "✔ Complet" : A.prix + " 💰";
-      b.disabled = !prete || dedans + (k === "vache" ? 2 : 1) > PLACE_BETAILLERE || total >= MAX_ANIMAUX || S.argent < A.prix;
+      const t = document.createElement("span"); t.textContent = A.dessin + (k==="mouton" ? " Un mouton" : " Une vache") + " — " + total + "/" + maxAnimaux() + " (" + A.icone + " " + A.vente + "💰)";
+      const b = document.createElement("button"); b.textContent = total >= maxAnimaux() ? "✔ Complet" : A.prix + " 💰";
+      b.disabled = !prete || dedans + (k === "vache" ? 2 : 1) > PLACE_BETAILLERE || total >= maxAnimaux() || S.argent < A.prix;
       b.addEventListener("click", () => {
-        if(outil !== "betaillere" || placesPrises(S.betail) + (k === "vache" ? 2 : 1) > PLACE_BETAILLERE || S[k] + S.betail[k] >= MAX_ANIMAUX || S.argent < A.prix) return;
+        if(outil !== "betaillere" || placesPrises(S.betail) + (k === "vache" ? 2 : 1) > PLACE_BETAILLERE || S[k] + S.betail[k] >= maxAnimaux() || S.argent < A.prix) return;
         S.argent -= A.prix; S.betail[k]++; majBetail(); majHud(); sauver(); remplirMagasin();
         dire(A.dessin + " Dans la bétaillère ! Ramène " + (k==="vache" ? "la vache" : "le mouton") + " au cercle bleu de l'enclos.");
       });
@@ -3789,7 +3910,7 @@ $("rZero").addEventListener("click", e => {
   if(reseau.role){ dire("Quitte d'abord la partie à plusieurs pour recommencer la ferme."); return; }
   if(!confirmeZero){ confirmeZero = true; e.target.textContent = "Sûr ? Touche encore pour tout effacer"; return; }
   confirmeZero = false; e.target.textContent = "Recommencer la ferme à zéro";
-  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
+  tour = null; tourY = 0; S = etatNeuf(); for(const a of foret) a.age = 1; majGarage(); majAnimaux(); majCamion(); camion.etat = "suit"; habiller(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); batirEnclos(); for(const k of ["poulailler", "porcherie", "outils"]) if(bati[k] && !S.bat[k]) bati[k].visible = false; majPetits(); majMangeoire(); brouetteTenue = false; majBrouette(); peindreTracteur(); appliquerDessin(); toutRedessiner(); sauver(); majHud(); remplirAtelier();
 });
 
 toutRedessiner(); majAnimaux(); majEquipe(); eclairer(true); majBallots(); majBetail(); batirHangarFoin(); majMangeoire(); majBrouette(); appliquerDessin(); habiller(); majHud(); filmer(0, true);

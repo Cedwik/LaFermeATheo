@@ -3,7 +3,7 @@
 import sys, math, json
 import machines as M
 from machines import Machine, bpy, bmesh, Vector
-PLUS = {"mur_garage": (0.78, 0.83, 0.88), "pierre": (0.66, 0.66, 0.64), "porte": (0.42, 0.28, 0.16), "blanc": (0.98, 0.98, 0.96), "or": (0.95, 0.76, 0.2), "foin": (0.5, 0.68, 0.29), "paille": (0.89, 0.77, 0.32), "tole": (0.72, 0.76, 0.8), "tole_ombre": (0.55, 0.6, 0.65)}
+PLUS = {"boue": (0.5, 0.36, 0.24), "boue_fonce": (0.4, 0.28, 0.18), "rose_fonce": (0.86, 0.52, 0.58), "pelage_chien": (0.8, 0.58, 0.32), "oreille_chien": (0.46, 0.3, 0.16), "eau": (0.25, 0.7, 0.9), "mur_garage": (0.78, 0.83, 0.88), "pierre": (0.66, 0.66, 0.64), "porte": (0.42, 0.28, 0.16), "blanc": (0.98, 0.98, 0.96), "or": (0.95, 0.76, 0.2), "foin": (0.5, 0.68, 0.29), "paille": (0.89, 0.77, 0.32), "tole": (0.72, 0.76, 0.8), "tole_ombre": (0.55, 0.6, 0.65)}
 for n, c in PLUS.items():
     if n in M.COUL: continue
     M.COUL[n] = c; M.NOMS.append(n); m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.85; M.MATS[n] = m
@@ -102,9 +102,76 @@ def garage():                                            # l'atelier du mécanic
     m.boite("acier", 0.14, 1.0, 0.14, -2.2, 5.0, -3.9); m.boite("acier", 0.14, 1.0, 0.14, 2.2, 5.0, -3.9); m.boite("rouge_fonce", 5.6, 1.5, 0.14, 0, 6.0, -3.9)
     m.barre("acier", 0.5, (3.6, 5.2, 2.5), (3.6, 4.55, 2.5)); m.boule("acier_clair", 0.42, 3.6, 5.3, 2.5, 1, 0.4, 1)     # l'aération
     return m
-MODELES = [brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo(), garage()]
+def poulailler():                                        # une cabane sur pilotis, sa rampe, et un enclos grillagé de 8 m sur 6 (la porte vers z négatif)
+    m = Machine("poulailler")
+    for x in (-1.2, 1.2):
+        for z in (1.2, 2.8): m.boite("bois_fonce", 0.16, 0.8, 0.16, x, 0.4, z)
+    m.boite("bois", 2.8, 1.5, 2.0, 0, 1.55, 2.0); m.boite("porte", 0.6, 0.7, 0.06, 0, 1.2, 0.98); m.boite("blanc", 0.6, 0.5, 0.06, -0.85, 1.75, 0.98); m.boite("vitre", 0.45, 0.36, 0.08, -0.85, 1.75, 0.97)
+    m.boite("rouge_fonce", 3.2, 0.1, 1.5, 0, 2.62, 1.45, rx=0.5); m.boite("rouge_fonce", 3.2, 0.1, 1.5, 0, 2.62, 2.55, rx=-0.5)
+    m.barre("bois", 0.5, (0, 0.82, 0.95), (0, 0.05, -0.4), large=0.5)
+    for k in range(4): m.boite("bois_fonce", 0.5, 0.04, 0.05, 0, 0.72 - k*0.2, 0.75 - k*0.33)
+    for x in (-4, -2, 0, 2, 4):
+        for z in (-3, 3): m.boite("bois_fonce", 0.12, 1.3, 0.12, x, 0.65, z)
+    for z in (-1, 1):
+        for x in (-4, 4): m.boite("bois_fonce", 0.12, 1.3, 0.12, x, 0.65, z)
+    for y in (0.35, 0.8, 1.25):
+        m.boite("acier_clair", 8.0, 0.035, 0.035, 0, y, 3); m.boite("acier_clair", 0.035, 0.035, 6.0, -4, y, 0); m.boite("acier_clair", 0.035, 0.035, 6.0, 4, y, 0)
+        m.boite("acier_clair", 3.2, 0.035, 0.035, -2.4, y, -3); m.boite("acier_clair", 3.2, 0.035, 0.035, 2.4, y, -3)
+    m.boite("jaune", 0.9, 0.12, 0.5, 2.6, 0.12, -1.6); m.boite("paille", 0.8, 0.06, 0.4, 2.6, 0.2, -1.6)          # la mangeoire à grain
+    m.cyl("tole", 0.3, 0.12, -2.6, 0.08, -1.4, axe="y", cotes=10); m.cyl("eau", 0.26, 0.04, -2.6, 0.15, -1.4, axe="y", cotes=10)
+    return m
+def poule(nom, robe):
+    m = Machine(nom)
+    m.boule(robe, 0.2, 0, 0.3, 0.02, 0.85, 0.9, 1.25, fin=2); m.boule(robe, 0.12, 0, 0.5, -0.2, 1, 1, 1, fin=2)          # le corps, la tête
+    m.boite("rouge", 0.03, 0.08, 0.12, 0, 0.63, -0.2); m.boite("jaune", 0.05, 0.04, 0.09, 0, 0.5, -0.33); m.boite("rouge", 0.03, 0.06, 0.04, 0, 0.42, -0.3)
+    for s in (-1, 1): m.boule("tache", 0.022, s*0.09, 0.53, -0.26); m.boite("jaune_fonce", 0.03, 0.18, 0.03, s*0.07, 0.09, 0.02); m.boite("jaune_fonce", 0.08, 0.02, 0.1, s*0.07, 0.01, -0.02)
+    m.boule(robe, 0.1, 0, 0.42, 0.26, 0.5, 1.2, 0.9, rx=-0.6)                                                             # la queue
+    return m
+def porcherie():                                         # une soue basse au toit de tôle, et sa cour boueuse clôturée de 10 m sur 7
+    m = Machine("porcherie")
+    m.boite("mur_garage", 4.4, 1.7, 3.0, -2.6, 0.85, 1.9); m.boite("tole_ombre", 4.8, 0.12, 3.5, -2.6, 1.95, 1.9, rx=-0.16)
+    m.boite("tache", 1.1, 0.9, 0.08, -2.6, 0.5, 0.38); m.boite("bois_fonce", 1.3, 0.1, 0.1, -2.6, 1.0, 0.36)
+    m.boite("boue", 9.6, 0.05, 6.6, 0, 0.03, 0); m.boule("boue_fonce", 1.3, 1.8, 0.04, -1.2, 1, 0.05, 0.8); m.boule("boue_fonce", 0.9, -0.5, 0.04, -2.0, 1, 0.05, 1.2)
+    for x in (-5, -2.5, 0, 2.5, 5):
+        for z in (-3.5, 3.5): m.boite("bois_fonce", 0.18, 1.1, 0.18, x, 0.55, z)
+    for z in (-1.2, 1.2):
+        for x in (-5, 5): m.boite("bois_fonce", 0.18, 1.1, 0.18, x, 0.55, z)
+    for y in (0.4, 0.85):
+        m.boite("bois", 10.0, 0.12, 0.08, 0, y, 3.5); m.boite("bois", 0.08, 0.12, 7.0, -5, y, 0); m.boite("bois", 0.08, 0.12, 7.0, 5, y, 0)
+        m.boite("bois", 4.2, 0.12, 0.08, -2.9, y, -3.5); m.boite("bois", 4.2, 0.12, 0.08, 2.9, y, -3.5)
+    m.boite("bois", 2.2, 0.3, 0.6, 3.2, 0.2, 2.7); m.boite("rose", 2.0, 0.06, 0.45, 3.2, 0.33, 2.7)                     # l'auge
+    return m
+def cochon():
+    m = Machine("cochon")
+    m.boule("rose", 0.34, 0, 0.5, 0.05, 1, 0.95, 1.6, fin=2); m.boule("rose", 0.24, 0, 0.56, -0.52, 1, 1, 1, fin=2)
+    m.cyl("rose_fonce", 0.1, 0.1, 0, 0.52, -0.78, axe="z", cotes=8)
+    for s in (-1, 1):
+        m.boule("tache", 0.03, s*0.12, 0.64, -0.7); m.boite("rose_fonce", 0.12, 0.14, 0.04, s*0.16, 0.78, -0.5, rz=s*0.4)
+        for z in (-0.3, 0.4): m.boite("rose_fonce", 0.12, 0.3, 0.12, s*0.18, 0.15, z)
+    m.barre("rose_fonce", 0.04, (0, 0.62, 0.58), (0.06, 0.72, 0.7))
+    return m
+def annexe():                                            # l'appentis à véhicules, contre le hangar à outils : quatre places sous un toit (ouvert vers z négatif)
+    m = Machine("annexe")
+    m.boite("pierre", 16.4, 0.1, 7.4, 0, 0.05, 0)
+    for x in (-8, -4, 0, 4, 8):
+        m.boite("bois_fonce", 0.3, 4.2, 0.3, x, 2.1, -3.4); m.boite("bois_fonce", 0.3, 3.4, 0.3, x, 1.7, 3.4)
+    m.boite("tole", 16.2, 3.0, 0.14, 0, 1.6, 3.5); m.boite("rouge_fonce", 16.9, 0.16, 7.9, 0, 3.95, 0, rx=0.115)
+    for x in (-8, 8): m.barre("bois_fonce", 0.2, (x, 4.2, -3.4), (x, 3.4, 3.4))
+    m.boite("blanc", 3.6, 0.7, 0.1, 0, 4.75, -3.55)
+    return m
+def chien():
+    m = Machine("chien")
+    m.boule("pelage_chien", 0.24, 0, 0.42, 0.05, 1, 1, 1.9, fin=2); m.boule("pelage_chien", 0.2, 0, 0.62, -0.46, 1, 1, 1.1, fin=2)
+    m.boite("pelage_chien", 0.16, 0.14, 0.22, 0, 0.56, -0.68); m.boule("tache", 0.05, 0, 0.6, -0.8)
+    for s in (-1, 1):
+        m.boule("tache", 0.03, s*0.1, 0.7, -0.6); m.boite("oreille_chien", 0.05, 0.2, 0.12, s*0.17, 0.66, -0.4, rz=s*0.25)
+        for z in (-0.25, 0.38): m.boite("pelage_chien", 0.09, 0.3, 0.09, s*0.13, 0.15, z)
+    m.boite("rouge", 0.3, 0.05, 0.3, 0, 0.56, -0.3)
+    m.piece("queue", (0, 0.5, 0.48)); m.barre("oreille_chien", 0.06, (0, 0.5, 0.48), (0, 0.78, 0.66)); m.suite()
+    return m
+MODELES = [brouette(), ballot_brouette("ballot_foin", "foin"), ballot_brouette("ballot_paille", "paille"), mangeoire(), foin_mangeoire("foin_mangeoire", "foin"), litiere(), silo(), garage(), poulailler(), poule("poule_blanche", "blanc"), poule("poule_rousse", "bois"), porcherie(), cochon(), annexe(), chien()]
 if __name__ == "__main__":
-    sortie = {}; OU = {"brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3), "garage": (40, 0)}
+    sortie = {}; OU = {"brouette": (-3.6, -1.0), "ballot_foin": (-3.6, -1.0), "ballot_paille": (-2.2, -2.6), "mangeoire": (1.5, 0), "foin_mangeoire": (1.5, 0), "litiere": (1.5, -2.6), "silo_champ": (8, 3), "garage": (40, 0), "poulailler": (60, 0), "poule_blanche": (60, 10), "poule_rousse": (61, 10), "porcherie": (80, 0), "cochon": (80, 10), "annexe": (100, 0), "chien": (100, 10)}
     for m in MODELES:
         x, z = OU[m.nom]; obs = m.objets(x, z); pieces = []; total = 0
         if m.nom == "ballot_foin":
