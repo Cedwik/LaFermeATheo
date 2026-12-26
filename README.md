@@ -47,8 +47,6 @@ Le fichier `style.js` donne au jeu son rendu de dessin animé : couleurs en apla
 - Brouette : « Wheelbarrow » par Poly by Google, licence CC-BY 3.0, via [Poly Pizza](https://poly.pizza/m/cfe3sobX4dT).
 - Éolienne : « Wind turbine » par Poly by Google, licence CC-BY 3.0, via [Poly Pizza](https://poly.pizza/m/8Tke6WIyZtg).
 - Ces trois modèles sont modifiés pour le jeu : objets isolés, mis à l'échelle et recentrés, hélice de l'éolienne séparée du mât pour tourner (fichier `modeles-decor.js`).
-- Vache et mouton : « Cow » et « Sheep » par Poly by Google, licence CC-BY 3.0, via le lot [Animals de Poly Pizza](https://poly.pizza/bundle/Animals-ULEaWm7bsY). Modifiés : échelle, orientation, texture réduite (fichier `modeles-animaux.js`).
-- Grange : « Storage House » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/m/d2ZQWcuhwR).
 - Voitures de la route : lot « Cars Bundle » par Quaternius, domaine public (CC0), via [Poly Pizza](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk) (fichier `modeles-voitures.js`).
 - Fermier : dessiné avec [CAO](https://github.com/Cedwik/CAO) (fichier `modele-fermier.js`, lu par `charger-cao.js`, licence MIT). Sa fourche disparaît sur les manèges.
 - Fermière : dessinée avec CAO elle aussi, à partir du fermier (fichier `modele-fermiere.js` ; texte dans `cao/fermiere.txt`, écrit par `cao/fermiere.py`).
@@ -84,3 +82,10 @@ Les trois maisons (chaumière, maison de village, longère) sont faites avec Ble
 Elles remplacent l'ancien modèle importé. `cao/maisons.py` se sert des outils de dessin de `cao/machines.py`.
 
     python cao/maisons.py            # refait modeles-maisons.js
+
+## Les animaux, le camion et les arbres à couper
+
+- La vache et le mouton sont faits avec Blender par `cao/animaux.py`, qui écrit `modeles-animaux.js` ; leurs pattes et leur tête bougent. Ils remplacent les modèles importés.
+- Le camion de bois est fait avec Blender lui aussi (dans `cao/machines.py`).
+- Tous les arbres du jeu se coupent avec l'abatteuse et repoussent : la forêt, les bois de la carte, les arbres de la ferme, du bourg et du hameau.
+- Il n'y a plus de grange. Le grand panneau au bord de la route montre l'image choisie : à pied dans le rond violet, on la change.

@@ -6,7 +6,8 @@ from mathutils import Matrix, Vector, Euler
 bpy.ops.wm.read_factory_settings(use_empty=True)
 COUL = {"acier": (0.30, 0.35, 0.40), "acier_clair": (0.62, 0.66, 0.70), "noir": (0.10, 0.10, 0.11), "rouge": (0.80, 0.20, 0.15), "rouge_fonce": (0.56, 0.15, 0.11),
         "jaune": (0.96, 0.74, 0.10), "jaune_fonce": (0.80, 0.58, 0.05), "vert": (0.18, 0.60, 0.30), "vert_fonce": (0.12, 0.44, 0.22), "bois": (0.62, 0.43, 0.24),
-        "bois_fonce": (0.48, 0.32, 0.17), "creme": (0.93, 0.90, 0.82), "bleu": (0.16, 0.42, 0.78), "feu": (0.95, 0.25, 0.2), "phare": (1.0, 0.95, 0.7)}
+        "bois_fonce": (0.48, 0.32, 0.17), "creme": (0.93, 0.90, 0.82), "bleu": (0.16, 0.42, 0.78), "feu": (0.95, 0.25, 0.2), "phare": (1.0, 0.95, 0.7), "bleu_fonce": (0.10, 0.28, 0.56), "vitre": (0.62, 0.84, 0.95),
+        "pelage": (0.97, 0.96, 0.92), "tache": (0.16, 0.15, 0.15), "rose": (0.95, 0.66, 0.70), "laine": (0.96, 0.94, 0.87), "laine_ombre": (0.88, 0.85, 0.76), "corne": (0.90, 0.85, 0.72), "sabot": (0.27, 0.22, 0.19), "blanc_oeil": (1.0, 1.0, 1.0)}
 NOMS = list(COUL); MATS = {}
 for n, c in COUL.items():
     m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.85; MATS[n] = m
@@ -28,6 +29,9 @@ class Machine:
     def cyl(self, mat, r, l, x, y, z, axe="x", cotes=10, r2=None, rx=0, ry=0, rz=0):
         g = bmesh.ops.create_cone(self.bm, cap_ends=True, segments=cotes, radius1=r, radius2=r if r2 is None else max(r2, 0.001), depth=l)
         self._pose(g["verts"], mat, Matrix.Translation((x, y, z)) @ Euler((rx, ry, rz)).to_matrix().to_4x4() @ AXES[axe])
+    def boule(self, mat, r, x, y, z, ex=1, ey=1, ez=1, tour=0, fin=1, rx=0, rz=0):      # une boule à facettes, qu'on peut étirer et pencher
+        g = bmesh.ops.create_icosphere(self.bm, subdivisions=fin, radius=1)
+        self._pose(g["verts"], mat, Matrix.Translation((x, y, z)) @ Euler((rx, tour, rz)).to_matrix().to_4x4() @ Matrix.Diagonal((r*ex, r*ey, r*ez, 1)))
     def barre(self, mat, section, a, b, large=None):                     # une barre droite du point a au point b
         a, b = Vector(a), Vector(b); d = b - a; q = Vector((0, 0, 1)).rotation_difference(d.normalized())
         g = bmesh.ops.create_cube(self.bm, size=1)
@@ -183,9 +187,34 @@ def abatteuse():                                                                
     for i, (x, z) in enumerate([(-1.05, 1.3), (1.05, 1.3), (-1.05, -0.2), (1.05, -0.2), (-1.05, -1.4), (1.05, -1.4)]): m.roue(x, z, 0.7, 0.5, "jaune", "roue")
     return m
 
-MACHINES = [charrue(), semoir(), faucheuse(), presse(), remorque(), betaillere(), abatteuse()]
+def camion():                                                                                  # le camion de bois : l'avant est vers z négatif
+    m = Machine("camion")
+    m.boite("acier", 1.0, 0.32, 7.9, 0, 0.95, 0.35)
+    for z in (-1.0, 0.6, 2.3, 4.0): m.boite("acier", 2.2, 0.2, 0.2, 0, 0.95, z)
+    m.profil("bleu", [(-3.95, 1.0), (-3.95, 1.9), (-2.95, 2.0), (-2.65, 3.05), (-1.4, 3.05), (-1.4, 1.0)], -1.15, 1.15)      # le capot et la cabine
+    m.barre("vitre", 0.06, (0, 2.08, -2.96), (0, 2.92, -2.72), large=2.0)                         # le pare-brise, penché
+    for s in (-1, 1):
+        m.boite("vitre", 0.06, 0.7, 0.85, s*1.16, 2.5, -2.02); m.boite("bleu_fonce", 0.07, 0.9, 0.06, s*1.17, 1.6, -1.95); m.boite("noir", 0.1, 0.34, 0.2, s*1.34, 2.55, -2.75)
+        m.boite("bleu_fonce", 0.5, 0.14, 1.5, s*1.2, 1.32, -2.5); m.boite("bleu_fonce", 0.5, 0.5, 0.12, s*1.2, 1.1, -3.25, rx=0.5); m.boite("bleu_fonce", 0.5, 0.5, 0.12, s*1.2, 1.1, -1.75, rx=-0.5)   # l'aile
+        m.boite("phare", 0.36, 0.26, 0.08, s*0.82, 1.55, -3.98); m.boite("acier_clair", 0.42, 0.32, 0.06, s*0.82, 1.55, -3.95)
+        m.cyl("acier_clair", 0.08, 2.5, s*0.98, 2.4, -1.22, axe="y", cotes=6); m.cyl("noir", 0.1, 0.2, s*0.98, 3.7, -1.22, axe="y", cotes=6)      # les deux cheminées
+        m.cyl("acier_clair", 0.3, 1.1, s*0.9, 0.9, -0.3, axe="z", cotes=8)                         # les réservoirs
+        m.boite("feu", 0.3, 0.16, 0.06, s*0.9, 1.0, 4.3); m.boite("noir", 0.6, 0.6, 0.05, s*1.15, 0.6, 3.85)
+        m.boite("phare", 0.2, 0.1, 0.2, s*0.6, 3.12, -2.4)
+    m.boite("noir", 1.5, 0.62, 0.06, 0, 1.45, -3.97)
+    for k in range(5): m.boite("acier_clair", 0.07, 0.6, 0.06, -0.56 + k*0.28, 1.45, -4.0)
+    m.boite("acier_clair", 2.5, 0.26, 0.22, 0, 0.85, -4.02); m.boite("bleu_fonce", 2.34, 0.08, 1.7, 0, 3.09, -2.02)
+    m.boite("bois", 2.5, 0.16, 5.3, 0, 1.24, 1.7)                                                  # le plateau
+    for z in (-0.2, 1.7, 3.6):
+        m.boite("acier", 2.66, 0.2, 0.26, 0, 1.4, z)
+        for s in (-1, 1): m.boite("acier", 0.14, 1.9, 0.14, s*1.26, 2.3, z); m.boite("jaune", 0.16, 0.22, 0.16, s*1.26, 3.22, z)      # les ranchers qui tiennent les troncs
+    for x in (-1.2, -0.6, 0, 0.6, 1.2): m.boite("acier", 0.1, 1.9, 0.1, x, 2.25, -0.95)           # la grille derrière la cabine
+    for y in (1.4, 2.25, 3.15): m.boite("acier", 2.5, 0.1, 0.12, 0, y, -0.95)
+    for i, (x, z, l) in enumerate([(-1.15, -2.5, 0.42), (1.15, -2.5, 0.42), (-1.12, 1.6, 0.55), (1.12, 1.6, 0.55), (-1.12, 3.0, 0.55), (1.12, 3.0, 0.55)]): m.roue(x, z, 0.6, l, "acier_clair")
+    return m
+MACHINES = [camion(), charrue(), semoir(), faucheuse(), presse(), remorque(), betaillere(), abatteuse()]
 if __name__ == "__main__":
-    sortie = {}; PLACES = [(-8.5, 0), (-0.5, 0), (7.5, 0), (-9, 8.5), (-4, 8.5), (1, 8.5), (7.5, 8.5)]
+    sortie = {}; PLACES = [(0, -9), (-8.5, 0), (-0.5, 0), (7.5, 0), (-9, 8.5), (-4, 8.5), (1, 8.5), (7.5, 8.5)]
     for k, m in enumerate(MACHINES):
         m.objets(*PLACES[k]); pieces = []; total = 0
         for p in m.pieces:

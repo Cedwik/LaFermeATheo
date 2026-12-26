@@ -7,6 +7,7 @@ PLUS = {"mur_creme": (0.95, 0.90, 0.78), "mur_blanc": (0.96, 0.96, 0.93), "mur_j
         "ardoise": (0.30, 0.36, 0.44), "ardoise_fonce": (0.23, 0.28, 0.35), "toit_brun": (0.50, 0.33, 0.22), "toit_brun_fonce": (0.40, 0.26, 0.17), "vitre": (0.62, 0.84, 0.95), "blanc": (0.98, 0.98, 0.96),
         "porte": (0.45, 0.28, 0.15), "volet_rouge": (0.72, 0.20, 0.17), "volet_bleu": (0.20, 0.42, 0.70), "volet_vert": (0.22, 0.52, 0.30), "brique": (0.66, 0.36, 0.26), "fleur": (0.93, 0.35, 0.50), "feuille": (0.30, 0.62, 0.25)}
 for n, c in PLUS.items():
+    if n in M.COUL: continue
     M.COUL[n] = c; M.NOMS.append(n); m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = 0.9; M.MATS[n] = m
 
 def fenetre(m, x, y, z, volet, cote=None, l=1.0, h=1.1, fleurs=False):       # sur la façade (cote None) ou sur un mur de côté (cote = -1 ou 1)

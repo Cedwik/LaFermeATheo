@@ -88,6 +88,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 .ligne button{min-width:96px}
 .ligne button:disabled{opacity:.45}
 label.reg{display:block;margin:10px 0 2px;font-weight:600}
+label.reg[hidden]{display:none}
 input[type=range]{width:100%}
 input[type=text]{width:100%;font:inherit;padding:8px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink)}
 pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:13px;overflow:auto;margin:10px 0}
@@ -116,6 +117,15 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <h2>🌙 Veux-tu passer la nuit ?</h2>
   <p id="dodoTexte">Tu vas dormir dans ta maison jusqu'au lever du soleil.</p>
   <div class="choix"><button id="dodoOui" class="on">😴 Oui, au lit !</button><button id="dodoNon">Non, je reste</button></div>
+</div></div>
+
+<div class="voile" id="affiche"><div class="boite">
+  <h2>🖼️ Le panneau au bord de la route</h2>
+  <p>Choisis une image : elle sera affichée en grand sur le panneau, des deux côtés.</p>
+  <label class="reg" for="rDessin">Mon image</label>
+  <input type="file" id="rDessin" accept="image/*">
+  <button id="rSansDessin" style="margin-top:6px">Enlever mon image</button>
+  <button class="fermer" data-fermer>Retour à la ferme</button>
 </div></div>
 
 <div class="voile" id="grotte"><div class="boite" style="text-align:center">
@@ -174,9 +184,6 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <label class="reg" for="rJournee">Durée d'une journée : <span id="vJournee"></span></label>
   <input type="range" id="rJournee" min="2" max="30" step="1">
   <label class="reg"><input type="checkbox" id="rNuit"> Faire la nuit (décoche pour qu'il fasse toujours jour)</label>
-  <label class="reg" for="rDessin">Mon dessin (affiché sur le panneau devant la grange)</label>
-  <input type="file" id="rDessin" accept="image/*">
-  <button id="rSansDessin" style="margin-top:6px">Enlever mon dessin</button>
   <p style="margin:10px 0 0;font-weight:600">Voici le code que tu viens de changer :</p>
   <pre id="code"></pre>
   <button id="rZero">Recommencer la ferme à zéro</button>
@@ -358,7 +365,7 @@ function charger(){
     }
     if(Array.isArray(d.essence)) s.essence = [num(d.essence[0],0,100,100), num(d.essence[1],0,100,100)];
     if(Array.isArray(d.vie)) s.vie = [Math.round(num(d.vie[0],0,100,100)), Math.round(num(d.vie[1],0,100,100))];
-    if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 400).map(v => num(v,0,1,1));
+    if(Array.isArray(d.arbres)) s.arbres = d.arbres.slice(0, 4000).map(v => num(v,0,1,1));
     s.foin = Math.floor(num(d.foin,0,PLACE_FOIN,0)); s.nourris = Math.floor(num(d.nourris,0,s.vache+s.mouton,0));
     if(Array.isArray(d.cases) && d.cases.length<=s.cases.length && memeCarte){
       d.cases.forEach((c,i)=>{
@@ -484,6 +491,7 @@ scene.add(soleil); scene.add(soleil.target);
 
 const mat = c => new THREE.MeshLambertMaterial({ color: c });
 const ronds = [], murs = [];
+const arbresEnPlus = [];      // les arbres du décor et des bois : ils rejoignent ceux de la forêt, pour qu'on puisse tous les couper
 // les modèles 3D du décor : chaque objet est fabriqué une seule fois puis recopié autant qu'on veut
 const DECOR = (window.MODELES_DECOR && window.MODELES_DECOR.objets) ? window.MODELES_DECOR.objets : null;
 const decorPret = {}, decorCouleurs = {};
@@ -502,7 +510,7 @@ function geoArbre(nom){
   return arbrePret[nom] = trianglesBons(a, 90000) ? geoCouleurs(a.p, a.c, BLENDER.couleurs) : null;
 }
 // les outils et l'abatteuse faits avec Blender (modeles-machines.js, fabriqué par cao/machines.py) : une pièce fixe, des roues et des rotors qui tournent
-const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
+const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS, window.MODELES_ANIMAUX].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
 const machinePrete = {};
 function piecesMachine(nom){
   if(machinePrete[nom] !== undefined) return machinePrete[nom];
@@ -513,10 +521,11 @@ function piecesMachine(nom){
 }
 function poserMachine(g, nom){        // pose la machine dans le groupe ; rend ses roues et ses rotors, ou rien si le modèle manque
   const l = piecesMachine(nom); if(!l) return null;
-  const anim = { roues: [], rotors: [] };
+  const anim = { roues: [], rotors: [], noms: {} };
   for(const q of l){
     const m = new THREE.Mesh(q.geo, mArbre); m.position.fromArray(q.o); m.castShadow = true; g.add(m);
     if(q.r){ m.userData.rayon = q.r; anim.roues.push(m); } else if(q.t){ m.userData.tours = q.t; anim.rotors.push(m); }
+    if(q.nom !== "fixe" && q.nom.length < 20) (anim.noms[q.nom] = anim.noms[q.nom] || []).push(m);          // les pièces qui bougent : pattes, tête…
   }
   g.userData.anim = anim; return anim;
 }
@@ -880,22 +889,26 @@ function toutRedessiner(){
 
 // la grange, le silo, les arbres
 const mPanneau = new THREE.MeshLambertMaterial({ color: 0xffffff });
-const grange = new THREE.Group(); grange.position.set(-18, 0, 27); scene.add(grange);
-bloc(8,5,6, mat(0xb5332b), 0,2.5,0, grange);
-const toit = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3,4), mat(0x5a4636));
-toit.position.y = 6.5; toit.rotation.y = Math.PI/4; toit.castShadow = true; grange.add(toit);
-bloc(2.4,3,0.1, mat(0xf3e6c8), 0,1.5,-3.03, grange);
-const panneau = new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2), mPanneau);
-panneau.position.set(2.6, 3.2, -3.06); panneau.rotation.y = Math.PI; panneau.visible = false;
-const GRANGE3D = DECOR && DECOR.entrepot, MAISON = { x: 22.5, z: 41.5 };
-if(GRANGE3D){
-  // le vrai modèle 3D de la grange remplace les blocs ; le dessin de Théo passe sur un panneau d'affichage devant
-  for(const c of grange.children) c.visible = false;
-  grange.add(modeleDecor("entrepot"));
-  bloc(0.25,3.6,0.25, mat(0x7a5230), 5.4,1.8,-5.6, grange); bloc(0.25,3.6,0.25, mat(0x7a5230), 8.0,1.8,-5.6, grange);
-  bloc(2.9,2.6,0.12, mat(0x9b6b3d), 6.7,2.5,-5.6, grange);
-  panneau.position.set(6.7, 2.5, -5.68);
+// le grand panneau d'affichage, au bord de la route : à pied dans le rond violet, on choisit l'image qu'il montre
+const AFFICHE = { x: -36, z: 52.3, rx: -36, rz: 48.9 };
+const grange = new THREE.Group(); grange.position.set(AFFICHE.x, 0, AFFICHE.z); scene.add(grange);
+const texAffiche = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#fff8e6"; x.fillRect(0,0,256,256); x.strokeStyle = "#c98a5c"; x.lineWidth = 10; x.strokeRect(10,10,236,236);
+  x.fillStyle = "#5b3a20"; x.textAlign = "center"; x.font = "bold 34px system-ui, sans-serif"; x.fillText("TON IMAGE", 128, 110); x.fillText("ICI", 128, 152);
+  x.font = "20px system-ui, sans-serif"; x.fillText("viens à pied dans le rond", 128, 200); return new THREE.CanvasTexture(c); })();
+mPanneau.map = texAffiche;
+const panneau = new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2), mPanneau); panneau.position.set(0, 3.5, 0.1);                 // du côté de la route
+{ const dos = new THREE.Mesh(panneau.geometry, mPanneau); dos.position.set(0, 3.5, -0.1); dos.rotation.y = Math.PI; grange.add(dos); }      // et du côté de la ferme
+bloc(4.7,4.7,0.16, mat(0x9b6b3d), 0,3.5,0, grange);
+for(const x of [-2.1, 2.1]){ bloc(0.3,1.3,0.3, mat(0x7a5230), x,0.65,0, grange); ronds.push({ x: AFFICHE.x + x, z: AFFICHE.z, r: 0.35 }); }
+{ const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.35, 24), new THREE.MeshBasicMaterial({ color: 0x9b59d0 })); r.rotation.x = -Math.PI/2; r.position.set(AFFICHE.rx, 0.07, AFFICHE.rz); scene.add(r); }
+let afficheVue = false;
+function visiterAffiche(){        // à pied dans le rond : la fenêtre pour changer l'image s'ouvre ; il faut ressortir du rond pour qu'elle revienne
+  const d = Math.hypot(tr.x-AFFICHE.rx, tr.z-AFFICHE.rz);
+  if(d > 2.6) afficheVue = false;
+  else if(actif === 2 && d < 1.2 && !afficheVue){ afficheVue = true; tr.v = 0; for(const k in touches) touches[k] = false; ouvrir("affiche"); }
 }
+const MAISON = { x: 22.5, z: 41.5 };
 grange.add(panneau);
 poserMaison(MAISON.x, MAISON.z, Math.PI, 0);   // la maison du fermier, la porte du côté de la cour
 
@@ -918,8 +931,8 @@ zone.rotation.x = -Math.PI/2; zone.position.set(SILO.x, 0.05, SILO.z); scene.add
 const mTronc = mat(0x7a5230), mFeuille = mat(0x2f8a3c);
 const AUTOUR = [[-52,-40],[-53,-22],[-51,-6],[-53,10],[-40,-52],[-22,-53],[-6,-51],[10,-53],[-51,32],[-40,48]];
 AUTOUR.forEach(([x,z], n) => {
+  if(DECOR){ arbresEnPlus.push({ x, z, r: 0.6, g: poserDecor("arbre" + (1 + n%3), x, z, n*1.7) }); return; }
   ronds.push({ x, z, r: 0.6 });
-  if(DECOR){ poserDecor("arbre" + (1 + n%3), x, z, n*1.7); return; }
   const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2,20), mTronc); tr.position.set(x,1,z); tr.castShadow = true; scene.add(tr);
   const f = new THREE.Mesh(new THREE.ConeGeometry(2.2,5,20), mFeuille); f.position.set(x,4.3,z); f.castShadow = true; scene.add(f);
 });
@@ -989,7 +1002,7 @@ const foret = [];
     foret.push({ x, z, g, sorte, age: 1 });   // age 1 = arbre adulte
   }
 }
-foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n]; });     // les arbres coupés avant de quitter le jeu le sont toujours
+const NB_FORET = foret.length;      // les premiers de la liste sont ceux de la forêt ; le bûcheron ne s'occupe que d'eux
 // la scierie, où on vend le bois
 const SCIERIE = { x: 30, z: 20 };
 const scierie = new THREE.Group(); scierie.position.set(SCIERIE.x, 0, SCIERIE.z+8); scene.add(scierie);
@@ -1133,19 +1146,8 @@ const PORTE = { x: ENCLOS.x + ENCLOS.l/2 + 5, z: ENCLOS.z - ENCLOS.p/2 - 3 }; //
 }
 // comment on fabrique une vache et un mouton (l'avant regarde vers -z)
 const mBlanc = mat(0xfafafa), mTache = mat(0x2b2b2b), mRose = mat(0xf2a7b5), mLaine = mat(0xf3efe4), mCorne = mat(0xe8dcc0);
-// les vrais modèles 3D des animaux, quand leur fichier est là
-const ANIMAUX3D = window.MODELES_ANIMAUX || null, animauxPrets = {};
-function modeleAnimal(nom, g){
-  const d = ANIMAUX3D && ANIMAUX3D[nom]; if(!d || !Array.isArray(d.p)) return false;
-  if(!animauxPrets[nom]){
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(d.p, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(d.n, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(d.u, 2)); geo.setIndex(d.i);
-    const image = new Image(), t = new THREE.Texture(image); image.onload = () => { t.needsUpdate = true; }; image.src = d.tex;
-    animauxPrets[nom] = [geo, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })];
-  }
-  const o = new THREE.Mesh(animauxPrets[nom][0], animauxPrets[nom][1]); o.castShadow = true; g.add(o); return true;
-}
+// la vache et le mouton faits avec Blender (modeles-animaux.js) : leurs pattes et leur tête bougent ; sinon les animaux en blocs
+function modeleAnimal(nom, g){ return !!poserMachine(g, nom); }
 const MODELES = {
   vache(g){
     if(modeleAnimal("vache", g)) return;
@@ -1184,7 +1186,15 @@ function animer(dt){
     if(d < 0.3){ a.but = endroit(); a.pause = 1+Math.random()*5; a.g.position.y = 0; continue; }
     const v = (a.sorte==="vache" ? 0.9 : 1.3)*dt;
     a.g.position.x += dx/d*v; a.g.position.z += dz/d*v; a.g.rotation.y = Math.atan2(-dx,-dz);
-    a.pas += dt*8; a.g.position.y = Math.abs(Math.sin(a.pas))*0.06;
+    a.pas += dt*8; a.g.position.y = Math.abs(Math.sin(a.pas))*0.03;
+  }
+  for(const a of troupeau){      // les pattes marchent deux par deux, la tête se baisse pour brouter pendant les pauses
+    const n = a.g.userData.anim && a.g.userData.anim.noms; if(!n) continue;
+    const marche = a.pause <= 0, k = Math.min(1, dt*8);
+    (n.patte || []).forEach((p, i) => { const but = marche ? Math.sin(a.pas + (i === 0 || i === 3 ? 0 : Math.PI))*0.45 : 0; p.rotation.x += (but - p.rotation.x)*k; });
+    if(a.broute === undefined || (marche && a.broute !== 0)) a.broute = 0;
+    if(!marche && a.broute === 0) a.broute = Math.random() < 0.6 ? 1 : 2;                    // à chaque pause : brouter, ou regarder autour de soi
+    (n.tete || []).forEach(t => { const but = marche ? Math.sin(a.pas*0.5)*0.05 : (a.broute === 1 ? -0.75 + Math.sin(a.pas*0.2 + a.pause*3)*0.06 : 0); t.rotation.x += (but - t.rotation.x)*Math.min(1, dt*3); if(!marche && a.broute === 2) t.rotation.y += (Math.sin(a.pause*0.9)*0.5 - t.rotation.y)*Math.min(1, dt*2); else t.rotation.y += (0 - t.rotation.y)*k; });
   }
   let change = false;
   if(!invite) for(const k in ANIMAUX){       // ils fabriquent du lait et de la laine (chez un ami, c'est sa ferme qui compte)
@@ -1511,8 +1521,8 @@ let tr = V[0], proche = -1;  // proche = le véhicule juste à côté du fermier
 
 function appliquerDessin(){
   const montre = !!S.dessin;
-  panneau.visible = montre; toitDessin.visible = montre && !MODELE;
-  if(!montre) return;
+  toitDessin.visible = montre && !MODELE;
+  if(!montre){ mPanneau.map = texAffiche; mPanneau.needsUpdate = true; return; }
   const im = new Image();
   im.onload = () => {
     const t = new THREE.Texture(im); t.needsUpdate = true;
@@ -1524,7 +1534,6 @@ function appliquerDessin(){
 /* ================= les collisions ================= */
 ronds.push({ x: SILO.x, z: SILO.z, r: 2.7 }, { x: EOLIENNE.x, z: EOLIENNE.z, r: 1.0 });
 murs.push(
-  GRANGE3D ? { x: -18, z: 27, l: 7.4, p: 6.6 } : { x: -18, z: 27, l: 8, p: 6 },   // la grange
   { x: SCIERIE.x, z: SCIERIE.z+8, l: 9, p: 5 },                    // la scierie
   { x: FOIN.x, z: FOIN.z, l: FOIN.l, p: FOIN.p },                  // le hangar à foin
   { x: HANGAR.x, z: HANGAR.z+3.5, l: 25.6, p: 0.4 },               // le hangar : mur du fond
@@ -1544,7 +1553,7 @@ function collisions(){
     choc = true;
   };
   for(const o of ronds) rond(o.x, o.z, o.r);
-  { const avant = choc; for(const a of foret) if(a.age >= 1) rond(a.x, a.z, TRONC[a.sorte]); if(actif === 1 && choc && !avant) doux = true; }   // l'abatteuse a le droit de toucher les arbres : c'est son travail
+  { const avant = choc; for(const a of foret) if(a.age >= 1) rond(a.x, a.z, a.r || TRONC[a.sorte]); if(actif === 1 && choc && !avant) doux = true; }   // l'abatteuse a le droit de toucher les arbres : c'est son travail
   for(let n=0;n<2;n++) if(n!==actif) rond(V[n].x, V[n].z, 1.4);
   for(const v of trafic) rond(v.x, v.z, 1.7);          // les voitures de la route
   for(const o of equipe) rond(o.x, o.z, 1.5);          // les ouvriers et leurs machines
@@ -1683,13 +1692,18 @@ if(CARTE){
     for(let n=0;n<combien;n++){
       const x = x0 + hasard()*(x1-x0), z = z0 + hasard()*(z1-z0), t = 0.8 + hasard()*0.75, a = hasard()*6.283, tirage = hasard(), sorte = FORMES.length === 3 ? (tirage < 0.5 ? 0 : tirage < 0.8 ? 1 : 2) : (tirage < 0.62 ? 0 : 1);
       if(!dansForme(b, x, z) || eau(x, z) < 6 || pres(L_ROUTE, x, z, 20).d < 14 || pres(L_NORD, x, z, 20).d < 12) continue;
-      m4.compose(new THREE.Vector3(x, relief(x, z) - 0.05, z), q4.setFromAxisAngle(haut, a), new THREE.Vector3(t, t, t)); places[sorte].push(m4.clone());
-      ronds.push({ x, z, r: 0.45*t });
+      m4.compose(new THREE.Vector3(x, relief(x, z) - 0.05, z), q4.setFromAxisAngle(haut, a), new THREE.Vector3(t, t, t)); places[sorte].push({ m: m4.clone(), x, z, r: 0.45*t });
     }
   });
   FORMES.forEach((g, k) => {
     const bois = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), places[k].length);
-    places[k].forEach((m, i) => bois.setMatrixAt(i, m)); bois.castShadow = true; bois.frustumCulled = false; bois.name = "bois"; scene.add(bois);
+    const mm = new THREE.Matrix4(), ee = new THREE.Vector3();
+    places[k].forEach((q, i) => {
+      bois.setMatrixAt(i, q.m);
+      // pour le jeu, cet arbre se comporte comme un arbre de la forêt : « sa taille » change sa place dans le grand dessin commun
+      arbresEnPlus.push({ x: q.x, z: q.z, r: q.r, g: { rotation: { z: 0 }, scale: { set(e){ mm.copy(q.m).scale(ee.set(e, e, e)); bois.setMatrixAt(i, mm); bois.instanceMatrix.needsUpdate = true; } } } });
+    });
+    bois.castShadow = true; bois.frustumCulled = false; bois.name = "bois"; scene.add(bois);
   });
 }
 
@@ -1699,13 +1713,17 @@ const VITESSE_CAMION = 10, DISTANCE_CAMION = 8.5;     // mètres par seconde ; d
 const camion = { g: new THREE.Group(), roues: [], troncs: [], x: V[1].x+8.5, z: V[1].z, cap: Math.PI/2, etat: "suit", pause: 0 };
 {
   const g = camion.g, mCabine = mat(0x2a6fd6), mChassis = mat(0x3c4650), mPlateau = mat(0x8a6238);
-  bloc(2.3,0.4,7.6, mChassis, 0,0.95,0.4, g);                                   // le châssis
-  bloc(2.4,1.9,2.0, mCabine, 0,2.1,-2.5, g); bloc(2.2,0.8,0.1, mVitre, 0,2.45,-3.52, g);   // la cabine
-  bloc(2.5,0.2,5.2, mPlateau, 0,1.25,1.7, g);                                   // le plateau
-  bloc(2.5,1.9,0.15, mChassis, 0,2.2,-0.95, g);                                 // la grille derrière la cabine
-  for(const z of [-0.2, 1.7, 3.6]) for(const x of [-1.2, 1.2]) bloc(0.14,1.9,0.14, mChassis, x,2.2,z, g);   // les ranchers qui tiennent les troncs
-  for(const [x,z] of [[-1.15,-2.5],[1.15,-2.5],[-1.15,1.6],[1.15,1.6],[-1.15,3.0],[1.15,3.0]]){
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.45,20), mNoir); r.rotation.z = Math.PI/2; r.position.set(x,0.6,z); r.castShadow = true; g.add(r); camion.roues.push(r);
+  const neuf = poserMachine(g, "camion");            // le camion fait avec Blender ; sinon l'ancien, en blocs
+  if(neuf) camion.roues.push(...neuf.roues);
+  else {
+    bloc(2.3,0.4,7.6, mChassis, 0,0.95,0.4, g);                                   // le châssis
+    bloc(2.4,1.9,2.0, mCabine, 0,2.1,-2.5, g); bloc(2.2,0.8,0.1, mVitre, 0,2.45,-3.52, g);   // la cabine
+    bloc(2.5,0.2,5.2, mPlateau, 0,1.25,1.7, g);                                   // le plateau
+    bloc(2.5,1.9,0.15, mChassis, 0,2.2,-0.95, g);                                 // la grille derrière la cabine
+    for(const z of [-0.2, 1.7, 3.6]) for(const x of [-1.2, 1.2]) bloc(0.14,1.9,0.14, mChassis, x,2.2,z, g);   // les ranchers qui tiennent les troncs
+    for(const [x,z] of [[-1.15,-2.5],[1.15,-2.5],[-1.15,1.6],[1.15,1.6],[-1.15,3.0],[1.15,3.0]]){
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.45,20), mNoir); r.rotation.z = Math.PI/2; r.position.set(x,0.6,z); r.castShadow = true; g.add(r); camion.roues.push(r);
+    }
   }
   const gTronc = new THREE.CylinderGeometry(0.21,0.24,4.9,10), mCoupe = mat(0x9b6b3d);
   for(let n=0;n<PLACE_CAMION;n++){        // les troncs couchés sur le plateau, 5 par rangée
@@ -1925,7 +1943,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     bloc(0.2,3.2,0.2, mSombre, 0,1.6,0, p);
     for(const [z, t] of [[0.13, 0], [-0.13, Math.PI]]){ const a = new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5), m); a.position.set(0, 3.4, z); a.rotation.y = t; p.add(a); }
   };
-  const arbreVille = (x, z, n) => { poserDecor("arbre" + n, x, z, x); ronds.push({ x, z, r: 0.6 }); };
+  const arbreVille = (x, z, n) => { arbresEnPlus.push({ x, z, r: 0.6, g: poserDecor("arbre" + n, x, z, x) }); };
   // le parking du parc de Théo, le long de la route, avec sa petite rue : il ne bouge pas
   const PARKING = { x0: -203, x1: -159, z0: 62, z1: 114 };
   tracerParking(PARKING, [[64.5, 71], [85, 91.5], [91.5, 98], [105.5, 112]]);
@@ -2343,9 +2361,9 @@ function deciderChamp(o){
   poser();
 }
 function deciderForet(o){
-  if(o.bois >= PLACE_BUCHERON || (o.bois > 0 && !foret.some(a => a.age >= 1))){ o.etat = "vente"; trajet(o, [[SCIERIE.x-3, SCIERIE.z-1]], "vendreBois"); return; }
+  if(o.bois >= PLACE_BUCHERON || (o.bois > 0 && !foret.some((a, n) => n < NB_FORET && a.age >= 1))){ o.etat = "vente"; trajet(o, [[SCIERIE.x-3, SCIERIE.z-1]], "vendreBois"); return; }
   let mieux = null, dMin = Infinity;
-  for(const a of foret){ if(a.age < 1) continue; const d = Math.hypot(a.x-o.x, a.z-o.z); if(d < dMin){ dMin = d; mieux = a; } }
+  for(let n=0;n<NB_FORET;n++){ const a = foret[n]; if(a.age < 1) continue; const d = Math.hypot(a.x-o.x, a.z-o.z); if(d < dMin){ dMin = d; mieux = a; } }
   if(!mieux){ o.etat = "repos"; o.attente = 3; return; }
   const d = Math.max(0.01, dMin), recul = TRONC[mieux.sorte] + 3.2;
   o.etat = "coupe"; o.chemin = [{ x: mieux.x + (o.x-mieux.x)/d*recul, z: mieux.z + (o.z-mieux.z)/d*recul, fin: "couper", arbre: mieux }];
@@ -2629,7 +2647,7 @@ function avancer(dt){
   }
   for(const a of foret){
     if(a.age < 1) a.age = Math.min(1, a.age + dt/(S.reg.repousse*60));
-    const e = 0.12 + 0.88*a.age; a.g.scale.set(e,e,e);
+    const e = 0.12 + 0.88*a.age; if(a.e !== e){ a.e = e; a.g.scale.set(e,e,e); }
   }
   for(let i=0;i<S.cases.length;i++){
     const k = S.cases[i]; if(k.e!=="pousse") continue;
@@ -2743,7 +2761,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ avancer(dt); animer(dt); fumer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ avancer(dt); animer(dt); fumer(dt); animerParc(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3015,6 +3033,8 @@ function copier(o, autreMatiere){     // recopie un véhicule ou le fermier, san
   return c;
 }
 for(const k of CLES_OUTILS) OUTILS[k].attele.name = "outil:" + k;
+for(const q of arbresEnPlus) foret.push({ x: q.x, z: q.z, g: q.g, r: q.r, sorte: "plus", age: 1 });      // tous les arbres du jeu peuvent être coupés et repoussent
+foret.forEach((a, n) => { if(typeof S.arbres[n] === "number") a.age = S.arbres[n]; });     // les arbres coupés avant de quitter le jeu le sont toujours
 if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere" && !OUTILS[k].attele.userData.anim){ OUTILS[k].attele.scale.x = 2.3; OUTILS[k].pose.scale.x = 2.3; }      // sur la grande carte, les outils travaillent une bande de 6,5 m : on les élargit en attendant les nouveaux modèles
 OUTILS.remorque.attele.userData.balles.forEach((m, n) => { m.name = "balle:" + n; });
 tenueFermiere.name = "tenue";
@@ -3286,7 +3306,7 @@ $("rDessin").addEventListener("change", e => {
     c.getContext("2d").drawImage(im, (im.width-cote)/2, (im.height-cote)/2, cote, cote, 0, 0, 256, 256);
     URL.revokeObjectURL(url);
     try{ S.dessin = c.toDataURL("image/png"); }catch(err){ return; }
-    appliquerDessin(); sauver(); dire("Ton dessin est affiché sur le panneau devant la grange !");
+    appliquerDessin(); sauver(); dire("Ton image est affichée sur le panneau, au bord de la route !");
   };
   im.onerror = () => { URL.revokeObjectURL(url); dire("Impossible de lire cette image."); };
   im.src = url;
