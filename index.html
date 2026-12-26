@@ -204,7 +204,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-m", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-26-n", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -1461,19 +1461,20 @@ const BAIES = [ { k: "labour", x: -10.5 }, { k: "semis", x: -6.3 }, { k: "recolt
 
 // l'abatteuse, pour couper du bois
 const abatteuse = new THREE.Group(); scene.add(abatteuse);
-const grue = { pieces: null, phase: "", t: 0, cible: 0, vol: null, attente: 0 };      // la grue de l'abatteuse : elle prend le tronc coupé et l'envoie sur le camion
+function monterGrue(anim){        // la grue : on emboîte la tourelle, les deux bras et la tête, pour qu'ils bougent ensemble ; rend ses pièces, ou rien
+  const un = k => anim.noms[k] && anim.noms[k][0], T = un("tourelle"), B1 = un("bras1"), B2 = un("bras2"), H = un("tete");
+  if(!(T && B1 && B2 && H)) return null;
+  H.position.sub(B2.position); B2.position.sub(B1.position); B1.position.sub(T.position); T.add(B1); B1.add(B2); B2.add(H);
+  const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 4.4, 10), mat(0x8a5a33)); tronc.rotation.x = Math.PI/2; tronc.position.set(0, -0.72, -1.9); tronc.castShadow = true; tronc.visible = false; H.add(tronc);
+  return { T, B1, B2, H, tronc };
+}
+const grue = { pieces: null, phase: "", t: 0, cible: 0, vol: null, attente: 0, engin: abatteuse, cam: null, maj: () => majCamion() };      // la grue de l'abatteuse : elle prend le tronc coupé et l'envoie sur le camion
 const mJaune = mat(0xf2b705), rouesA = [];
 const mCabineVitree = new THREE.MeshLambertMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.35 });     // on voit le fermier à travers
 bloc(1.5,1.65,1.4, mCabineVitree, 0,2.62,0.9, abatteuse).castShadow = false;
 { const neuve = poserMachine(abatteuse, "abatteuse");            // l'abatteuse faite avec Blender ; sinon l'ancienne, en blocs
   if(neuve){ rouesA.push(...neuve.roues);
-    // la grue : on emboîte la tourelle, les deux bras et la tête, pour qu'ils bougent ensemble
-    const un = k => neuve.noms[k] && neuve.noms[k][0], T = un("tourelle"), B1 = un("bras1"), B2 = un("bras2"), H = un("tete");
-    if(T && B1 && B2 && H){
-      H.position.sub(B2.position); B2.position.sub(B1.position); B1.position.sub(T.position); T.add(B1); B1.add(B2); B2.add(H);
-      const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 4.4, 10), mat(0x8a5a33)); tronc.rotation.x = Math.PI/2; tronc.position.set(0, -0.72, -1.9); tronc.castShadow = true; tronc.visible = false; H.add(tronc);
-      grue.pieces = { T, B1, B2, H, tronc };
-    }
+    grue.pieces = monterGrue(neuve);
   }
   else {
     bloc(1.7,1.0,3.6, mJaune, 0,1.3,0.2, abatteuse);
@@ -1808,7 +1809,8 @@ if(CARTE){
 // Il suit l'abatteuse tout seul. Chaque arbre coupé pose un tronc sur son plateau ; plein, il part vendre à la scierie.
 const VITESSE_CAMION = 10, DISTANCE_CAMION = 8.5;     // mètres par seconde ; distance à laquelle il reste derrière l'abatteuse
 const camion = { g: new THREE.Group(), roues: [], troncs: [], x: V[1].x+8.5, z: V[1].z, cap: Math.PI/2, etat: "suit", pause: 0 };
-{
+grue.cam = camion;
+function batirCamion(camion){        // fabrique un camion de bois : celui du joueur, et celui du bûcheron engagé
   const g = camion.g, mCabine = mat(0x2a6fd6), mChassis = mat(0x3c4650), mPlateau = mat(0x8a6238);
   const neuf = poserMachine(g, "camion");            // le camion fait avec Blender ; sinon l'ancien, en blocs
   if(neuf) camion.roues.push(...neuf.roues);
@@ -1829,40 +1831,46 @@ const camion = { g: new THREE.Group(), roues: [], troncs: [], x: V[1].x+8.5, z: 
   }
   g.position.set(camion.x, relief(camion.x, camion.z), camion.z); g.rotation.y = camion.cap; scene.add(g);
 }
-function majCamion(){ camion.troncs.forEach((t, n) => { t.visible = n < S.camion - grue.attente; }); }      // le tronc que la grue tient encore n'est pas sur le plateau
-function roulerCamion(vx, vz, garde, dt){     // avance vers un point et s'arrête à « garde » mètres ; renvoie true une fois arrivé
-  const dx = vx-camion.x, dz = vz-camion.z, d = Math.hypot(dx, dz);
+batirCamion(camion);
+function majTroncs(c, n){ c.troncs.forEach((t, k) => { t.visible = k < n; }); }
+function majCamion(){ majTroncs(camion, S.camion - grue.attente); }      // le tronc que la grue tient encore n'est pas sur le plateau
+function roulerCamion(c, vx, vz, garde, dt){     // avance vers un point et s'arrête à « garde » mètres ; renvoie true une fois arrivé
+  const dx = vx-c.x, dz = vz-c.z, d = Math.hypot(dx, dz);
   if(d <= garde + 0.05) return true;
   const pas = Math.min(VITESSE_CAMION*dt, d-garde);
-  camion.x += dx/d*pas; camion.z += dz/d*pas;
-  let ecart = Math.atan2(-dx, -dz) - camion.cap; ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart)); camion.cap += ecart*Math.min(1, dt*5);
-  for(const r of camion.roues) r.rotation.x -= pas/0.6;
+  c.x += dx/d*pas; c.z += dz/d*pas;
+  let ecart = Math.atan2(-dx, -dz) - c.cap; ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart)); c.cap += ecart*Math.min(1, dt*5);
+  for(const r of c.roues) r.rotation.x -= pas/0.6;
   return false;
 }
-function conduireCamion(dt){
-  if(camion.etat === "suit" && S.camion >= PLACE_CAMION) camion.etat = "livre";   // plein (par exemple à la reprise d'une partie) : il va vendre
-  if(camion.pause > 0) camion.pause -= dt;
-  else if(camion.etat === "livre"){          // plein : il va vendre à la scierie
-    if(roulerCamion(SCIERIE.x+2, SCIERIE.z, 0.5, dt)){
-      const gain = S.camion*PRIX_BOIS; S.argent += gain; S.camion = 0; majCamion(); majHud(); sauver();
-      dire("🚚 Le camion a vendu pour " + gain + " 💰 de bois. Il revient !"); camion.etat = "suit"; camion.pause = 1.5;
+// Un camion suit son abatteuse (ex, ez), reçoit les troncs que la grue lui donne, et part vendre quand il est plein.
+// lot : les troncs sur l'abatteuse (bois) et sur le plateau (camion) ; Gr : la grue ; ouvrier : c'est le camion du bûcheron engagé
+function conduireUnCamion(c, lot, Gr, ex, ez, ouvrier, dt){
+  if(c.etat === "suit" && lot.camion >= PLACE_CAMION && !Gr.phase) c.etat = "livre";   // plein (par exemple à la reprise d'une partie) : il va vendre
+  if(c.pause > 0) c.pause -= dt;
+  else if(c.etat === "livre"){          // plein : il va vendre à la scierie
+    if(roulerCamion(c, SCIERIE.x+2, SCIERIE.z, 0.5, dt)){
+      const gain = lot.camion*PRIX_BOIS; S.argent += gain; lot.camion = 0; Gr.maj(); majHud(); sauver();
+      dire(ouvrier ? "🪓 Le camion du bûcheron a vendu pour " + gain + " 💰 de bois." : "🚚 Le camion a vendu pour " + gain + " 💰 de bois. Il revient !"); c.etat = "suit"; c.pause = 1.5;
     }
   }
-  else if(roulerCamion(V[1].x, V[1].z, DISTANCE_CAMION, dt)){
+  else if(roulerCamion(c, ex, ez, DISTANCE_CAMION, dt)){
     // il a rejoint l'abatteuse : la grue vide les troncs sur le plateau, un par un ; plein, il part quand la grue a fini
-    if(S.bois > 0 && S.camion < PLACE_CAMION){
-      if(grue.pieces){
-        if(!grue.phase){ S.bois--; S.camion++; grue.versCamion = true; grue.attente = 1; grueSouleve(); majHud(); dire("🚚 La grue charge le camion… encore " + S.bois + " tronc" + (S.bois>1 ? "s" : "") + " sur l'abatteuse."); }
+    if(lot.bois > 0 && lot.camion < PLACE_CAMION){
+      if(Gr.pieces){
+        if(!Gr.phase){ lot.bois--; lot.camion++; Gr.versCamion = true; Gr.attente = 1; grueSouleve(Gr); majHud(); if(!ouvrier) dire("🚚 La grue charge le camion… encore " + lot.bois + " tronc" + (lot.bois>1 ? "s" : "") + " sur l'abatteuse."); }
       } else {
-        const n = Math.min(S.bois, PLACE_CAMION - S.camion);
-        S.bois -= n; S.camion += n; majCamion(); majHud();
-        dire("🚚 L'abatteuse a vidé " + n + " tronc" + (n>1 ? "s" : "") + " sur le camion.");
+        const n = Math.min(lot.bois, PLACE_CAMION - lot.camion);
+        lot.bois -= n; lot.camion += n; Gr.maj(); majHud();
+        if(!ouvrier) dire("🚚 L'abatteuse a vidé " + n + " tronc" + (n>1 ? "s" : "") + " sur le camion.");
       }
     }
-    if(S.camion >= PLACE_CAMION && !grue.phase){ camion.etat = "livre"; camion.pause = 1.2; dire("🚚 Camion plein ! Il part tout seul à la scierie."); }
+    if(lot.camion >= PLACE_CAMION && !Gr.phase){ c.etat = "livre"; c.pause = 1.2; if(!ouvrier) dire("🚚 Camion plein ! Il part tout seul à la scierie."); }
   }
-  camion.g.position.set(camion.x, relief(camion.x, camion.z), camion.z); camion.g.rotation.y = camion.cap;
+  c.g.position.set(c.x, relief(c.x, c.z), c.z); c.g.rotation.y = c.cap;
 }
+const lotJoueur = { get bois(){ return S.bois; }, set bois(v){ S.bois = v; }, get camion(){ return S.camion; }, set camion(v){ S.camion = v; } };
+function conduireCamion(dt){ conduireUnCamion(camion, lotJoueur, grue, V[1].x, V[1].z, false, dt); }
 majCamion(); phares(camion.g, -1, 3.6);
 
 /* ================= dormir à la maison ================= */
@@ -2547,7 +2555,13 @@ function nouvelOuvrier(poste){
     for(const k of ["labour", "semis", "recolte"]){ const t = new THREE.Group(); t.position.set(0, 0, MODELE ? 2.3 : 1.75); OUTILS[k].fabrique(t); t.visible = false; g.add(t); o.outils[k] = t; }
     phares(g, -1, 2.1);
     const d = VERS_SILO[poste.f][0]; o.x = d[0]; o.z = d[1];
-  } else {     // le bûcheron et son abatteuse orange
+  } else if((o.anim = poserMachine(g, "abatteuse")) && (o.piecesGrue = monterGrue(o.anim))){     // le bûcheron : la même abatteuse que toi, avec sa grue, et son propre camion qui le suit
+    roues.push(...o.anim.roues); bloc(1.5,1.65,1.4, mCabineVitree, 0,2.62,0.9, g).castShadow = false; bonhomme(g, 0, 2.15, 0.95);
+    phares(g, -1, 3.3); o.x = 26; o.z = 12;
+    o.lot = { bois: 0, camion: 0 };
+    o.cam = { g: new THREE.Group(), roues: [], troncs: [], x: o.x + 9, z: o.z, cap: Math.PI/2, etat: "suit", pause: 0 }; batirCamion(o.cam); phares(o.cam.g, -1, 3.6);
+    o.grue = { pieces: o.piecesGrue, phase: "", t: 0, cible: 0, vol: null, attente: 0, engin: g, cam: o.cam, maj: () => majTroncs(o.cam, o.lot.camion - o.grue.attente) };
+  } else {     // sans le modèle : le bûcheron et son abatteuse orange, comme avant
     const mOrange = mat(0xe8731c);
     bloc(1.7,1.0,3.6, mOrange, 0,1.3,0.2, g); bloc(1.5,1.3,1.4, mVitre, 0,2.4,0.9, g); bloc(1.8,0.14,1.7, mOrange, 0,3.1,0.9, g);
     bloc(0.35,0.35,3.4, mNoir, 0,2.6,-1.6, g).rotation.x = 0.45; bloc(1.3,1.5,0.5, mat(0xc0392b), 0,1.3,-3.1, g);
@@ -2561,7 +2575,10 @@ function nouvelOuvrier(poste){
 const clePoste = p => p.type === "champ" ? "champ" + p.f : "foret";
 function majEquipe(){        // engage ou renvoie pour que l'équipe corresponde à ce qui est noté dans la sauvegarde
   const voulus = []; S.ouvriers.champs.forEach((oui, f) => { if(oui && S.champs[f]) voulus.push({ type: "champ", f }); }); if(S.ouvriers.foret) voulus.push({ type: "foret" });
-  for(let n=equipe.length-1; n>=0; n--) if(!voulus.some(p => clePoste(p) === clePoste(equipe[n].poste))){ scene.remove(equipe[n].g); equipe.splice(n, 1); }
+  for(let n=equipe.length-1; n>=0; n--) if(!voulus.some(p => clePoste(p) === clePoste(equipe[n].poste))){
+    const o = equipe[n]; scene.remove(o.g);
+    if(o.cam){ scene.remove(o.cam.g); if(o.grue.vol) scene.remove(o.grue.vol); if(o.scie) o.scie.g.rotation.z = 0; if(!invite) S.argent += (o.lot.bois + o.lot.camion)*PRIX_BOIS; }      // le bûcheron s'en va : son camion aussi, et le bois déjà coupé est payé
+    equipe.splice(n, 1); }
   for(const p of voulus) if(!equipe.some(o => clePoste(o.poste) === clePoste(p))) equipe.push(nouvelOuvrier(p));
 }
 function matin(){            // au lever du soleil, on paie chaque ouvrier
@@ -2598,7 +2615,24 @@ function deciderChamp(o){
   });
   poser();
 }
+function finirCoupe(o){          // le bûcheron a fini de scier : l'arbre tombe, le tronc va sur son camion s'il est à portée, sinon sur l'abatteuse
+  const a = o.scie; o.scie = null; a.g.rotation.z = 0; if(a.age < 1) return;
+  a.age = 0;
+  const c = o.cam, pret = c.etat === "suit" && o.lot.camion < PLACE_CAMION && Math.hypot(c.x-o.x, c.z-o.z) < 13;
+  if(pret) o.lot.camion++; else o.lot.bois++;
+  o.grue.phase = "chute"; o.grue.t = 0; o.grue.versCamion = pret; o.grue.attente = pret ? 1 : 0;
+}
 function deciderForet(o){
+  if(o.grue){
+    if(o.grue.phase){ o.attente = 0.2; return; }                              // la grue range encore le tronc d'avant
+    if(o.lot.bois >= PLACE_BOIS){ o.etat = "repos"; o.attente = 0.5; return; }     // abatteuse pleine : il attend son camion
+    let mieux = null, dMin = Infinity;
+    for(let n=0;n<NB_FORET;n++){ const a = foret[n]; if(a.age < 1) continue; const d = Math.hypot(a.x-o.x, a.z-o.z); if(d < dMin){ dMin = d; mieux = a; } }
+    if(!mieux){ o.etat = "repos"; o.attente = 3; return; }
+    const d = Math.max(0.01, dMin), recul = TRONC[mieux.sorte] + 3.2;
+    o.etat = "coupe"; o.chemin = [{ x: mieux.x + (o.x-mieux.x)/d*recul, z: mieux.z + (o.z-mieux.z)/d*recul, fin: "couper", arbre: mieux }];
+    return;
+  }
   if(o.bois >= PLACE_BUCHERON || (o.bois > 0 && !foret.some((a, n) => n < NB_FORET && a.age >= 1))){ o.etat = "vente"; trajet(o, [[SCIERIE.x-3, SCIERIE.z-1]], "vendreBois"); return; }
   let mieux = null, dMin = Infinity;
   for(let n=0;n<NB_FORET;n++){ const a = foret[n]; if(a.age < 1) continue; const d = Math.hypot(a.x-o.x, a.z-o.z); if(d < dMin){ dMin = d; mieux = a; } }
@@ -2609,7 +2643,11 @@ function deciderForet(o){
 function arrivee(o, p){
   if(p.fin === "vendre"){ S.argent += o.valeur; dire("👷 L'ouvrier du champ n°" + (o.poste.f+1) + " a vendu pour " + o.valeur + " 💰"); o.valeur = 0; majHud(); sauver(); }
   else if(p.fin === "vendreBois"){ const gain = o.bois*PRIX_BOIS; S.argent += gain; dire("🪓 Le bûcheron a vendu pour " + gain + " 💰 de bois"); o.bois = 0; majHud(); sauver(); }
-  else if(p.fin === "couper"){ if(p.arbre.age >= 1){ p.arbre.age = 0; o.bois++; o.attente = TEMPS_COUPE; } }
+  else if(p.fin === "couper"){
+    if(p.arbre.age < 1) return;
+    if(o.grue){ o.scie = p.arbre; o.attente = Math.max(0.1, S.reg.coupe); }        // il scie aussi longtemps que toi (réglage de l'atelier)
+    else { p.arbre.age = 0; o.bois++; o.attente = TEMPS_COUPE; }
+  }
   else if(p.idx !== undefined){
     const k = S.cases[p.idx];
     if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
@@ -2628,10 +2666,13 @@ function travaillerEquipe(dt){
       // la nuit, il rentre au bord de son champ (ou de la forêt) et attend le matin ; il finit quand même une vente commencée
       if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? VERS_SILO[o.poste.f][0] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
       if(!nuit) o.rentre = false;
-      if(o.attente > 0) o.attente -= dt;
+      if(o.attente > 0){
+        o.attente -= dt;
+        if(o.scie){ if(o.scie.age < 1){ o.scie.g.rotation.z = 0; o.scie = null; } else if(o.attente <= 0) finirCoupe(o); else o.scie.g.rotation.z = Math.sin(o.attente*45)*0.05; }
+      }
       else if(!o.chemin.length){ if(nuit) o.etat = "repos"; else if(o.poste.type === "champ") deciderChamp(o); else deciderForet(o); }
       else {
-        const p = o.chemin[0], dx = p.x-o.x, dz = p.z-o.z, d = Math.hypot(dx, dz), pas = VITESSE_OUVRIER*dt;
+        const p = o.chemin[0], dx = p.x-o.x, dz = p.z-o.z, d = Math.hypot(dx, dz), pas = (o.grue ? VITESSE_ABATTEUSE*S.reg.vitesse : VITESSE_OUVRIER)*dt;      // l'abatteuse du bûcheron roule comme la tienne
         if(d <= pas){ o.x = p.x; o.z = p.z; o.chemin.shift(); arrivee(o, p); }
         else {
           o.x += dx/d*pas; o.z += dz/d*pas;
@@ -2641,6 +2682,7 @@ function travaillerEquipe(dt){
         }
       }
     }
+    if(o.cam) conduireUnCamion(o.cam, o.lot, o.grue, o.x, o.z, true, dt);
     for(const k in o.outils) o.outils[k].visible = k === (o.etat === "vente" || o.etat === "repos" ? "recolte" : o.etat);
     o.g.position.set(o.x, relief(o.x, o.z), o.z); o.g.rotation.y = o.cap;
   }
@@ -2754,19 +2796,19 @@ function couper(){
   }
 }
 const qChute = new THREE.Quaternion(), vGrue = new THREE.Vector3();
-function grueSouleve(){          // la grue prend un tronc et choisit où le porter
+function grueSouleve(grue){          // la grue prend un tronc et choisit où le porter
   const G = grue.pieces; grue.phase = "leve"; grue.t = 0; G.tronc.visible = true;
-  if(grue.versCamion){ abatteuse.updateMatrixWorld(); vGrue.set(camion.x, 0, camion.z); abatteuse.worldToLocal(vGrue); grue.cible = Math.atan2(-vGrue.x, -(vGrue.z + 0.8)); }
+  if(grue.versCamion){ grue.engin.updateMatrixWorld(); vGrue.set(grue.cam.x, 0, grue.cam.z); grue.engin.worldToLocal(vGrue); grue.cible = Math.atan2(-vGrue.x, -(vGrue.z + 0.8)); }
   else grue.cible = 2.5;                                   // pas de camion à portée : le tronc va sur le dos de l'abatteuse
 }
 // La grue de l'abatteuse, après la coupe : elle attend que l'arbre tombe, soulève le tronc, pivote vers le camion, le lâche, puis revient.
-function animerGrue(dt){
+function animerGrue(grue, dt){
   const G = grue.pieces; if(!G || !grue.phase) return;
   grue.t += dt;
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const poser = (lacet, leve) => { G.T.rotation.y = lacet; G.B1.rotation.x = 0.55*leve; G.B2.rotation.x = 0.5*leve; G.H.rotation.x = -1.05*leve; };
   if(grue.phase === "chute"){                              // l'arbre bascule ; la tête tient le pied du tronc
-    if(grue.t >= 0.9) grueSouleve();
+    if(grue.t >= 0.9) grueSouleve(grue);
   } else if(grue.phase === "leve"){                        // elle soulève le tronc et pivote
     const k = doux(grue.t/1.1); poser(grue.cible*k, Math.sin(Math.min(1, grue.t/0.5)*Math.PI/2));
     if(grue.t >= 1.1){                                     // elle le lâche : il part vers le plateau du camion
@@ -2777,11 +2819,11 @@ function animerGrue(dt){
     }
   } else if(grue.phase === "vol"){
     const k = Math.min(1, grue.t/0.5), v = grue.vol;
-    if(grue.versCamion) vGrue.set(camion.x + Math.sin(camion.cap)*1.7, relief(camion.x, camion.z) + 1.9, camion.z + Math.cos(camion.cap)*1.7);
-    else { abatteuse.updateMatrixWorld(); vGrue.set(0, 2.6, 2.3); abatteuse.localToWorld(vGrue); }
+    if(grue.versCamion) vGrue.set(grue.cam.x + Math.sin(grue.cam.cap)*1.7, relief(grue.cam.x, grue.cam.z) + 1.9, grue.cam.z + Math.cos(grue.cam.cap)*1.7);
+    else { grue.engin.updateMatrixWorld(); vGrue.set(0, 2.6, 2.3); grue.engin.localToWorld(vGrue); }
     v.position.lerpVectors(grue.depart, vGrue, k); v.position.y += Math.sin(k*Math.PI)*1.2; v.scale.setScalar(1 - 0.75*k);
     poser(grue.cible, 1);
-    if(k >= 1){ scene.remove(v); grue.vol = null; grue.attente = 0; majCamion(); grue.phase = "retour"; grue.t = 0; }
+    if(k >= 1){ scene.remove(v); grue.vol = null; grue.attente = 0; grue.maj(); grue.phase = "retour"; grue.t = 0; }
   } else {                                                 // elle revient à sa place, prête pour l'arbre suivant
     const k = 1 - doux(grue.t/0.7); poser(grue.cible*k, k);
     if(grue.t >= 0.7){ poser(0, 0); grue.phase = ""; }
@@ -2964,7 +3006,8 @@ function avancer(dt){
     const ax = -Math.sin(tr.cap)*1.8, az = -Math.cos(tr.cap)*1.8;
     tr.g.rotation.order = "YXZ"; tr.g.rotation.x = Math.atan2(relief(tr.x+ax, tr.z+az) - relief(tr.x-ax, tr.z-az), 3.6);
   }
-  animerGrue(dt); animerPresse(dt);
+  animerGrue(grue, dt); for(const o of equipe) if(o.grue) animerGrue(o.grue, dt);
+  animerPresse(dt);
   for(const a of foret){
     if(a.age < 1) a.age = Math.min(1, a.age + dt/(S.reg.repousse*60));
     if(a.chute !== undefined){                          // il est en train de tomber : il bascule de plus en plus vite, puis il ne reste qu'une jeune pousse
@@ -2976,7 +3019,8 @@ function avancer(dt){
     const e = 0.12 + 0.88*a.age;
     if(a.e !== e){
       if(a.e === 1 && e < 0.2 && dt > 0 && a.g.isObject3D){   // un arbre adulte vient d'être coupé (par toi, un ouvrier ou un autre joueur) : il tombe du côté opposé à l'abatteuse
-        let dx = a.x - V[1].x, dz = a.z - V[1].z; const d = Math.hypot(dx, dz);
+        let src = V[1]; for(const o of equipe) if(o.grue && Math.hypot(a.x-o.x, a.z-o.z) < Math.hypot(a.x-src.x, a.z-src.z)) src = o;
+        let dx = a.x - src.x, dz = a.z - src.z; const d = Math.hypot(dx, dz);
         if(d > 0.1 && d < 10){ dx /= d; dz /= d; } else { const t = a.x*12.9898 + a.z*78.233; dx = Math.cos(t); dz = Math.sin(t); }
         a.chute = 0; a.axe = new THREE.Vector3(dz, 0, -dx); a.q0 = a.g.quaternion.clone(); a.e = -1; continue;
       }
