@@ -33,6 +33,9 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #bDerriere{position:fixed;top:366px;left:8px;width:46px;height:40px;padding:0;font-size:20px;touch-action:none}
 #gps{position:fixed;top:124px;left:0;right:0;text-align:center;font-size:15px;font-weight:700;pointer-events:none}
 #gps[hidden]{display:none}
+#ici{position:fixed;top:152px;left:0;right:0;text-align:center;font-size:14px;font-weight:700;pointer-events:none}
+#ici[hidden]{display:none}
+#ici span{background:#fff8e1e6;border-radius:10px;padding:3px 10px;display:inline-block}
 #gps span{background:#ffe1f0e6;border-radius:10px;padding:3px 10px;display:inline-block}
 #essence{position:fixed;top:164px;left:8px;width:118px;height:18px;border-radius:9px;background:#fffaf0d9;border:2px solid #fffaf0;overflow:hidden;pointer-events:none}
 #essenceBarre{position:absolute;left:0;top:0;bottom:0;width:100%;background:#3a8fe0;transition:width .2s}
@@ -51,6 +54,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 <button id="bVue" title="Vue depuis la cabine (touche V)">👁️</button>
 <button id="bDerriere" title="Regarder derrière (garde le doigt dessus, ou touche C)">↩️</button>
 <div id="gps" hidden><span id="gpsT"></span></div>
+<div id="ici" hidden><span id="iciT"></span></div>
 <div id="essence" title="Essence du véhicule"><span id="essenceBarre"></span><b id="essenceTexte"></b></div>
 <div id="msg"><span id="msgT">Pousse la manette vers le haut pour avancer !</span></div>
 
@@ -210,6 +214,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="range" id="rVitesse" min="3" max="20" step="1">
   <label class="reg" for="rOuvriers">Vitesse des ouvriers : <span id="vOuvriers"></span></label>
   <input type="range" id="rOuvriers" min="30" max="150" step="1">
+  <label class="reg"><input type="checkbox" id="rVenteAuto"> Le silo vend tout de suite (sinon il garde la récolte)</label>
   <label class="reg" for="rPousse">Vitesse de pousse : <span id="vPousse"></span></label>
   <input type="range" id="rPousse" min="0" max="9" step="1">
   <label class="reg" for="rCoupe">Temps pour couper un arbre : <span id="vCoupe"></span></label>
@@ -246,7 +251,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-a", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-b", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -265,6 +270,7 @@ const REGLAGES_DEPART = {
   nom: "La ferme de Théo",
   couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
+  venteAuto: false,     // true = le silo vend tout de suite ce qu'on y vide ; false = il le garde, on vend quand on veut
   ouvriers: 0.67,       // vitesse des ouvriers des champs et du foin : 1 = 7 mètres par seconde
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite ; 0.05 = 20 fois moins vite
   coupe: 1,             // secondes que met l'abatteuse pour couper un arbre
@@ -365,6 +371,7 @@ function etatNeuf(){
     panier: { o: 0, t: 0 },      // les œufs et les truffes ramassés, pas encore vendus
     bat: { enclos: 0, outils: 0, poulailler: 0, porcherie: 0 }, poules: 0, oeufs: 0, cochons: 0, truffes: 0,      // les bâtiments achetés ou agrandis, et leurs animaux
     cargo: { ble: 0, mais: 0, tournesol: 0, citrouille: 0, herbe: 0 }, offre: null, quete: null,      // ce que porte la remorque, sorte par sorte ; la demande d'un personnage, et la quête acceptée
+    silo: { ble: 0, mais: 0, tournesol: 0, citrouille: 0, herbe: 0, autre: 0 }, grainesOuvriers: {},      // ce qui attend au silo (« autre » : en pièces), et la graine que sème l'ouvrier de chaque champ
     chienReste: false,      // le chien garde la ferme, couché devant sa niche
     mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -46, z: 30, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
@@ -390,7 +397,7 @@ function charger(){
       if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
       if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur.toLowerCase()==="#d6322b" ? REGLAGES_DEPART.couleur : d.reg.couleur;
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
-      s.reg.ouvriers = num(d.reg.ouvriers,0.3,1.5,s.reg.ouvriers);
+      s.reg.ouvriers = num(d.reg.ouvriers,0.3,1.5,s.reg.ouvriers); if(typeof d.reg.venteAuto === "boolean") s.reg.venteAuto = d.reg.venteAuto;
       s.reg.pousse = num(d.reg.pousse,0.05,5,s.reg.pousse);
       s.reg.coupe = num(d.reg.coupe,0,5,s.reg.coupe); s.reg.repousse = Math.round(num(d.reg.repousse,1,60,s.reg.repousse));
       s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
@@ -423,6 +430,8 @@ function charger(){
     if(d.cmd && typeof d.cmd === "object" && typeof d.cmd.t === "string" && d.cmd.t.length < 12) s.cmd = { t: d.cmd.t, n: Math.floor(num(d.cmd.n,1,10000,1)), f: Math.floor(num(d.cmd.f,0,10000,0)), prime: Math.floor(num(d.cmd.prime,0,100000,0)) };
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
     if(typeof d.chienReste === "boolean") s.chienReste = d.chienReste;
+    if(d.silo && typeof d.silo === "object"){ for(const k of Object.keys(CULTURES)) s.silo[k] = Math.floor(num(d.silo[k],0,1e6,0)); s.silo.autre = Math.floor(num(d.silo.autre,0,1e9,0)); }
+    if(d.grainesOuvriers && typeof d.grainesOuvriers === "object") CHAMPS.forEach((c, n) => { const k = d.grainesOuvriers[n]; if(typeof k === "string" && Object.prototype.hasOwnProperty.call(CULTURES, k) && !CULTURES[k].foin) s.grainesOuvriers[n] = k; });
     if(d.cargo && typeof d.cargo === "object") for(const k of Object.keys(CULTURES)) s.cargo[k] = Math.floor(num(d.cargo[k],0,9999,0));
     for(const cle of ["offre", "quete"]){ const q = d[cle];           // une demande ou une quête : tout est revérifié
       if(q && typeof q === "object" && (Object.prototype.hasOwnProperty.call(CULTURES, q.t) || q.t === "oeufs" || q.t === "truffes"))
@@ -2827,6 +2836,41 @@ function visiterMarche(){          // à pied dans le rond orange de la place : 
   dire("🧺 Panier vendu au marché ! +" + gain + " 💰" + (jourDeMarche() ? " (jour de marché : le double)" : " (moitié plus qu'à la ferme)"));
 }
 
+/* ================= le silo garde la récolte : on vend quand on veut, au cours du jour ================= */
+function graineOuvrier(f){ const k = S.grainesOuvriers[f]; return k && S.cultures.includes(k) && !CULTURES[k].foin ? k : CULTURES[S.graine].foin ? "ble" : S.graine; }
+function stockerAuSilo(){           // vide la remorque ou la moissonneuse dans le silo, sorte par sorte
+  let connu = 0; const n = S.charge;
+  for(const k in S.cargo){ S.silo[k] += S.cargo[k]; connu += S.cargo[k]*CULTURES[k].vente*GROS; }
+  S.silo.autre += Math.max(0, Math.round(S.valeur - connu)); S.charge = 0; S.valeur = 0; viderCargo();
+  dire("🏭 " + n + " récoltes mises au silo (cours du jour : " + pourcent("silo") + "). Descends et va à pied au silo pour vendre quand tu veux.");
+}
+function vendreSilo(k){             // k = une culture, "autre", ou "" pour tout
+  let gain = 0, n = 0;
+  for(const c of Object.keys(CULTURES)) if(!k || k === c){ gain += S.silo[c]*CULTURES[c].vente*GROS; n += S.silo[c]; S.silo[c] = 0; }
+  if(!k || k === "autre"){ gain += S.silo.autre; S.silo.autre = 0; }
+  gain = Math.round(gain*cours("silo")); if(!(gain > 0)) return;
+  S.argent += gain; compter("vendus", n); dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")");
+}
+let siloVu = false;
+function visiterSilo(){             // à pied tout près d'un silo : son rayon s'ouvre
+  if(actif !== 2 || tour){ return; }
+  const pres = presSilo(4.2);
+  if(!presSilo(7)){ siloVu = false; return; }
+  if(!pres || siloVu) return;
+  siloVu = true; tr.v = 0; for(const k in touches) touches[k] = false; remplirMagasin("silo"); ouvrir("magasin");
+}
+let iciTic = 0;
+function direCulture(dt){           // ce qui pousse là où l'on est, écrit en haut de l'écran
+  iciTic -= dt; if(iciTic > 0) return; iciTic = 0.35;
+  const n = caseEn(tr.x, tr.z), e = $("ici");
+  if(n < 0){ if(!e.hidden) e.hidden = true; return; }
+  const k = S.cases[n], f = caseChamp[n]; let t;
+  if(k.e === "pousse" && CULTURES[k.c]){ const c = CULTURES[k.c], mur = k.t >= c.temps; t = c.dessin + " " + c.nom + (mur ? " — mûr ✅" : " — pousse " + Math.floor(k.t/c.temps*100) + " %"); }
+  else t = k.e === "labour" ? "🟫 labouré, prêt à semer" : k.e === "paille" ? "🟡 paille à presser" : k.e === "foin" ? "🟢 foin fauché, à presser" : "🌿 herbe, à labourer";
+  t = "Champ n°" + (f+1) + (S.champs[f] ? "" : " (pas à toi)") + " : " + t;
+  if($("iciT").textContent !== t) $("iciT").textContent = t; if(e.hidden) e.hidden = false;
+}
+
 /* ================= les quêtes : un personnage, quelque part, demande une livraison avant une date ================= */
 function viderCargo(){ for(const k in S.cargo) S.cargo[k] = 0; }
 let lieuxQ = null, postesQ = null;
@@ -3247,7 +3291,7 @@ function deciderChamp(o){
   for(const n of liste){ const k = S.cases[n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
   let action = null;
   if(murs_ > 0 && pousse === 0) action = "recolte";
-  else if(laboure > 0 && (S.argent >= CULTURES[S.graine].graine*GROS || S.sacs[CULTURES[S.graine].foin ? "ble" : S.graine] > 0)) action = "semis";
+  else if(laboure > 0 && (S.argent >= CULTURES[graineOuvrier(f)].graine*GROS || S.sacs[graineOuvrier(f)] > 0)) action = "semis";
   else if(herbe > 0) action = "labour";
   if(!action){ o.etat = "repos"; o.attente = 2; return; }
   o.etat = action; o.chemin = [];
@@ -3297,7 +3341,9 @@ function deciderForet(o){
   o.etat = "coupe"; o.chemin = [{ x: mieux.x + (o.x-mieux.x)/d*recul, z: mieux.z + (o.z-mieux.z)/d*recul, fin: "couper", arbre: mieux }];
 }
 function arrivee(o, p){
-  if(p.fin === "vendre"){ o.valeur = Math.round(o.valeur*cours("silo")); S.argent += o.valeur; dire("👷 L'ouvrier du champ n°" + (o.poste.f+1) + " a vendu pour " + o.valeur + " 💰"); o.valeur = 0; majHud(); sauver(); }
+  if(p.fin === "vendre" && !S.reg.venteAuto){ let connu = 0; for(const k in (o.rec || {})){ S.silo[k] += o.rec[k]; connu += o.rec[k]*CULTURES[k].vente*GROS; } S.silo.autre += Math.max(0, o.valeur - connu);
+    dire("👷 L'ouvrier du champ n°" + (o.poste.f+1) + " a mis sa récolte au silo."); o.valeur = 0; o.rec = {}; majHud(); sauver(); }
+  else if(p.fin === "vendre"){ o.rec = {}; o.valeur = Math.round(o.valeur*cours("silo")); S.argent += o.valeur; dire("👷 L'ouvrier du champ n°" + (o.poste.f+1) + " a vendu pour " + o.valeur + " 💰"); o.valeur = 0; majHud(); sauver(); }
   else if(p.fin === "vendreBois"){ const gain = o.bois*PRIX_BOIS; S.argent += gain; dire("🪓 Le bûcheron a vendu pour " + gain + " 💰 de bois"); o.bois = 0; majHud(); sauver(); }
   else if(p.fin === "couper"){
     if(p.arbre.age < 1) return;
@@ -3318,12 +3364,12 @@ function arrivee(o, p){
     const k = S.cases[p.idx];
     if(p.fin === "labour" && (k.e==="herbe" || k.e==="paille")){ k.e = "labour"; majCase(p.idx); }
     else if(p.fin === "semis" && k.e==="labour"){
-      const cle = CULTURES[S.graine].foin ? "ble" : S.graine, c = CULTURES[cle];        // l'ouvrier ne sème pas d'herbe à foin : il sème du blé à la place
+      const cle = graineOuvrier(o.poste.f), c = CULTURES[cle];        // l'ouvrier ne sème pas d'herbe à foin : il sème du blé à la place
       if(S.sacs[cle] > 0){ S.sacs[cle]--; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majReserve(); majHud(); }       // il se sert à la réserve ; vide, il achète la dose au prix du marchand
       else if(S.argent >= c.graine*GROS){ S.argent -= c.graine*GROS; k.e = "pousse"; k.c = cle; k.t = 0; majCase(p.idx); majHud(); }
       else { o.chemin = []; o.attente = 4; }                       // plus d'argent pour les graines : il attend
     }
-    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){ o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }       // l'herbe à foin, c'est le fermier qui la fauche
+    else if(p.fin === "recolte" && k.e==="pousse" && k.t >= CULTURES[k.c].temps && !CULTURES[k.c].foin){ o.rec = o.rec || {}; o.rec[k.c] = (o.rec[k.c] || 0) + 1; o.valeur += CULTURES[k.c].vente*GROS; k.e = "paille"; k.c = ""; k.t = 0; majCase(p.idx); }       // l'herbe à foin, c'est le fermier qui la fauche
   }
 }
 function travaillerEquipe(dt){
@@ -3573,6 +3619,10 @@ function travailler(){
   }
   if(presSilo(5)){
     const paille = monOutil==="remorque" ? S.remorque*PRIX_BALLOT : 0, gain = Math.round((S.valeur + paille)*cours("silo"));
+    if(gain > 0 && !S.reg.venteAuto && S.valeur > 0){            // le silo garde la récolte ; la paille de la remorque, elle, est vendue comme avant
+      stockerAuSilo(); if(paille){ S.argent += Math.round(paille*cours("silo")); S.remorque = 0; S.remorqueFoin = 0; majBallots(); }
+      majHud(); sauver(); return;
+    }
     if(gain > 0){
       dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")"); compter("vendus", S.charge);
       S.argent += gain; S.charge = 0; S.valeur = 0; viderCargo(); if(paille){ S.remorque = 0; S.remorqueFoin = 0; majBallots(); }
@@ -3853,7 +3903,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); animerQuetes(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); animerQuetes(dt); visiterSilo(); direCulture(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3929,7 +3979,7 @@ function ligneMagasin(titre, prix, possede, acheter){
 function remplirMagasin(rayon){
   if(rayon) rayonCourant = rayon; else rayon = rayonCourant;
   const boutique = BOUTIQUES.find(b => b.rayon === rayon);
-  $("titreMagasin").textContent = boutique ? boutique.titre : rayon === "foin" ? "🛖 Le hangar à foin" : rayon === "carnet" ? "📋 Le carnet" : rayon === "chantier" ? "🏗️ Le chantier" : rayon === "poulailler" ? "🐔 Le poulailler" : rayon === "porcherie" ? "🐖 La porcherie" : "🛒 Magasin";
+  $("titreMagasin").textContent = boutique ? boutique.titre : rayon === "foin" ? "🛖 Le hangar à foin" : rayon === "carnet" ? "📋 Le carnet" : rayon === "silo" ? "🏭 Le silo" : rayon === "chantier" ? "🏗️ Le chantier" : rayon === "poulailler" ? "🐔 Le poulailler" : rayon === "porcherie" ? "🐖 La porcherie" : "🛒 Magasin";
   const r = $("rayons"); r.textContent = "";
   if(rayon === "foin"){
     const ligne = (titre, bouton, possible, action) => {
@@ -3957,6 +4007,18 @@ function remplirMagasin(rayon){
     ligne("🟢 Vendre tout le foin (" + S.foin + ")", "+" + pf(S.foin) + " 💰", S.foin > 0, () => { S.argent += pf(S.foin); S.foin = 0; });
     ligne("🟡 Vendre 10 ballots de paille", "+" + pp(10) + " 💰", S.pailleStock >= 10, () => { S.pailleStock -= 10; S.argent += pp(10); });
     ligne("🟡 Vendre toute la paille (" + S.pailleStock + ")", "+" + pp(S.pailleStock) + " 💰", S.pailleStock > 0, () => { S.argent += pp(S.pailleStock); S.pailleStock = 0; });
+  }
+  if(rayon === "silo"){
+    const p0 = document.createElement("p"); p0.style.margin = "2px 0 6px"; p0.textContent = "Cours du jour : " + pourcent("silo") + ". Il change chaque matin : garde ta récolte pour un bon jour !"; r.append(p0);
+    const ligne = (titre, bouton, possible, action) => { const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = titre; const b = document.createElement("button"); b.textContent = bouton; b.disabled = !possible;
+      b.addEventListener("click", () => { action(); majHud(); sauver(); remplirMagasin(); }); l.append(t, b); r.append(l); };
+    let total = 0;
+    for(const k of Object.keys(CULTURES)){ const n = S.silo[k]; if(!n) continue; const gain = Math.round(n*CULTURES[k].vente*GROS*cours("silo")); total += gain;
+      ligne(CULTURES[k].dessin + " " + CULTURES[k].nom + " : " + n + " en stock", "Vendre +" + gain + " 💰", true, () => vendreSilo(k)); }
+    if(S.silo.autre){ const gain = Math.round(S.silo.autre*cours("silo")); total += gain; ligne("🥛 Autres produits", "Vendre +" + gain + " 💰", true, () => vendreSilo("autre")); }
+    if(total) ligne("💰 Tout vendre d'un coup", "+" + total + " 💰", true, () => vendreSilo("")); else { const p = document.createElement("p"); p.textContent = "Le silo est vide. Viens le remplir avec la remorque ou la moissonneuse."; r.append(p); }
+    const l = document.createElement("label"); l.className = "reg"; const c = document.createElement("input"); c.type = "checkbox"; c.checked = S.reg.venteAuto; c.addEventListener("change", () => { S.reg.venteAuto = c.checked; $("rVenteAuto").checked = c.checked; sauver(); });
+    l.append(c, " Vendre tout de suite en arrivant au silo (sans le garder)"); r.append(l);
   }
   if(rayon === "carnet"){
     const titre = t => { const h = document.createElement("p"); h.style.fontWeight = "800"; h.style.marginBottom = "2px"; h.textContent = t; r.append(h); };
@@ -4038,12 +4100,20 @@ function remplirMagasin(rayon){
     const b = document.createElement("button"); b.textContent = engage ? "Renvoyer" : "Engager";
     b.disabled = !engage && S.argent < SALAIRE;
     b.addEventListener("click", () => {
-      if(engage) changer(false); else if(S.argent >= SALAIRE){ S.argent -= SALAIRE; changer(true); dire("👷 Engagé ! Sa première journée est payée. Il sème la graine choisie en haut à gauche."); } else return;
+      if(engage) changer(false); else if(S.argent >= SALAIRE){ S.argent -= SALAIRE; changer(true); dire("👷 Engagé ! Sa première journée est payée. Tu peux choisir ici la graine qu'il sème."); } else return;
       majEquipe(); majHud(); sauver(); remplirMagasin();
     });
     l.append(t, b); r.append(l);
   };
-  if(rayon === "interim") CHAMPS.forEach((ch, f) => { if(S.champs[f]) posteOuvrier("👷 Ouvrier du champ n°" + (f+1), S.ouvriers.champs[f], v => { S.ouvriers.champs[f] = v; greve["champ"+f] = false; }); });
+  if(rayon === "interim") CHAMPS.forEach((ch, f) => { if(!S.champs[f]) return;
+    posteOuvrier("👷 Ouvrier du champ n°" + (f+1), S.ouvriers.champs[f], v => { S.ouvriers.champs[f] = v; greve["champ"+f] = false; });
+    if(S.ouvriers.champs[f]){         // la graine qu'il sème : on tourne entre « comme moi » et chaque graine achetée
+      const choix = [""].concat(S.cultures.filter(k => !CULTURES[k].foin)), k = S.grainesOuvriers[f] && choix.includes(S.grainesOuvriers[f]) ? S.grainesOuvriers[f] : "";
+      const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = "   🌱 Dans le champ n°" + (f+1) + ", il sème :";
+      const b = document.createElement("button"); b.textContent = k ? CULTURES[k].dessin + " " + CULTURES[k].nom : "🔁 Comme moi (" + CULTURES[graineOuvrier(-1)].nom + ")";
+      b.addEventListener("click", () => { const n = choix[(choix.indexOf(k) + 1) % choix.length]; if(n) S.grainesOuvriers[f] = n; else delete S.grainesOuvriers[f]; sauver(); remplirMagasin(); });
+      l.append(t, b); r.append(l); }
+  });
   if(rayon === "interim") posteOuvrier("🪓 Bûcheron pour la forêt", S.ouvriers.foret, v => { S.ouvriers.foret = v; greve.foret = false; });
   if(rayon === "interim") posteOuvrier("🟢 Ouvrier du foin (il fauche l'herbe, la presse et range les ballots)", S.ouvriers.foin, v => { S.ouvriers.foin = v; greve.foin = false; });
   if(rayon === "machines"){       // le mécanicien répare les véhicules, où qu'ils soient
@@ -4074,6 +4144,7 @@ const estEntier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const arrondi = v => Math.round(v*100)/100;
 // la moissonneuse : elle récolte ce qui est mûr sous sa coupe, à l'avant, sans faucheuse ni remorque ; on la vide au silo
 function moissonner(){
+  if(presSilo(6) && S.valeur > 0 && !S.reg.venteAuto){ stockerAuSilo(); majHud(); sauver(); return; }
   if(presSilo(6) && S.valeur > 0){
     const gain = Math.round(S.valeur*cours("silo")); dire("Vendu ! +" + gain + " 💰 (cours du jour : " + pourcent("silo") + ")"); compter("vendus", S.charge); S.argent += gain; S.charge = 0; S.valeur = 0; viderCargo(); majHud(); sauver(); return;
   }
@@ -4510,12 +4581,13 @@ function majCode(){
 }
 function remplirAtelier(){
   $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
-  $("rOuvriers").value = Math.round(S.reg.ouvriers*100);
+  $("rOuvriers").value = Math.round(S.reg.ouvriers*100); $("rVenteAuto").checked = S.reg.venteAuto;
   $("rVitesse").value = S.reg.vitesse; $("rPousse").value = POUSSES.reduce((m, v, i) => Math.abs(v-S.reg.pousse) < Math.abs(POUSSES[m]-S.reg.pousse) ? i : m, 0); $("rCoupe").value = S.reg.coupe; $("rRepousse").value = S.reg.repousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; habiller(); majCode();
 }
 function ouvrirOnglet(k){ for(const b of document.querySelectorAll("#onglets button")){ const oui = b.dataset.onglet === k; b.classList.toggle("on", oui); b.setAttribute("aria-selected", oui); } for(const p of document.querySelectorAll("#atelier section")) p.classList.toggle("ouverte", p.dataset.page === k); }
 for(const b of document.querySelectorAll("#onglets button")) b.addEventListener("click", () => ouvrirOnglet(b.dataset.onglet));
 ouvrirOnglet("perso");
+$("rVenteAuto").addEventListener("change", e => { S.reg.venteAuto = !!e.target.checked; sauver(); });
 $("rOuvriers").addEventListener("input", e => { S.reg.ouvriers = Math.min(1.5, Math.max(0.3, (parseFloat(e.target.value) || 67)/100)); majCode(); });
 $("bAtelier").addEventListener("click", () => { remplirAtelier(); ouvrir("atelier"); });
 $("rNom").addEventListener("input", e => { S.reg.nom = e.target.value.slice(0,24) || "Ma ferme"; majHud(); majCode(); });
