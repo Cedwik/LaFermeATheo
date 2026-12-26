@@ -183,6 +183,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="text" id="rNom" maxlength="24">
   <label class="reg">Mon personnage</label>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="rFermier" data-perso="fermier">👨‍🌾 Fermier</button><button id="rFermiere" data-perso="fermiere">👩‍🌾 Fermière</button></div>
+  <div style="margin-top:8px">👕 La garde-robe</div><div id="tenues" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px"></div>
+  <div style="margin-top:8px">👖 Couleur de la salopette</div><div id="salopettes" style="display:flex;gap:6px;margin-top:4px"></div>
   <label class="reg">Touche pour courir (à pied)</label>
   <button id="rTouche" style="width:100%"></button>
   <label class="reg">Graphismes : <span id="vQualite"></span></label>
@@ -215,8 +217,8 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-26-t", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
-  var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
+  var VERSION = "2026-12-26-u", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
 </script>
@@ -230,6 +232,7 @@ function toucheValide(k){
   return typeof k === "string" && /^[\p{L}\p{N}]{1,12}$/u.test(k) && !/^(arrow.*|[zqsdwal]|escape|enter|tab|dead|unidentified|process|meta|os|contextmenu)$/i.test(k);
 }
 const REGLAGES_DEPART = {
+  tenue: "travail", salopette: "",      // la garde-robe : la tenue choisie, et la couleur de la salopette (vide : celle d'origine)
   nom: "La ferme de Théo",
   couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
@@ -328,6 +331,7 @@ function etatNeuf(){
     vache: 0, mouton: 0, lait: 0, laine: 0,
     ballots: [], remorque: 0, remorqueFoin: 0, paille: 0, fane: 0, foin: 0, pailleStock: 0, nivHangar: 0, nourris: 0,      // foin et pailleStock : les ballots rangés au hangar ; remorqueFoin : ceux de foin parmi ceux de la remorque
     stats: { arbres: 0, recoltes: 0, ballots: 0, vendus: 0, ranges: 0, oeufs: 0, truffes: 0, commandes: 0, maneges: [] }, cmd: null, medailles: {},      // les compteurs, la commande en cours, les médailles gagnées
+    panier: { o: 0, t: 0 },      // les œufs et les truffes ramassés, pas encore vendus
     bat: { enclos: 0, outils: 0, poulailler: 0, porcherie: 0 }, poules: 0, oeufs: 0, cochons: 0, truffes: 0,      // les bâtiments achetés ou agrandis, et leurs animaux
     mangeoire: 0, litiere: 0, confort: 0, brouette: { x: -46, z: 30, cap: 0, p: 0, f: 0 },      // les rations de foin et la litière de l'enclos ; la brouette, là où on l'a laissée, et ce qu'elle porte
     essence: [100, 100, 100, 100, 100, 100, 100],            // le réservoir de chaque véhicule, de 0 à 100 (0 tracteur, 1 abatteuse, 3 quad, 4 pick-up, 5 gros tracteur, 6 moissonneuse)
@@ -357,6 +361,8 @@ function charger(){
       s.reg.coupe = num(d.reg.coupe,0,5,s.reg.coupe); s.reg.repousse = Math.round(num(d.reg.repousse,1,60,s.reg.repousse));
       s.reg.journee = Math.round(num(d.reg.journee,2,30,s.reg.journee)); if(typeof d.reg.nuit==="boolean") s.reg.nuit = d.reg.nuit;
       if(d.reg.perso==="fermier" || d.reg.perso==="fermiere") s.reg.perso = d.reg.perso;
+      if(["travail","casquette","cire","bucheron","fete"].includes(d.reg.tenue)) s.reg.tenue = d.reg.tenue;
+      if(["#2f6fb5","#b03a2e","#6c3483","#d68910","#555555"].includes(d.reg.salopette)) s.reg.salopette = d.reg.salopette;
       if(toucheValide(d.reg.touche)) s.reg.touche = d.reg.touche;
       if(["auto","haute","moyenne","legere","ancien"].includes(d.reg.qualite)) s.reg.qualite = d.reg.qualite;
     }
@@ -382,6 +388,7 @@ function charger(){
     }
     if(d.cmd && typeof d.cmd === "object" && typeof d.cmd.t === "string" && d.cmd.t.length < 12) s.cmd = { t: d.cmd.t, n: Math.floor(num(d.cmd.n,1,10000,1)), f: Math.floor(num(d.cmd.f,0,10000,0)), prime: Math.floor(num(d.cmd.prime,0,100000,0)) };
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
+    if(d.panier && typeof d.panier === "object"){ s.panier.o = Math.floor(num(d.panier.o,0,5000,0)); s.panier.t = Math.floor(num(d.panier.t,0,5000,0)); }
     if(d.bat && typeof d.bat === "object"){
       s.bat.enclos = Math.floor(num(d.bat.enclos,0,NIVEAUX_ENCLOS.length-1,0)); s.bat.outils = d.bat.outils === 1 ? 1 : 0; s.bat.poulailler = d.bat.poulailler === 1 ? 1 : 0; s.bat.porcherie = d.bat.porcherie === 1 ? 1 : 0;
       if(s.bat.poulailler){ s.poules = Math.floor(num(d.poules,0,MAX_POULES,0)); s.oeufs = Math.floor(num(d.oeufs,0,s.poules*RESERVE_OEUFS,0)); }
@@ -440,7 +447,7 @@ function majHud(){
   $("argent").textContent = S.argent;
   const betes = S.betail.vache + S.betail.mouton;
   $("stock").hidden = !(S.vache || S.mouton || S.remorque || S.foin || betes);
-  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.poules ? "🥚 " + S.oeufs + " " : "") + (S.cochons ? "🍄 " + S.truffes + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
+  $("stock").textContent = (S.vache ? "🥛 " + S.lait + " " : "") + (S.mouton ? "🧶 " + S.laine + " " : "") + (S.panier.o || S.panier.t ? "🧺 " + (S.panier.o + S.panier.t) + " " : "") + (S.poules ? "🥚 " + S.oeufs + " " : "") + (S.cochons ? "🍄 " + S.truffes + " " : "") + (S.remorque ? "🟡 " + S.remorque + "/" + PLACE_REMORQUE + " " : "") + (S.foin || S.pailleStock ? "🛖 🟢" + S.foin + " 🟡" + S.pailleStock + " /" + NIVEAUX_HANGAR[S.nivHangar] + " " : "") + (S.brouette.f || S.brouette.p ? "🛒 " + (S.brouette.f ? "🟢" + S.brouette.f : "") + (S.brouette.p ? "🟡" + S.brouette.p : "") + " " : "") + (betes ? "🚚 " + betes + "/" + PLACE_BETAILLERE : "");
   $("charge").textContent = estTracteur(actif) || actif===6 ? (actif===6 ? "🌾 " : "🚜 ") + S.charge + "/" + capacite(S) : actif > 2 ? NOMS[actif] : actif===1 ? "🪵 " + S.bois + "/" + PLACE_BOIS + " 🚚 " + S.camion + "/" + PLACE_CAMION : "🚶 à pied";
   const c = CULTURES[S.graine];
   $("graine").textContent = c.dessin + " " + c.nom + " (" + c.graine + "💰)";
@@ -485,6 +492,7 @@ const mHalo = (() => {
   return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 })();
 const mAmpoule = new THREE.MeshBasicMaterial({ color: 0x777766 });
+const mLueur = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0 }); mLueur.visible = false;      // les fenêtres des maisons : allumées la nuit
 const mFenetre = new THREE.MeshBasicMaterial({ color: 0x5b7fa6 });      // les vitrines : bleutées le jour, allumées la nuit
 function halo(parent, x, z, large, longueur){
   const h = new THREE.Mesh(new THREE.PlaneGeometry(large, longueur), mHalo); h.rotation.x = -Math.PI/2; h.position.set(x, 0.17, z); h.renderOrder = 2; parent.add(h); return h;
@@ -508,6 +516,8 @@ function eclairer(force){
   mFenetre.color.set(0x5b7fa6).lerp(new THREE.Color(0xffd98a), nuit);
   if(mNuageRef) mNuageRef.emissive.set(0x1a2238).lerp(new THREE.Color(0x9fb4c4), clarte);
   for(const m of enseignes) m.color.setScalar(0.35 + 0.65*clarte);
+  mLueur.opacity = Math.max(0, Math.min(1, 1.25 - clarte*3)); mLueur.visible = mLueur.opacity > 0.02;
+  { const hh = Math.floor((6 + S.heure*24) % 24); if(hh !== heureSonnee){ if(heureSonnee >= 0 && S.reg.nuit && clarte > 0.3) cloche(); heureSonnee = hh; } }
   if(force || Math.abs(t - dernierCiel) > 0.004){                  // on ne redessine le ciel que s'il a changé
     dernierCiel = t;
     const d = crayonCiel.createLinearGradient(0,0,0,256);
@@ -520,6 +530,7 @@ function eclairer(force){
     $("horloge").textContent = ((!S.reg.nuit || S.heure < PART_DU_JOUR) ? ["☀️", "⛅", "🌧️"][meteo()] : "🌙") + " J" + S.jour + " " + h + "h";
   }
 }
+var heureSonnee = -1;
 function tempsQuiPasse(dt){
   S.heure += dt/(S.reg.journee*60);
   if(S.heure >= 1){ S.heure -= 1; S.jour++; matin(); }
@@ -551,7 +562,7 @@ function geoArbre(nom){
   return arbrePret[nom] = trianglesBons(a, 90000) ? geoCouleurs(a.p, a.c, BLENDER.couleurs) : null;
 }
 // les outils et l'abatteuse faits avec Blender (modeles-machines.js, fabriqué par cao/machines.py) : une pièce fixe, des roues et des rotors qui tournent
-const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS, window.MODELES_ANIMAUX, window.MODELES_PARC, window.MODELES_FERME].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
+const SOURCES_B = [window.MODELES_MACHINES, window.MODELES_MAISONS, window.MODELES_ANIMAUX, window.MODELES_PARC, window.MODELES_FERME, window.MODELES_VILLE].filter(m => m && Array.isArray(m.couleurs) && m.machines && typeof m.machines === "object");      // les machines, puis les maisons (modeles-maisons.js, par cao/maisons.py)
 const machinePrete = {};
 function piecesMachine(nom){
   if(machinePrete[nom] !== undefined) return machinePrete[nom];
@@ -593,9 +604,24 @@ function modeleDecor(nom){
   return groupe;
 }
 // une maison faite avec Blender : il y en a trois sortes ; sa façade regarde du côté « tour », et ses murs arrêtent tout le monde
+const lueurPrete = {}, cheminees = [];
+function lueurs(nom){              // les vitres d'un modèle, à peine décollées : une forme qu'on allume la nuit
+  if(lueurPrete[nom] !== undefined) return lueurPrete[nom];
+  const l = piecesMachine(nom), P = [];
+  if(l) for(const q of l){
+    if(q.nom !== "fixe") continue;
+    const pos = q.geo.attributes.position.array, col = q.geo.attributes.color.array, nor = q.geo.attributes.normal.array;
+    for(let i=0;i<pos.length;i+=9) if(Math.abs(col[i]-0.62) < 0.02 && Math.abs(col[i+1]-0.84) < 0.02 && Math.abs(col[i+2]-0.95) < 0.02) for(let j=0;j<9;j+=3) P.push(pos[i+j] + nor[i+j]*0.04, pos[i+j+1] + nor[i+j+1]*0.04, pos[i+j+2] + nor[i+j+2]*0.04);
+  }
+  if(!P.length) return lueurPrete[nom] = null;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); return lueurPrete[nom] = g;
+}
+function allumer(g, nom){ const lu = lueurs(nom); if(lu) g.add(new THREE.Mesh(lu, mLueur)); }
 function poserMaison(x, z, tour, sorte){
-  const g = new THREE.Group(); if(!poserMachine(g, "maison" + (1 + sorte % 3)) && !poserMachine(g, "maison1")) return;
-  g.position.set(x, relief(x, z), z); g.rotation.y = tour; scene.add(g); murs.push({ x, z, l: 5.8, p: 5.8, a: tour });
+  const k = 1 + sorte % 3, g = new THREE.Group(); let nom = "maison" + k; if(!poserMachine(g, nom)){ nom = "maison1"; if(!poserMachine(g, nom)) return; }
+  g.position.set(x, relief(x, z), z); g.rotation.y = tour; scene.add(g); murs.push({ x, z, l: 5.8, p: 5.8, a: tour }); allumer(g, nom);
+  if(sorte % 2 === 0){ const c = nom === "maison1" ? [1.7, 6.4, -1.0] : nom === "maison2" ? [-1.8, 8.5, 0.9] : [0, 5.9, -0.9], co = Math.cos(tour), si = Math.sin(tour);      // une maison sur deux a du feu dans la cheminée
+    cheminees.push({ x: x + c[0]*co + c[2]*si, y: relief(x, z) + c[1], z: z - c[0]*si + c[2]*co, g: null }); }
 }
 function poserDecor(nom, x, z, tour, taille){
   const g = modeleDecor(nom); g.position.set(x, relief(x, z), z); g.rotation.y = tour || 0; if(taille) g.scale.setScalar(taille); scene.add(g); return g;
@@ -696,7 +722,7 @@ function mouille(x, z){          // vrai si l'on ne peut pas aller là : dans l'
 function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe sous le pont
   const VALLONS = 0.3;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
-  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-100, 52, 12, 52), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
+  const loin = Math.min(ecart(-48, 36, -48, 47), ecart(-100, 52, 12, 52), BOURG ? Math.min(ecart(-208, -144, 52, 118), Math.hypot(x-BOURG.x, z-BOURG.z) - BOURG.rayon - 24) : ecart(-210, -76, 18, 98), HAMEAU ? Math.hypot(x-HAMEAU.x, z-HAMEAU.z) - HAMEAU.rayon : 999, ecart(30, 118, 12, 52), ecart(-44, -2, 60, 84), ecart(-250, -116, 98, 188), ecart(113, 136, -48, -32));      // la ferme et la ville sont plates
   const doux = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
   const dRoute = Math.min(pres(L_ROUTE, x, z, 30).d, L_NORD ? pres(L_NORD, x, z, 30).d : 999);
   const masque = doux(loin/14) * doux((dRoute-6)/10);
@@ -1579,6 +1605,27 @@ for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const c of ["g", "d"]){
   for(const o of [...j.children]) if(/semelle|botte|lacets/.test(o.name)){ j.remove(o); o.position.y += 0.25; t.add(o); }
   j.add(t); m.groupes["tibia_" + c] = t;
 }
+// la garde-robe : des chapeaux faits avec Blender, posés sur la tête à la place du chapeau de paille
+const TENUES = [
+  { id: "travail",   nom: "👒 Travail" },
+  { id: "casquette", nom: "🧢 Casquette", chapeau: "chapeau_casquette", chemise: 0x3b82c4, carreaux: 0x2a5f96 },
+  { id: "cire",      nom: "🌧️ Ciré",      chapeau: "chapeau_capuche",   chemise: 0xf2c81e, carreaux: 0xd9ae10, pantalon: 0xe0b414 },
+  { id: "bucheron",  nom: "🪓 Bûcheron",  chapeau: "chapeau_casque",    chemise: 0xc0392b, carreaux: 0x2b2b2b, il_faut: () => !!S.medailles.arbres, comment: "Gagne la médaille du bûcheron (100 arbres coupés)." },
+  { id: "fete",      nom: "🎉 Fête",      chapeau: "chapeau_fete",      chemise: 0xf5f1e6, carreaux: 0xe6b422, pantalon: 0x7d3c98, il_faut: () => Object.keys(S.medailles).filter(k => S.medailles[k]).length >= 3, comment: "Gagne trois médailles." }
+];
+const SALOPETTES = ["", "#2f6fb5", "#b03a2e", "#6c3483", "#d68910", "#555555"];
+for(const [m, cle] of [[FERMIER3D, "fermier"], [FERMIERE3D, "fermiere"]]) if(m){
+  m.cle = cle; m.paille = []; m.chapeaux = {};
+  m.groupes.tete.traverse(o => { if(o.isMesh && /(^| )(ble|bord|calotte|bord_dessous|brins|epi|tressage|ruban|plume|fleur|coeur_fleur)( |$)/.test(o.name)) m.paille.push(o); });
+  for(const t of TENUES) if(t.chapeau){ const g = new THREE.Group(); if(!poserMachine(g, t.chapeau)) continue; g.name = "chapeau:" + t.id; g.position.set(0, 0.29, -0.03); g.scale.setScalar(1.42); g.visible = false; m.groupes.tete.add(g); m.chapeaux[t.id] = g; }
+}
+function tenuePortee(){ const t = TENUES.find(q => q.id === (meteo() === 2 ? "cire" : S.reg.tenue)) || TENUES[0]; return t.il_faut && !t.il_faut() ? TENUES[0] : t; }      // sous la pluie, on enfile le ciré
+function vetir(m, t){
+  const origine = piece => { const pc = window.MODELES_CAO[m.cle].pieces.find(x => x.n.includes(piece)); return pc ? new THREE.Color(...pc.c) : null; };
+  for(const piece of ["chemise", "carreaux", "pantalon"]){ const o = origine(piece); if(!o) continue; m.peindre(piece, t[piece] !== undefined ? t[piece] : piece === "pantalon" && t === tenuePortee() && S.reg.salopette ? S.reg.salopette : o); }
+  for(const o of m.paille) o.visible = !(t.chapeau && m.chapeaux[t.id]);
+  for(const k in m.chapeaux) m.chapeaux[k].visible = k === t.id;
+}
 for(const m of [FERMIER3D, FERMIERE3D]) if(m) for(const k in m.groupes) m.groupes[k].name = "art:" + k;      // pour retrouver les bras et les jambes, aussi sur les copies des autres joueurs
 // où s'assoit celui qui conduit : hauteur du siège, recul par rapport au milieu du véhicule, taille du personnage une fois assis
 const SIEGES = [ { y: MODELE ? 1.62 : 1.5, z: MODELE ? 0.75 : 0.8, t: 0.8 }, { y: 1.9, z: 0.95, t: 0.8 } ];
@@ -1624,7 +1671,7 @@ function installer(g, v, x, z, cap){      // pose un personnage assis sur le si�
 let assis = false;
 function marcher(){ }         // la marche est maintenant faite par animerPerso
 // la fermière : mêmes habits de travail, avec une longue tresse, un ruban au chapeau et une chemise violette
-const tenueFermiere = new THREE.Group(); fermier.add(tenueFermiere);
+const tenueFermiere = new THREE.Group(); tenueFermiere.name = "tenue"; fermier.add(tenueFermiere);
 { const mCheveux = mat(0x6b3f1f), mRuban = mat(0xe84f8a);
   bloc(0.56,0.42,0.14, mCheveux, 0,1.86,0.3, tenueFermiere);          // les cheveux derrière la tête
   bloc(0.2,0.75,0.2, mCheveux, 0,1.3,0.33, tenueFermiere);            // la tresse dans le dos
@@ -1637,8 +1684,33 @@ function habiller(){
   if(FERMIER3D) FERMIER3D.g.visible = !fille; if(FERMIERE3D) FERMIERE3D.g.visible = fille;
   mChemise.color.set(fille ? 0x8e44ad : 0xc0392b);
   for(const b of document.querySelectorAll("[data-perso]")) b.classList.toggle("on", b.dataset.perso === S.reg.perso);
+  const t = tenuePortee();
+  if(FERMIER3D) vetir(FERMIER3D, fille ? TENUES[0] : t); if(FERMIERE3D) vetir(FERMIERE3D, fille ? t : TENUES[0]);      // celui qui reste à la ferme garde sa tenue de travail
+  for(const b of document.querySelectorAll("[data-tenue]")){ const q = TENUES.find(x => x.id === b.dataset.tenue), ferme = !!(q.il_faut && !q.il_faut()); b.classList.toggle("on", q.id === S.reg.tenue); b.textContent = (ferme ? "🔒 " : "") + q.nom; }
+  for(const b of document.querySelectorAll("[data-salopette]")) b.classList.toggle("on", b.dataset.salopette === S.reg.salopette);
+  if(conjoint) conjoint.g.traverse(o => { if(o.name === "tenue" || o.name === "blocs") o.visible = false; else if(o.name === "fermier3d") o.visible = fille; else if(o.name === "fermiere3d") o.visible = !fille; });
 }
 V.push({ x: 0, z: 0, cap: 0, v: 0, g: fermier, roues: [] });
+// les deux à la fois : celui ou celle qu'on ne joue pas reste à la ferme et s'occupe des animaux
+var conjoint = null;
+if(FERMIER3D && FERMIERE3D){
+  const g = copier(fermier); g.visible = true; g.rotation.set(0, 0, 0); g.traverse(o => { if(fourche.some(q => q.name === o.name) && o.isMesh) o.visible = false; });
+  scene.add(g); conjoint = { g, x: 0, z: 0, cap: 0, but: 0, pause: 2, dit: 0, pret: false };
+}
+function animerConjoint(dt){
+  if(!conjoint) return;
+  const c = conjoint, P = [[RATION.x + 2.5, RATION.z - 1], [PORTE.x - 3, PORTE.z - 1.5], [CHANTIER.rx + 3, CHANTIER.rz - 1], [RATION.x - 6, RATION.z - 2.5]];
+  if(!c.pret){ c.x = P[0][0]; c.z = P[0][1]; c.pret = true; }
+  if(c.dit > 0) c.dit -= dt;
+  let v = 0;
+  if(c.pause > 0) c.pause -= dt;
+  else { const b = P[c.but], dx = b[0]-c.x, dz = b[1]-c.z, d = Math.hypot(dx, dz), pas = 1.5*dt;
+    if(d <= pas){ c.but = (c.but + 1) % P.length; c.pause = 4 + Math.random()*5; } else { v = 1.5; c.x += dx/d*pas; c.z += dz/d*pas; c.cap = Math.atan2(-dx, -dz); } }
+  if(actif === 2 && c.dit <= 0 && Math.hypot(c.x-tr.x, c.z-tr.z) < 2.4){ c.dit = 20; c.pause = Math.max(c.pause, 3); c.cap = Math.atan2(-(tr.x-c.x), -(tr.z-c.z));
+    dire((S.reg.perso === "fermiere" ? "👨‍🌾" : "👩‍🌾") + " " + ["Je m'occupe des bêtes, file aux champs !", "Les animaux ont " + (S.mangeoire > 0 ? "à manger, tout va bien." : "faim : il faudrait du foin dans la mangeoire."), "N'oublie pas le marché de Théoville pour les œufs !"][Math.floor(Math.random()*3)]); }
+  c.g.position.set(c.x, relief(c.x, c.z), c.z); c.g.rotation.y = c.cap;
+  animerPerso(c.g, { assis: false, v, volant: 0, court: false, leve: false }, dt);
+}
 // les véhicules qu'on achète chez le marchand de machines. n = leur numéro dans la liste (0 tracteur, 1 abatteuse, 2 à pied) ; vitesse = par rapport au tracteur
 const GARAGE = [
   { cle: "quad",          n: 3, nom: "Quad",          icone: "🏍️", prix: 600,  vitesse: 1.5,  siege: { y: 1.02, z: 0.3,   t: 0.95 }, x: 27,  z: 19,   cap: Math.PI/2, place: 1.0 },
@@ -1978,6 +2050,7 @@ function lampadaire(x, z){
 const NOM_VILLE = "THÉOVILLE";
 // Pour chaque bâtiment : x, z = son centre ; face = 1 s'il regarde vers le sud (côté nord de la route), -1 sinon ;
 // l, p, h = largeur, profondeur, hauteur ; rayon = ce qu'il vend (sinon « dit » = ce que dit la personne au comptoir) ; deco = ses meubles
+let EGLISE = null, MARCHE_LIEU = null;
 const BATIMENTS = [
   { rayon: "graines",  nom: ["GRAINES"],            titre: "🌱 Le marchand de graines",  x: -94,  z: 41, face: 1,  mur: 0xf2d9a0, store: 0x2f8a3c, deco: "etageres" },
   { rayon: "machines", nom: ["MACHINES"],           titre: "🚛 Le marchand de machines", x: -108, z: 41, face: 1,  mur: 0xcfd8e3, store: 0xc0392b, deco: "etageres" },
@@ -2118,6 +2191,29 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
   if(BOURG){
     dalle(-153.5, -146.5, 61.3, 117.8, mRue, 0.035);                                              // la petite rue du parc
     // le bourg : la grand-rue en fer à cheval, la rue de la place, la place et sa fontaine, le parking
+    {   // Théoville grandit : une école, une église, et deux douzaines de maisons avec jardin le long des rues, là où il reste de la place
+      const Lr = BOURG.rues.map(ligne), [px, pz, pr] = BOURG.place, Qp = BOURG.parking, grands = [];
+      const occupe = (x, z, r, entre) => {
+        if(Math.hypot(x-BOURG.x, z-BOURG.z) > BOURG.rayon + 16 || caseEn(x, z) >= 0 || eau(x, z) < 12 || pres(L_ROUTE, x, z, 60).d < r + 9) return true;
+        if(Math.hypot(x-px, z-pz) < pr + r + 4 || (Math.abs(x-Qp.x) < Qp.l/2 + r + 8 && Math.abs(z-Qp.z) < Qp.p/2 + r + 3)) return true;
+        if(x > -252 - r && x < -114 + r && z > 112 - r && z < 190 + r) return true;                                  // le parc d'attractions (défini plus bas)
+        if(Lr.some(l => pres(l, x, z, 60).d < r + 4.6)) return true;
+        return BOURG.lots.some(q => Math.hypot(q.x-x, q.z-z) < r + 9) || BOURG.maisons.some(q => Math.hypot(q.x-x, q.z-z) < r + entre) || grands.some(q => Math.hypot(q.x-x, q.z-z) < r + q.r + 3);
+      };
+      const versRue = (x, z) => { let m = null; for(const l of Lr){ const q = pres(l, x, z), p = pointSur(l, q.s); if(!m || q.d < m.d) m = { d: q.d, x: p.x, z: p.z }; } return Math.atan2(-(m.x-x), -(m.z-z)); };      // la façade (vers z négatif) regarde la rue la plus proche
+      for(const [cle, r] of [["eglise", 9], ["ecole", 8.5]]){
+        if(!piecesMachine(cle)) continue;
+        let mieux = null;
+        for(let x = BOURG.x - BOURG.rayon; x <= BOURG.x + BOURG.rayon; x += 3) for(let z = BOURG.z - BOURG.rayon; z <= BOURG.z + BOURG.rayon; z += 3){ if(occupe(x, z, r, 6)) continue; const d = Math.hypot(x-px, z-pz); if(!mieux || d < mieux.d) mieux = { x, z, d }; }
+        if(mieux){ const q = { cle, x: mieux.x, z: mieux.z, r, a: versRue(mieux.x, mieux.z) }; grands.push(q); }
+      }
+      BOURG.grands = grands;
+      if(piecesMachine("jardin")) for(const l of Lr) for(let d = 6, n = 0; d < l.total - 4 && BOURG.maisons.length < 38; d += 5, n++){
+        const q = pointSur(l, d), k = (n % 2 ? 1 : -1)*(n % 4 < 2 ? 11.5 : 26), x = Math.round((q.x - q.tz*k)*10)/10, z = Math.round((q.z + q.tx*k)*10)/10;
+        if(occupe(x, z, 2.2, 13.2)) continue;
+        BOURG.maisons.push({ x, z, a: Math.atan2(q.x-x, q.z-z), l: 6.2, p: 6.2, jardin: true });
+      }
+    }
     BOURG.rues.forEach(r => rue(r, 6.4, true));
     const [fx, fz, fr] = BOURG.place;
     const pl = new THREE.Mesh(new THREE.CircleGeometry(Math.max(6, Math.min(30, fr)), 28), mPave); pl.rotation.x = -Math.PI/2; pl.position.set(fx, 0.055, fz); pl.receiveShadow = true; scene.add(pl);
@@ -2130,7 +2226,13 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     voitureGaree("petite voiture", ...place2(0, 1), 0); voitureGaree("4x4", ...place2(1, 4), Math.PI); voitureGaree("berline bleue", ...place2(2, 2), 0); voitureGaree("sportive blanche", ...place2(0, 6), Math.PI);
     panneauP(P2.x0 - 1, P2.z0 - 1);
     { const b = BATIMENTS[7], [vx, vz] = b.vers(3.4, (b.p || 7)/2 + 2.3); voitureGaree("police", vx, vz, b.a + Math.PI/2); }      // la voiture de police, devant le poste
-    BOURG.maisons.forEach((m, n) => poserMaison(m.x, m.z, m.a, n + 1));
+    BOURG.maisons.forEach((m, n) => { poserMaison(m.x, m.z, m.a, n + 1); if(m.jardin){ const g = new THREE.Group(); poserMachine(g, "jardin"); g.position.set(m.x, relief(m.x, m.z) + 0.02, m.z); g.rotation.y = m.a + Math.PI; scene.add(g); } });
+    for(const q of BOURG.grands){ const g = new THREE.Group(); poserMachine(g, q.cle); g.position.set(q.x, relief(q.x, q.z), q.z); g.rotation.y = q.a; scene.add(g); allumer(g, q.cle);
+      murs.push(q.cle === "eglise" ? { x: q.x, z: q.z, l: 7, p: 15, a: q.a } : { x: q.x, z: q.z, l: 12, p: 7, a: q.a }); if(q.cle === "eglise") EGLISE = q; }
+    MARCHE_LIEU = { x: fx + Math.sin(0.03)*5.2, z: fz + Math.cos(0.03)*5.2, etals: [] };                              // le marché, sur la place : deux étals, trois les jours de marché
+    [-0.42, 0.42, 1.25].forEach((t, n) => { const g = new THREE.Group(); if(!poserMachine(g, n % 2 ? "etal_bleu" : "etal_rouge")) return; const x = fx + Math.sin(t)*8.6, z = fz + Math.cos(t)*8.6;
+      g.position.set(x, relief(x, z) + 0.05, z); g.rotation.y = t; scene.add(g); MARCHE_LIEU.etals.push(g); ronds.push({ x, z, r: 1.1 }); });
+    { const rond = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xff9f43 })); rond.rotation.x = -Math.PI/2; rond.position.set(MARCHE_LIEU.x, 0.09, MARCHE_LIEU.z); scene.add(rond); }
     if(DECOR) for(let n=0;n<16;n++){                                                              // des arbres autour du bourg, toujours aux mêmes endroits
       const t = n*2.39996 + 0.7, R = BOURG.rayon - 4 - (n*7 % 9), x = BOURG.x + Math.sin(t)*R, z = BOURG.z + Math.cos(t)*R*0.96;
       if(pres(L_ROUTE, x, z, 30).d > 12 && !BOURG.rues.some(r => pres(ligne(r), x, z, 20).d < 16)) arbreVille(x, z, 1 + n%3);
@@ -2525,6 +2627,95 @@ function visiterFoin(){
 }
 
 if(silo.userData.blender && !poserMachine(silo, "silo_champ")) batimentCao("silo", silo, Math.PI/2);      // le beau silo de tôle, la goulotte vers le champ
+/* ================= la vie de Théoville : habitants, bus, cloche, marché ================= */
+const gens = [], PAROLES = {
+  passant: ["👋 Bonjour ! Belle journée pour les champs.", "💡 On dit que le marché paie le double un jour sur trois.", "💡 Sous la pluie, tout pousse plus vite : sème avant l'averse !", "💡 Un ballot de foin nourrit quatre animaux pour la journée.", "👋 Tu as vu le grand toboggan de la piscine ?", "💡 Regarde le carnet : il y a toujours une commande à livrer."],
+  boulanger: ["🥖 Le pain sort du four ! Tes œufs sont les meilleurs, apporte-les au marché."], policier: ["👮 Roule doucement en ville, il y a des enfants !"],
+  facteur: ["📮 Pas de courrier pour la ferme aujourd'hui !"], enfant: ["🎈 Tu viens jouer avec nous ?", "😄 On a vu ton chien dans le pick-up !"], vendeur: ["🧺 Au marché, tes œufs et tes truffes se vendent bien plus cher qu'à la ferme !"]
+};
+function nouvelHabitant(nom, mode, x, z, plus){
+  const g = new THREE.Group(), a = poserMachine(g, nom); if(!a) return null;
+  scene.add(g); const h = Object.assign({ g, a, mode, sorte: mode === "passe" ? "passant" : mode === "joue" ? "enfant" : nom, x, z, cap: 0, t: Math.random()*9, pause: Math.random()*3, v: 0, dit: 0 }, plus); gens.push(h); return h;
+}
+let bus = null;
+if(BOURG && SOURCES_B.some(m => m.machines.passant1)){
+  const Lr = BOURG.rues.map(ligne), [px, pz, pr] = BOURG.place;
+  for(let n=0;n<8;n++) nouvelHabitant("passant" + (1 + n % 6), "passe", 0, 0, { l: Lr[n % Lr.length], s: 10 + (n*37 % 80), sens: n % 2 ? 1 : -1, cote: n % 3 ? 1 : -1, vit: 1.1 + (n % 3)*0.2 });
+  nouvelHabitant("facteur", "passe", 0, 0, { l: Lr[0], s: 30, sens: 1, cote: 0.42, vit: 5.5, sorte: "facteur" });
+  for(let n=0;n<3;n++) nouvelHabitant("enfant" + (1 + n), "joue", px + 3 + n, pz - 4, { cx: px, cz: pz, r: pr - 3.5, vit: 2.6 });
+  for(let n=0;n<2;n++) nouvelHabitant("enfant" + (1 + n), "joue", -140, 168, { cx: -139, cz: 168, r: 9, vit: 2.4 });                                    // deux enfants à la plaine de jeux
+  { const b = BATIMENTS.find(q => q.nom && q.nom[0] === "BOULANGERIE"); if(b){ const [x, z] = b.vers(2.2, (b.p || 7)/2 + 1.4); nouvelHabitant("boulanger", "poste", x, z, { cap: Math.atan2(-(x-b.x), -(z-b.z)) + Math.PI }); } }
+  { const b = BATIMENTS.find(q => q.nom && q.nom[0] === "POLICE"); if(b){ const A = b.vers(-4.5, (b.p || 7)/2 + 3.4), B = b.vers(1.2, (b.p || 7)/2 + 3.4); nouvelHabitant("policier", "ronde", A[0], A[1], { A, B, vers: 1, vit: 1.0 }); } }
+  if(MARCHE_LIEU && MARCHE_LIEU.etals[0]){ const e = MARCHE_LIEU.etals[0], t = e.rotation.y; nouvelHabitant("passant6", "poste", e.position.x + Math.sin(t)*1.0, e.position.z + Math.cos(t)*1.0, { cap: t, sorte: "vendeur" }); }
+  { const g = new THREE.Group(); if(poserMachine(g, "bus")){ scene.add(g); bus = { g, l: Lr[0], s: 4, sens: 1, pause: 2, arret: pres(Lr[0], px, pz).s, fait: false, rond: { x: 0, z: 0, r: 2.6 } }; ronds.push(bus.rond); } }
+}
+const mFumee = new THREE.MeshLambertMaterial({ color: 0xd9d9d9, transparent: true, opacity: 0.55 }), gFumee = new THREE.SphereGeometry(0.34, 7, 5);
+function animerVille(dt){
+  const cx = camera.position.x, cz = camera.position.z, aPied = actif === 2 && !tour;
+  for(const h of gens){
+    const loin = Math.hypot(h.x-cx, h.z-cz) > 230; h.g.visible = !loin; if(loin && h.mode !== "passe") continue;
+    h.t += dt; if(h.dit > 0) h.dit -= dt;
+    let v = 0;
+    if(h.pause > 0) h.pause -= dt;
+    else if(h.mode === "passe"){
+      v = h.vit; h.s += h.sens*v*dt;
+      if(h.s < 3 || h.s > h.l.total - 3){ h.sens = -h.sens; h.s = Math.max(3, Math.min(h.l.total - 3, h.s)); if(h.sorte !== "facteur") h.cote = -h.cote; }
+      const q = pointSur(h.l, h.s), k = h.sorte === "facteur" ? h.sens*h.cote*3.2 : h.cote*4.3;
+      h.x = q.x - q.tz*k; h.z = q.z + q.tx*k; h.cap = Math.atan2(-q.tx*h.sens, -q.tz*h.sens);
+      if(h.sorte !== "facteur" && Math.random() < dt/14) h.pause = 2 + Math.random()*3;
+    } else if(h.mode === "joue" || h.mode === "ronde"){
+      if(!h.but){ if(h.mode === "ronde"){ h.vers = -h.vers; h.but = h.vers > 0 ? h.B : h.A; } else { const a = Math.random()*6.283, r = Math.sqrt(Math.random())*h.r; h.but = [h.cx + Math.cos(a)*r, h.cz + Math.sin(a)*r]; } }
+      const dx = h.but[0]-h.x, dz = h.but[1]-h.z, d = Math.hypot(dx, dz), pas = h.vit*dt;
+      if(d <= pas){ h.but = null; h.pause = h.mode === "ronde" ? 2 : 0.4 + Math.random()*1.6; } else { v = h.vit; h.x += dx/d*pas; h.z += dz/d*pas; h.cap = Math.atan2(-dx, -dz); }
+    }
+    if(loin) continue;
+    if(aPied && h.dit <= 0 && Math.hypot(h.x-tr.x, h.z-tr.z) < 2.4){ const P = PAROLES[h.sorte] || PAROLES.passant; dire(P[Math.floor(Math.random()*P.length)]); h.dit = 14; h.pause = Math.max(h.pause, 2.5); if(h.sorte !== "facteur") h.cap = Math.atan2(-(tr.x-h.x), -(tr.z-h.z)); }
+    h.g.position.set(h.x, relief(h.x, h.z) + (h.mode === "joue" && v ? Math.abs(Math.sin(h.t*9))*0.06 : 0), h.z); h.g.rotation.y = h.cap;
+    const N = h.a.noms, amp = v ? Math.min(0.75, 0.35 + v*0.16) : 0, o = Math.sin(h.t*(5 + v*1.6))*amp;
+    if(N.jambe_g){ N.jambe_g[0].rotation.x = o; N.jambe_d[0].rotation.x = -o; N.bras_g[0].rotation.x = -o*0.8; N.bras_d[0].rotation.x = o*0.8; }
+  }
+  if(bus){                                               // le bus fait l'aller et retour de la grand-rue, et s'arrête à la place
+    const b = bus;
+    if(b.pause > 0) b.pause -= dt;
+    else { const avant = b.s; b.s += b.sens*7*dt;
+      if(!b.fait && (avant - b.arret)*(b.s - b.arret) <= 0){ b.fait = true; b.pause = 5; }
+      if(b.s < 4 || b.s > b.l.total - 4){ b.sens = -b.sens; b.s = Math.max(4, Math.min(b.l.total - 4, b.s)); b.pause = 3; b.fait = false; } }
+    const q = pointSur(b.l, b.s), k = b.sens*1.5; b.rond.x = q.x - q.tz*k; b.rond.z = q.z + q.tx*k;
+    b.g.position.set(b.rond.x, relief(b.rond.x, b.rond.z), b.rond.z); b.g.rotation.y = Math.atan2(-q.tx*b.sens, -q.tz*b.sens);
+  }
+  for(const c of cheminees){                             // la fumée des cheminées, seulement près de la caméra
+    const pres2 = Math.hypot(c.x-cx, c.z-cz) < 150;
+    if(!pres2){ if(c.g) c.g.visible = false; continue; }
+    if(!c.g){ c.g = new THREE.Group(); for(let k=0;k<3;k++) c.g.add(new THREE.Mesh(gFumee, mFumee)); c.g.position.set(c.x, c.y, c.z); c.t = Math.random()*5; scene.add(c.g); }
+    c.g.visible = true; c.t += dt;
+    c.g.children.forEach((p, k) => { const u = (c.t*0.22 + k/3) % 1; p.position.set(u*0.9, u*3.4, u*0.3); p.scale.setScalar((0.5 + u*1.5)*(1 - u*u*0.75)); });
+  }
+  if(MARCHE_LIEU && MARCHE_LIEU.etals[2]) MARCHE_LIEU.etals[2].visible = jourDeMarche();
+  visiterMarche();
+}
+function cloche(){                 // la cloche de l'église sonne les heures, quand on n'est pas trop loin
+  if(!EGLISE || !son || son.state !== "running") return;
+  const d = Math.hypot(tr.x-EGLISE.x, tr.z-EGLISE.z); if(d > 280) return;
+  try{ const fort = 0.16*Math.max(0.08, 1 - d/280);
+    for(const quand of [0, 1.3]) for(const [note, part] of [[523, 1], [1046, 0.35], [1568, 0.18]]){ const o = son.createOscillator(), vol = son.createGain(); o.type = "sine"; o.frequency.value = note;
+      vol.gain.setValueAtTime(fort*part, son.currentTime+quand); vol.gain.exponentialRampToValueAtTime(0.0008, son.currentTime+quand+2.2); o.connect(vol); vol.connect(son.destination); o.start(son.currentTime+quand); o.stop(son.currentTime+quand+2.3); }
+  }catch(e){}
+}
+function jourDeMarche(){ return S.jour % 3 === 0; }
+let marcheVu = false;
+function visiterMarche(){          // à pied dans le rond orange de la place : on vend le panier, plus cher qu'à la ferme
+  if(!MARCHE_LIEU || actif !== 2 || tour) return;
+  const d = Math.hypot(tr.x-MARCHE_LIEU.x, tr.z-MARCHE_LIEU.z);
+  if(d > 4){ marcheVu = false; return; }
+  if(d > 2.1 || marcheVu) return;
+  marcheVu = true;
+  const n = S.panier.o + S.panier.t, fois = jourDeMarche() ? 2 : 1.5;
+  if(!n){ dire("🧺 Ton panier est vide. Ramasse des œufs ou des truffes à la ferme : ici ils se vendent " + (jourDeMarche() ? "le double, c'est jour de marché !" : "moitié plus cher, et le double les jours de marché.")); return; }
+  const gain = Math.round((S.panier.o*PRIX_OEUF + S.panier.t*PRIX_TRUFFE)*cours("ferme")*fois);
+  S.argent += gain; S.panier.o = 0; S.panier.t = 0; majHud(); sauver();
+  dire("🧺 Panier vendu au marché ! +" + gain + " 💰" + (jourDeMarche() ? " (jour de marché : le double)" : " (moitié plus qu'à la ferme)"));
+}
+
 /* ================= la météo : soleil, nuages ou pluie, tirée au sort chaque jour ================= */
 function meteo(){ if(S.jour <= 1) return 0; const h = Math.sin(S.jour*91.7 + 4.2)*24634.6345, u = h - Math.floor(h); return u < 0.55 ? 0 : u < 0.75 ? 1 : 2; }      // 0 soleil, 1 nuages, 2 pluie
 const gouttes = [];
@@ -2627,8 +2818,8 @@ function visiterBatiments(){        // à pied dans un rond : le chantier, le po
   if(d > 4.5){ chantierVu = false; return; }
   if(d > 2.4 || chantierVu) return;
   if(d === dC) ouvrirRayon("chantier");
-  else if(d === dP){ if(S.oeufs > 0){ const g = Math.round(S.oeufs*PRIX_OEUF*cours("ferme")); S.argent += g; compter("oeufs", S.oeufs); dire("🥚 " + S.oeufs + " œuf" + (S.oeufs>1 ? "s ramassés et vendus" : " ramassé et vendu") + " ! +" + g + " 💰"); S.oeufs = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("poulailler"); }
-  else { if(S.truffes > 0){ const g = Math.round(S.truffes*PRIX_TRUFFE*cours("ferme")); S.argent += g; compter("truffes", S.truffes); dire("🍄 " + S.truffes + " truffe" + (S.truffes>1 ? "s ramassées et vendues" : " ramassée et vendue") + " ! +" + g + " 💰"); S.truffes = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("porcherie"); }
+  else if(d === dP){ if(S.oeufs > 0){ S.panier.o += S.oeufs; compter("oeufs", S.oeufs); dire("🥚 " + S.oeufs + " œuf" + (S.oeufs>1 ? "s" : "") + " dans ton panier 🧺 ! Vends-les au marché de Théoville, ou le marchand passera demain matin."); S.oeufs = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("poulailler"); }
+  else { if(S.truffes > 0){ S.panier.t += S.truffes; compter("truffes", S.truffes); dire("🍄 " + S.truffes + " truffe" + (S.truffes>1 ? "s" : "") + " dans ton panier 🧺 ! Vends-les au marché de Théoville, ou le marchand passera demain matin."); S.truffes = 0; chantierVu = true; majHud(); sauver(); } else ouvrirRayon("porcherie"); }
 }
 // Le marché : chaque jour, les prix montent ou descendent un peu (de 70 % à 140 %), pareil pour tous les joueurs d'une même ferme.
 const MARCHE = { silo: "🌾 Récoltes, lait et laine (au silo)", bois: "🪵 Bois (à la scierie)", foin: "🟢 Foin et paille (au hangar)", ferme: "🥚 Œufs et truffes" };
@@ -2790,6 +2981,7 @@ function majEquipe(){        // engage ou renvoie pour que l'équipe corresponde
   for(const p of voulus) if(!equipe.some(o => clePoste(o.poste) === clePoste(p))) equipe.push(nouvelOuvrier(p));
 }
 function matin(){            // au lever du soleil, on paie chaque ouvrier
+  setTimeout(habiller, 0);          // le temps a changé : ciré ou pas
   let payes = 0, pasPayes = 0;
   for(const o of equipe){
     const c = clePoste(o.poste);
@@ -2797,6 +2989,7 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
   }
   if(S.bat.outils && bati.outils) for(const n of [0, 1, 3, 4, 5, 6]) if(possede(n) && Math.abs(V[n].x-ANNEXE.x) < 8.5 && Math.abs(V[n].z-ANNEXE.z) < 4.5){ S.vie[n] = 100; S.essence[n] = 100; }      // sous l'appentis : plein et réparation gratuits
   nouvelleCommande();
+  if(!invite && (S.panier.o || S.panier.t)){ S.argent += Math.round((S.panier.o*PRIX_OEUF + S.panier.t*PRIX_TRUFFE)*cours("ferme")); S.panier.o = 0; S.panier.t = 0; }      // le marchand passe à la ferme : il prend le panier au prix de base
   const betes = S.vache + S.mouton, mange = nourrir();          // les animaux mangent ce qu'on a mis dans la mangeoire avec la brouette
   const repas = !betes ? "" : mange >= betes ? " 🐄 Tous les animaux ont mangé." + (S.confort ? "" : " Pense à leur litière de paille !") : " ⚠️ " + (betes - mange) + " anima" + (betes - mange > 1 ? "ux n'ont" : "l n'a") + " rien à manger : apporte du foin à la mangeoire avec la brouette !";
   if(payes || pasPayes) dire("☀️ Jour " + S.jour + " : " + (payes ? payes*SALAIRE + " 💰 de salaires payés. " : "") + (pasPayes ? pasPayes + " ouvrier(s) sans paie : ils ne travaillent pas aujourd'hui !" : "") + repas);
@@ -3414,7 +3607,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
@@ -3821,7 +4014,7 @@ function nouvelAutre(id, nom){
   const chemise = new THREE.MeshLambertMaterial({ color: 0xc0392b });
   const a = { id, nom, actif: 0, outil: "", balles: 0, fille: false, chemise, v: [0,0,0, 0,0,0, 0,0,0, 0], but: null,
     g: [copier(tracteur), copier(abatteuse), copier(fermier, new Map([[mChemise, chemise]]))], nomVu: etiquette(nom) };
-  a.g[2].visible = false; a.g[2].rotation.set(0, 0, 0); a.g[2].traverse(o => { if(o.isMesh) o.visible = true; });
+  a.g[2].visible = false; a.g[2].rotation.set(0, 0, 0); a.g[2].traverse(o => { if(o.isMesh) o.visible = true; if(o.name.indexOf("chapeau:") === 0) o.visible = false; });
   for(const g of a.g){ g.rotation.set(0, 0, 0); scene.add(g); } scene.add(a.nomVu);
   autres.set(id, a); return a;
 }
@@ -4063,6 +4256,11 @@ let attente = 0;
 function repeindreBientot(){ cancelAnimationFrame(attente); attente = requestAnimationFrame(peindreTracteur); }
 $("rVitesse").addEventListener("input", e => { S.reg.vitesse = Math.min(20,Math.max(3,parseFloat(e.target.value)||9)); majCode(); });
 for(const b of document.querySelectorAll("[data-perso]")) b.addEventListener("click", () => { S.reg.perso = b.dataset.perso; habiller(); majCode(); sauver(); });
+for(const t of TENUES){ const b = document.createElement("button"); b.dataset.tenue = t.id; b.textContent = t.nom; $("tenues").appendChild(b);
+  b.addEventListener("click", () => { if(t.il_faut && !t.il_faut()){ dire("🔒 " + t.nom + " : " + t.comment); return; } S.reg.tenue = t.id; habiller(); sauver(); if(t.id !== "cire" && meteo() === 2) dire("🌧️ Il pleut : le ciré reste sur le dos jusqu'au retour du soleil."); }); }
+for(const c of SALOPETTES){ const b = document.createElement("button"); b.dataset.salopette = c; b.style.cssText = "flex:1;height:30px;padding:0;" + (c ? "background:" + c : ""); b.textContent = c ? "" : "↺"; b.setAttribute("aria-label", c ? "Salopette " + c : "Salopette d'origine"); $("salopettes").appendChild(b);
+  b.addEventListener("click", () => { S.reg.salopette = c; habiller(); sauver(); }); }
+habiller();
 $("rJournee").addEventListener("input", e => { S.reg.journee = Math.min(30,Math.max(2,Math.round(parseFloat(e.target.value))||5)); majCode(); });
 $("rNuit").addEventListener("change", e => { S.reg.nuit = !!e.target.checked; eclairer(true); majCode(); });
 $("rPousse").addEventListener("input", e => { S.reg.pousse = POUSSES[Math.min(POUSSES.length-1, Math.max(0, Math.round(parseFloat(e.target.value)) || 0))]; majCode(); });

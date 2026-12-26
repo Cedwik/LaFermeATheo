@@ -99,6 +99,7 @@ Dans la bétaillère, les animaux sont à leur vraie taille : une vache prend de
 ## Le parc d'attractions
 
 La brouette, la mangeoire, la litière et les silos des champs sont faits avec Blender par `cao/ferme.py`, qui écrit `modeles-ferme.js`.
+Les habitants de Théoville, l'école, l'église, les étals du marché, le bus, les jardins et les chapeaux de la garde-robe sont faits avec Blender par `cao/ville.py` (formes de `cao/propositions.py`), qui écrit `modeles-ville.js`. Tout est dessiné pour ce jeu, sans modèle importé.
 
 Les pièces du parc sont faites avec Blender par `cao/parc.py`, qui écrit `modeles-parc.js` : carrousel et chevaux, nacelles de la grande roue, wagons, portails, transats,
 et trois manèges ajoutés à l'ouest — le bateau pirate, les chaises volantes et les trampolines — plus un marchand de glaces. Le jeu les assemble et les fait bouger ;
