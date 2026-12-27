@@ -271,6 +271,7 @@ def pickup():
     m.boite("bleu_fonce", 1.84, 0.09, 1.36, 0, 2.32, 0.1)                                                                                           # le toit
     m.boite("noir", 1.3, 0.3, 0.06, 0, 0.78, -2.47); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, -2.48); m.boite("acier_clair", 2.0, 0.2, 0.18, 0, 0.5, 2.6)
     m.boite("noir", 1.5, 0.4, 0.5, 0, 0.72, 0.42)                                                                                                    # la banquette
+    for s in (-1, 1): m.boite("bleu", 0.34, 0.34, 1.1, s*0.74, 0.77, 1.7)                                                                            # les passages de roue, dans la benne : la roue ne dépasse plus du plancher
     for x, z in ((-0.92, -1.75), (0.92, -1.75), (-0.92, 1.7), (0.92, 1.7)): m.roue(x, z, 0.42, 0.3, "acier_clair")
     return m
 def gros_tracteur():

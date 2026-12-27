@@ -281,7 +281,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-i", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-j", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -2480,7 +2480,8 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
           const dos = new THREE.Mesh(a.geometry, t); dos.position.set(0, 3.6, -0.09); dos.rotation.y = Math.PI; p.add(dos); bloc(5.4, 2.8, 0.12, mSombre, 0, 3.6, 0, p);
           ronds.push({ x, z, r: 2.3 }); decorCampagne.push({ x, z, r: 3 }); compte.panneaux++; fait = true; } }
       else if(tirage < 0.86){ const [x, z] = en(8.5); if(piecesMachine("ballot_paille") && libre(x, z, 2.5, 2.5)){                    // un tas de ballots au bord du chemin
-          for(let k=0;k<4;k++){ const b = new THREE.Group(); poserMachine(b, "ballot_paille"); const bx = x + (k % 2 ? 0.9 : -0.9)*(k < 2 ? 1 : 0.4), bz = z + (k < 2 ? 0 : 0.2); b.position.set(bx, relief(bx, bz) + (k < 2 ? 0.05 : 1.15), bz); b.rotation.y = vers + (k < 2 ? 0 : 1.57); b.scale.setScalar(2.2); scene.add(b); }
+          const tas = new THREE.Group(); tas.position.set(x, relief(x, z) + 0.03, z); tas.rotation.y = vers; scene.add(tas);                      // cinq ballots bien rangés : quatre au sol, un dessus
+          for(const [bx, by, bz] of [[-0.6, 0, -0.4], [0.6, 0, -0.4], [-0.6, 0, 0.42], [0.6, 0, 0.42], [0, 0.67, 0]]){ const b = new THREE.Group(); poserMachine(b, "ballot_paille"); b.position.set(bx, by, bz); b.scale.setScalar(2.2); tas.add(b); }
           ronds.push({ x, z, r: 1.9 }); decorCampagne.push({ x, z, r: 2.6 }); compte.ballots++; fait = true; } }
       else fait = true;
       }
@@ -4500,7 +4501,7 @@ if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere"
     if(jardins.some(j => Math.hypot(j.x-gx, j.z-gz) < j.r + 7)) return false;
     if(murs.some(m => Math.abs(m.x-gx) < (m.l || 1)/2 + 6.5 && Math.abs(m.z-gz) < (m.p || 1)/2 + 6.5)) return false;
     for(let u=-GRILLE_SILO.l/2; u<=GRILLE_SILO.l/2; u+=1.83) for(let w=-GRILLE_SILO.p/2; w<=GRILLE_SILO.p/2; w+=2){ const px = gx + cz*u + sx*w, pz = gz - sx*u + cz*w;
-      if(caseEn(px, pz) >= 0 || eau(px, pz) < 4 || routes.some(([l, d]) => pres(l, px, pz, 30).d < d)) return false;
+      if(caseEn(px, pz) >= 0 || eau(px, pz) < 4 || routes.some(([l, d]) => pres(l, px, pz, 30).d < d) || GARAGE.some(v => Math.hypot(v.x-px, v.z-pz) < 4.5)) return false;      // ni champ, ni eau, ni route, ni place de parking d'un véhicule
       if(ronds.some(r => !(r.x === q.x && r.z === q.z) && Math.hypot(r.x-px, r.z-pz) < r.r + 1) || foret.some(a => Math.hypot(a.x-px, a.z-pz) < 1.8)) return false; }
     return true; };
   SILOS.forEach((q, n) => {
