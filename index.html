@@ -281,7 +281,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-h", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-i", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -810,6 +810,16 @@ function mouille(x, z){          // vrai si l'on ne peut pas aller là : dans l'
 }
 // le sol
 // le relief : la ferme, la ville et les routes restent plats, le paysage autour ondule doucement, la rivière et le lac sont creusés
+const PLATS = [], PLATS_CASES = new Map();      // les terrasses : un rond de sol plat (rayon r) à la hauteur h, raccordé en pente douce sur f mètres
+function poserPlat(x, z, r, f, h){
+  const q = { x, z, r, f, h: h === undefined ? relief(x, z) : h }; PLATS.push(q);
+  for(let i = Math.floor((x-r-f)/32); i <= Math.floor((x+r+f)/32); i++) for(let j = Math.floor((z-r-f)/32); j <= Math.floor((z+r+f)/32); j++){ const k = i*4096 + j; if(!PLATS_CASES.has(k)) PLATS_CASES.set(k, []); PLATS_CASES.get(k).push(q); }
+  return q.h;
+}
+function refaireSol(){              // après avoir posé des terrasses : le sol, puis les arbres, se remettent à la bonne hauteur
+  const p = gSol.attributes.position; for(let k=0;k<p.count;k++) p.setZ(k, relief(p.getX(k) + SOL_X, -p.getY(k), true)); p.needsUpdate = true; gSol.computeVertexNormals();
+  for(const q of arbresEnPlus) if(q.g && q.g.position) q.g.position.y = relief(q.x, q.z);
+}
 function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe sous le pont
   const VALLONS = 0.3;                       // 0 = tout plat, 0.6 = doux vallons, 2 = grosses collines
   const ecart = (x0, x1, z0, z1) => Math.hypot(Math.max(x0-x, 0, x-x1), Math.max(z0-z, 0, z-z1));
@@ -828,6 +838,7 @@ function relief(x, z, sansPont){   // sansPont : pour dessiner le sol, qui passe
     if(e < 12){ const k = doux(1 - Math.max(0, e)/12); h = h*(1-k) - 1.7*k; }           // les berges descendent vers l'eau
     const p = surPont(x, z);
     h *= doux(Math.min(x-MONDE.x0, MONDE.x1-x, z-MONDE.z0, MONDE.z1-z)/45);              // tout au bord de la carte, le sol redevient plat
+    if(PLATS.length){ const L = PLATS_CASES.get(Math.floor(x/32)*4096 + Math.floor(z/32)); if(L) for(const q of L){ const d = Math.hypot(x-q.x, z-q.z); if(d < q.r + q.f){ const t = doux((d - q.r)/q.f); h = q.h*(1-t) + h*t; } } }
     if(!sansPont && Math.abs(p.w) < PONT.large/2 + 1 && Math.abs(p.u) < PONT.long/2 + 2){ const k = doux((PONT.long/2 + 2 - Math.abs(p.u))/4), c = Math.cos(Math.PI*p.u/(PONT.long + 4)); h = h*(1-k) + (0.3 + 0.8*c*c)*k; }   // un pont en dos d'âne   // le tablier du pont
   }
   return h;
@@ -2448,23 +2459,23 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     const PUBS = [["ŒUFS FRAIS", "de la ferme de Théo"], ["PARC DE THÉO", "manèges et piscine"], ["LAIT DU JOUR", "direct de la ferme"], ["PONTOWN", "la ville du pont"], ["BOULANGERIE", "de Théoville"], ["GRAINES", "pour de beaux champs"], ["MARCHÉ", "place de Théoville"], ["POMMES", "du verger"]];
     let nPub = 0, nArbres = 0; const compte = { maisons: 0, fermes: 0, panneaux: 0, ballots: 0 };
     const arbre = (x, z) => { if(nArbres < 175 && libre(x, z, 1.2, 4.5)){ arbreVille(x, z, 1 + Math.floor(rnd()*3)); nArbres++; return true; } return false; };
-    const maison = (x, z, a) => { poserMaison(x, z, a, Math.floor(rnd()*3) + 1); const g = new THREE.Group(); if(poserMachine(g, "jardin")){ g.position.set(x, relief(x, z) + 0.02, z); g.rotation.y = a + Math.PI; scene.add(g); } decorCampagne.push({ x, z, r: 9.5 }); };
+    const maison = (x, z, a) => { poserPlat(x, z, 9.8, 5); poserMaison(x, z, a, Math.floor(rnd()*3) + 1); const g = new THREE.Group(); if(poserMachine(g, "jardin")){ g.position.set(x, relief(x, z) + 0.02, z); g.rotation.y = a + Math.PI; scene.add(g); } decorCampagne.push({ x, z, r: 9.5 }); };
     for(const [l, w] of routes) for(let d = 26; d < l.total - 26; d += 23){
       const tirage = rnd(), cote0 = rnd() < 0.5 ? 1 : -1, q = pointSur(l, d + rnd()*10); let fait = false;
       for(const cote of [cote0, -cote0]){ if(fait) break;      // d'un côté de la route, sinon de l'autre
       const nx = -q.tz*cote, nz = q.tx*cote, vers = Math.atan2(-nx, -nz);      // vers : l'angle d'une façade qui regarde la route
       const en = e => [Math.round((q.x + nx*(w + e))*10)/10, Math.round((q.z + nz*(w + e))*10)/10];
       if(tirage < 0.30){ const n = 1 + Math.floor(rnd()*3); for(let k=0;k<n && nArbres < 75;k++){ const [x, z] = en(7 + rnd()*14); if(arbre(x + (rnd()-0.5)*8, z + (rnd()-0.5)*8)) fait = true; } }
-      else if(tirage < 0.52){ const [x, z] = en(15.5); if(piecesMachine("jardin") && libre(x, z, 9.3, 5.5)){ maison(x, z, vers + Math.PI); compte.maisons++; fait = true; } }
+      else if(tirage < 0.52){ const [x, z] = en(15.5); if(piecesMachine("jardin") && libre(x, z, 9.3, 5.5)){ maison(x, z, vers); compte.maisons++; fait = true; } }
       else if(tirage < 0.62){ const [x, z] = en(17), ax = x + q.tx*17, az = z + q.tz*17;                                   // une ferme : la maison, un hangar à côté, des ballots
         if(piecesMachine("jardin") && piecesMachine("annexe") && libre(x, z, 9.3, 5.5) && libre(ax, az, 9, 5.5)){
-          maison(x, z, vers + Math.PI); const g = new THREE.Group(); poserMachine(g, "annexe"); g.position.set(ax, relief(ax, az), az); g.rotation.y = vers + Math.PI; scene.add(g);
+          maison(x, z, vers); poserPlat(ax, az, 9.5, 5, relief(x, z)); const g = new THREE.Group(); poserMachine(g, "annexe"); g.position.set(ax, relief(ax, az), az); g.rotation.y = vers + Math.PI; scene.add(g);
           murs.push({ x: ax + nx*3.5, z: az + nz*3.5, l: 16, p: 0.6, a: vers + Math.PI }); decorCampagne.push({ x: ax, z: az, r: 9 });
           for(let k=0;k<3;k++){ const b = new THREE.Group(); if(poserMachine(b, k % 2 ? "ballot_paille" : "ballot_foin")){ const bx = ax - q.tx*(2 - k*1.6) - nx*1.5, bz = az - q.tz*(2 - k*1.6) - nz*1.5; b.position.set(bx, relief(bx, bz) + 0.05, bz); b.rotation.y = vers; b.scale.setScalar(2.2); scene.add(b); } }
           compte.fermes++; fait = true; } }
       else if(tirage < 0.77){ const [x, z] = en(6.5); if(libre(x, z, 2.6, 2.2)){                                              // un panneau publicitaire, tourné vers ceux qui arrivent
           const p = new THREE.Group(); p.position.set(x, relief(x, z), z); p.rotation.y = Math.atan2(q.tx, q.tz) + (rnd() < 0.5 ? 0 : Math.PI) + cote*0.35; scene.add(p);
-          for(const u of [-2, 2]) bloc(0.2, 3.4, 0.2, mSombre, u, 1.7, 0, p);
+          for(const u of [-2, 2]) bloc(0.2, 2.4, 0.2, mSombre, u, 1.2, 0, p);            // les poteaux s'arrêtent sous le panneau
           const t = texte(PUBS[nPub++ % PUBS.length]), a = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), t); a.position.set(0, 3.6, 0.09); p.add(a);
           const dos = new THREE.Mesh(a.geometry, t); dos.position.set(0, 3.6, -0.09); dos.rotation.y = Math.PI; p.add(dos); bloc(5.4, 2.8, 0.12, mSombre, 0, 3.6, 0, p);
           ronds.push({ x, z, r: 2.3 }); decorCampagne.push({ x, z, r: 3 }); compte.panneaux++; fait = true; } }
@@ -2480,6 +2491,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
       const k = 2 + Math.floor(rnd()*4); for(let i=0;i<k;i++){ const a = rnd()*6.283, e = 2 + rnd()*7; arbre(Math.round((x + Math.cos(a)*e)*10)/10, Math.round((z + Math.sin(a)*e)*10)/10); }
     }
     decorCampagne.compte = Object.assign(compte, { arbres: nArbres });
+    refaireSol();
   }
   {   // le panneau de direction : de l'autre côté de la route, en face de la sortie de la ferme ; la flèche montre l'ouest sur ses deux faces
     const p = new THREE.Group(); p.position.set(1.5, 0, 63.2); p.rotation.y = Math.PI; scene.add(p);
@@ -4027,7 +4039,7 @@ function montrerQualite(){
 }
 if(window.STYLE){
   STYLE.surChange = montrerQualite;
-  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g, cultures, culturesLoin], sansHerbe: (x, z) => { const n = caseEn(x, z); return n >= 0 && S.champs[caseChamp[n]]; } }, S.reg.qualite);
+  STYLE.installer({ rendu, scene, camera, sol, mobiles: [tracteur, abatteuse, fermier, camion.g, cultures, culturesLoin], sansHerbe: (x, z) => { const n = caseEn(x, z); if(n >= 0 && S.champs[caseChamp[n]]) return true; for(const q of SILOS){ if(!q.g) continue; const dx = x-q.g.x, dz = z-q.g.z; if(Math.abs(dx*q.g.c - dz*q.g.s) < GRILLE_SILO.l/2 + 0.7 && Math.abs(dx*q.g.s + dz*q.g.c) < GRILLE_SILO.p/2 + 0.7) return true; } return false; } }, S.reg.qualite);
 }
 montrerQualite();
 for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("click", () => {
@@ -4483,7 +4495,9 @@ if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere"
   const mGrille = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
   const routes = [[L_ROUTE, ROUTE.largeur/2 + 2.5]]; if(L_NORD) routes.push([L_NORD, 5.5]); for(const l of L_PONT) routes.push([l, 5.5]);
   for(const T of [BOURG, HAMEAU, PONTOWN]) if(T) for(const r of T.rues) routes.push([ligne(r), 7]);
-  const libre = (q, t) => { const sx = Math.sin(t), cz = Math.cos(t), gx = q.x + sx*GRILLE_SILO.loin, gz = q.z + cz*GRILLE_SILO.loin;
+  const jardins = decorCampagne.slice(); for(const T of [BOURG, HAMEAU, PONTOWN]) if(T) for(const m of T.maisons) jardins.push({ x: m.x, z: m.z, r: m.jardin ? 9.3 : 5 });
+  const libre = (q, t, loin) => { const sx = Math.sin(t), cz = Math.cos(t), gx = q.x + sx*loin, gz = q.z + cz*loin;
+    if(jardins.some(j => Math.hypot(j.x-gx, j.z-gz) < j.r + 7)) return false;
     if(murs.some(m => Math.abs(m.x-gx) < (m.l || 1)/2 + 6.5 && Math.abs(m.z-gz) < (m.p || 1)/2 + 6.5)) return false;
     for(let u=-GRILLE_SILO.l/2; u<=GRILLE_SILO.l/2; u+=1.83) for(let w=-GRILLE_SILO.p/2; w<=GRILLE_SILO.p/2; w+=2){ const px = gx + cz*u + sx*w, pz = gz - sx*u + cz*w;
       if(caseEn(px, pz) >= 0 || eau(px, pz) < 4 || routes.some(([l, d]) => pres(l, px, pz, 30).d < d)) return false;
@@ -4491,12 +4505,15 @@ if(GRANDE) for(const k of CLES_OUTILS) if(k !== "remorque" && k !== "betaillere"
     return true; };
   SILOS.forEach((q, n) => {
     const a = q.a || 0, choix = n === 0 ? [0, Math.PI/2, -Math.PI/2, Math.PI, 0.785, -0.785, 2.356, -2.356] : [a + Math.PI/2, a - Math.PI/2, a, a + Math.PI, a + 0.785, a - 0.785, a + 2.356, a - 2.356];
-    const t = choix.find(v => libre(q, v)); const th = t === undefined ? choix[0] : t;
-    q.g = { x: q.x + Math.sin(th)*GRILLE_SILO.loin, z: q.z + Math.cos(th)*GRILLE_SILO.loin, s: Math.sin(th), c: Math.cos(th), sur: t !== undefined };
-    const haut = Math.max(...[[-1,-1],[1,-1],[1,1],[-1,1],[0,0]].map(([u, w]) => relief(q.g.x + q.g.c*u*GRILLE_SILO.l/2 + q.g.s*w*GRILLE_SILO.p/2, q.g.z - q.g.s*u*GRILLE_SILO.l/2 + q.g.c*w*GRILLE_SILO.p/2)));
+    for(let k=0;k<8;k++) choix.push(a + 0.39 + k*0.785);
+    let t, loin = GRILLE_SILO.loin; for(const e of [GRILLE_SILO.loin, 10.5, 13, 16]){ t = choix.find(v => libre(q, v, e)); if(t !== undefined){ loin = e; break; } }
+    const th = t === undefined ? choix[0] : t;
+    q.g = { x: q.x + Math.sin(th)*loin, z: q.z + Math.cos(th)*loin, s: Math.sin(th), c: Math.cos(th), sur: t !== undefined };
+    const haut = poserPlat(q.g.x, q.g.z, 6.9, 3, relief(q.x, q.z));                 // une terrasse sous la grille, à la hauteur du pied du silo
     const m = new THREE.Mesh(new THREE.PlaneGeometry(GRILLE_SILO.p, GRILLE_SILO.l), mGrille); m.rotation.set(-Math.PI/2, 0, th + Math.PI/2, "YXZ"); m.rotation.order = "YXZ"; m.rotation.y = th + Math.PI/2; m.rotation.x = -Math.PI/2; m.rotation.z = 0;
     m.position.set(q.g.x, haut + 0.09, q.g.z); scene.add(m);
   });
+  refaireSol();
 }
 OUTILS.remorque.attele.userData.balles.forEach((m, n) => { m.name = "balle:" + n; });
 tenueFermiere.name = "tenue";
