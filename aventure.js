@@ -251,6 +251,7 @@ function voitDe(x0, z0, x1, z1){                // peut-on se voir d'un point à
   for(let i = 1; i < n; i++){ const k = i/n; if(solide(Math.round(x0 + (x1 - x0)*k), Math.round(z0 + (z1 - z0)*k), true, false)) return false; }
   return true;
 }
+function dansSalleChef(x, z){ const q = S && S.salle; return !!q && x > q.x0 - 0.5 && x < q.x1 + 0.5 && z > q.y0 - 0.5 && z < q.y1 + 0.5; }
 function hauteur(x, z){                         // le sol monte sur l'estrade du fond (une marche, puis le plateau) et descend dans son escalier
   const e = S && S.estrade; if(!e) return 0;
   const dx = Math.abs(x - e[0]), dz = z - (e[1] + 0.5);
@@ -288,7 +289,7 @@ function construire(n){
     } else sol(c, r, ["pave" + [0, 1, 2, 3, 4, 0, 1, 3, 2, 4, 5][(c*11 + r*7 + c*r*3) % 11], c, 0, r, h4(c, r), 1]);
   }
   for(const k in morceaux){ const f = fondre(morceaux[k]); f.userData.aJeter = true; decor.add(f); }
-  secousse = 0; S = { etage: n, cles: 0, temps: DUREE_ETAGE, chefMort: false, chef: null, touche: 0, depart: pl.depart, estrade: pl.estrade, estradeG: null, herse: 0, repos: 0, alerte: false, coupsVide: 0, morsures: 0, fini: false };
+  secousse = 0; S = { etage: n, cles: 0, temps: DUREE_ETAGE, chefMort: false, chef: null, touche: 0, depart: pl.depart, estrade: pl.estrade, salle: pl.chef, estradeG: null, herse: 0, repos: 0, alerte: false, coupsVide: 0, morsures: 0, fini: false };
   const lumiere = (x, y, z, coul, f, d) => sources.push({ x, y, z, coul, f, d });
   for(const k in murs){                          // ce qui est accroché aux murs regarde la salle : vers le sud
     const [c, r] = k.split(",").map(Number), d = vide(c, r + 1) ? [0, 1] : vide(c + 1, r) ? [1, 0] : null; if(!d) continue;
@@ -328,7 +329,7 @@ function construire(n){
 }
 function naitre(sorte, x, z){
   const t = SORTES[sorte], g = poser(t.mod, t.s); g.position.set(x, 0.15, z); decor.add(g);
-  const m = { sorte, t, x, z, mon: true, r: t.r, pv: t.pv, g, a: Math.random()*6.3, dx: 0, dz: 0, kx: 0, kz: 0, ph: Math.random(), att: hasard(1, 3), flash: 0, mort: 0, dort: !!t.dort, y: 0, coup: 0, repos: 0, ponte: 6, palier: t.pv - 3, grand: 0 };
+  const m = { sorte, t, x, z, x0: x, z0: z, mon: true, r: t.r, pv: t.pv, g, a: Math.random()*6.3, dx: 0, dz: 0, kx: 0, kz: 0, ph: Math.random(), att: hasard(1, 3), flash: 0, mort: 0, dort: !!t.dort, y: 0, coup: 0, repos: 0, ponte: 6, palier: t.pv - 3, grand: 0 };
   m.barre = new T3.Group(); const fond = new T3.Mesh(geoBarre, matBarreFond), plein = new T3.Mesh(geoBarrePleine, matBarre); plein.position.set(-0.33, 0, 0.01); m.barre.add(fond); m.barre.add(plein); m.plein = plein; m.barre.visible = false; decor.add(m.barre);
   monstres.push(m); return m;
 }
@@ -535,20 +536,22 @@ function vivre(m, dt){
   if(m.mort){ m.barre.visible = false; if(m.mort - dt <= 0) decor.remove(m.barre); m.mort -= dt; const k = Math.max(0, m.mort/0.45); g.scale.setScalar(t.s*k); g.rotation.y += dt*14; if(m.mort <= 0){ decor.remove(g); monstres.splice(monstres.indexOf(m), 1); } return; }
   const ex = heros.x - m.x, ez = heros.z - m.z, d = Math.hypot(ex, ez) || 0.001;
   if(d > 16 && !t.chef){ m.barre.visible = false; return; }
-  if(t.chef && !m.eveil){ if(d < 8.5 && !S.fini) m.eveil = true; else return; }      // le chef attend, immobile, qu'on entre dans sa salle : pas de bonds ni de secousses à l'autre bout de l'étage
+  const chezLui = t.chef && dansSalleChef(heros.x, heros.z);      // le chef ne s'occupe du héros que s'il est dans sa salle : il ne voit pas à travers les murs, lui non plus
+  if(t.chef && !m.eveil){ if(chezLui && !S.fini) m.eveil = true; else return; }      // le chef attend, immobile, qu'on entre dans sa salle : pas de bonds ni de secousses à l'autre bout de l'étage
   if(m.dort){ if(d < t.vue){ m.dort = false; succes("mordu"); dire("Attention ! Ce coffre-là a des dents !"); } else { tourne(g, "machoire", "x", 0); g.position.set(m.x, 0.15, m.z); g.rotation.y = m.dos === undefined ? Math.PI : m.dos; return; } }
   m.regard = (m.regard || 0) - dt;
-  if(m.regard <= 0){ m.regard = 0.25; m.vu = d < t.vue && (t.chef || voitDe(m.x, m.z, heros.x, heros.z)); if(m.vu) m.suit = 1.2; }
+  if(m.regard <= 0){ m.regard = 0.25; m.vu = t.chef ? chezLui : (d < t.vue && voitDe(m.x, m.z, heros.x, heros.z)); if(m.vu) m.suit = t.chef ? 0 : 1.2; }
   m.suit = Math.max(0, (m.suit || 0) - dt);
   const voit = (m.vu || m.suit > 0) && d < t.vue + 1 && !S.fini; let vx = 0, vz = 0, y = 0, ecrase = 1;
   if(voit){ m.dx = ex/d; m.dz = ez/d; }
-  else { m.att -= dt; if(m.att <= 0){ m.att = hasard(1, 3); if(Math.random() < 0.35){ m.dx = m.dz = 0; } else { const a = Math.random()*6.3; m.dx = Math.cos(a); m.dz = Math.sin(a); } } }
+  else if(t.chef){ const hx = m.x0 - m.x, hz = m.z0 - m.z, hd = Math.hypot(hx, hz); if(hd > 0.6){ m.dx = hx/hd; m.dz = hz/hd; } else m.dx = m.dz = 0; }      // le héros est sorti : le chef retourne au milieu de sa salle
+  else if(!t.chef){ m.att -= dt; if(m.att <= 0){ m.att = hasard(1, 3); if(Math.random() < 0.35){ m.dx = m.dz = 0; } else { const a = Math.random()*6.3; m.dx = Math.cos(a); m.dz = Math.sin(a); } } }
   const v = t.v*(voit ? 1 : 0.5);
   if(t.saut){                                       // les gluants (et le coffre vorace) avancent par bonds
     m.ph += dt*(voit ? 1.25 : 0.9); const p = m.ph % 1;
     if(p < 0.5){
       const gros = m.grand === 1; y = Math.sin(p/0.5*Math.PI)*(gros ? 1.6 : 0.45); vx = m.dx*v*2; vz = m.dz*v*2; ecrase = 1.12;
-    } else { ecrase = 1 - 0.22*Math.sin((p - 0.5)/0.5*Math.PI); if(m.sautait && m.grand === 1){ if(d < 9) secousse = 0.3; if(d < 2.1) toucher(1, m.x, m.z); } }
+    } else { ecrase = 1 - 0.22*Math.sin((p - 0.5)/0.5*Math.PI); if(m.sautait && m.grand === 1){ if(chezLui) secousse = 0.3; if(d < 2.1) toucher(1, m.x, m.z); } }
     const saute = p < 0.5; if(saute && !m.sautait && t.chef) m.grand = (Math.floor(m.ph) % 4 === 3) ? 1 : 0;
     m.sautait = saute; if(t.dort) tourne(g, "machoire", "x", saute ? 0.85 : 0.1 + 0.25*Math.abs(Math.sin(temps*9)));
   } else if(t.vol){
@@ -561,12 +564,12 @@ function vivre(m, dt){
     if(m.bondit > 0){ m.bondit -= dt; vx = m.bx*6.5; vz = m.bz*6.5; y = 0.25*Math.sin(Math.max(0, m.bondit)/0.42*Math.PI); }
     else { vx = m.dx*v; vz = m.dz*v; if(voit && m.att2 <= 0 && d < 5.5){ m.att2 = hasard(1.6, 2.4); m.bondit = 0.42; m.bx = m.dx; m.bz = m.dz; } }
     g.rotation.z = Math.sin(temps*18)*0.05*(Math.hypot(vx, vz) > 0.2 ? 1 : 0);
-    if(m.sorte === "tisseuse"){ m.ponte -= dt; if(m.ponte <= 0){ m.ponte = 7; if(monstres.filter(o => o.sorte === "mini" && !o.mort).length < 4){ naitre("mini", m.x + hasard(-1, 1), m.z + hasard(-1, 1)); dire("La Tisseuse appelle ses petites !"); } } }
+    if(m.sorte === "tisseuse" && voit){ m.ponte -= dt; if(m.ponte <= 0){ m.ponte = 7; if(monstres.filter(o => o.sorte === "mini" && !o.mort).length < 4){ naitre("mini", m.x + hasard(-1, 1), m.z + hasard(-1, 1)); dire("La Tisseuse appelle ses petites !"); } } }
   } else if(m.sorte === "golem"){                   // le golem lève les bras… et frappe le sol
     m.repos -= dt;
     if(m.coup > 0){
       m.coup -= dt; const k = 1 - m.coup/0.9; tourne(g, "brasG", "x", -2.6*Math.min(1, k*1.3)); tourne(g, "brasD", "x", -2.6*Math.min(1, k*1.3));
-      if(m.coup <= 0){ secousse = 0.4; m.repos = 2.4; if(d < 2.7) toucher(2, m.x, m.z); else dire("BOUM ! Raté ! Le golem a tapé à côté."); }
+      if(m.coup <= 0){ if(chezLui) secousse = 0.4; m.repos = 2.4; if(d < 2.7) toucher(2, m.x, m.z); else dire("BOUM ! Raté ! Le golem a tapé à côté."); }
     } else {
       const b = Math.sin(temps*4)*0.35; tourne(g, "brasG", "x", b); tourne(g, "brasD", "x", -b); vx = m.dx*v; vz = m.dz*v;
       if(voit && d < 2.2 && m.repos <= 0){ m.coup = 0.9; dire("Le golem lève les bras… Sauve-toi vite !", 2); }
@@ -664,7 +667,7 @@ function logique(dt){
   if(chute){ relever(); return; }
   if(S.chef && !S.chefMort){
     const d = Math.hypot(S.chef.x - heros.x, S.chef.z - heros.z);
-    if(d < 9){ vChef.style.display = "block"; vChef.firstChild.textContent = S.chef.t.nom; barreChef.style.width = Math.max(0, 100*S.chef.pv/S.chef.t.pv) + "%"; if(!S.chefVu){ S.chefVu = true; dire("Mesdames et messieurs… voici " + S.chef.t.nom + " !", 5); } }
+    if(dansSalleChef(heros.x, heros.z)){ vChef.style.display = "block"; vChef.firstChild.textContent = S.chef.t.nom; barreChef.style.width = Math.max(0, 100*S.chef.pv/S.chef.t.pv) + "%"; if(!S.chefVu){ S.chefVu = true; dire("Mesdames et messieurs… voici " + S.chef.t.nom + " !", 5); } }
     else vChef.style.display = "none";
   } else vChef.style.display = "none";
   // la caméra volante de l'émission tourne autour du héros
