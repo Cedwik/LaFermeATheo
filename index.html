@@ -291,7 +291,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-n", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-o", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -1181,14 +1181,25 @@ const ARBRES = {
 };
 
 // la forêt : des arbres que l'abatteuse peut couper
-const FORET = { x0: 24, x1: 112, z0: -92, z1: 8, arbres: 120 };   // les bords de la forêt et le nombre d'arbres
+// Sur la grande carte, la forêt est à l'écart de la ferme, au nord-est : un contour arrondi et irrégulier, la grotte dans une clairière au milieu, un passage sans arbres pour y arriver.
+const GROTTE = GRANDE ? { x: 124, z: -100, rx: 114, rz: -100 } : { x: 127, z: -40, rx: 117, rz: -40 };          // le rocher, et le rond devant l'entrée
+const FORET = GRANDE ? { cx: 124, cz: -100, x0: 54, x1: 194, z0: -170, z1: -30, arbres: 120, rayon: t => 52 + 9*Math.sin(3*t + 1) + 6*Math.sin(5*t + 2.3) }
+                     : { x0: 24, x1: 112, z0: -92, z1: 8, arbres: 120 };   // les bords de la forêt et le nombre d'arbres
+function dansForet(x, z, marge){ return FORET.rayon ? Math.hypot(x-FORET.cx, z-FORET.cz) < FORET.rayon(Math.atan2(z-FORET.cz, x-FORET.cx)) + (marge || 0) : x > FORET.x0 - (marge || 0) && x < FORET.x1 + (marge || 0) && z > FORET.z0 - (marge || 0) && z < FORET.z1 + (marge || 0); }
+const hGrotte = GRANDE ? poserPlat(GROTTE.x - 3, GROTTE.z, 15, 6) : 0;       // la clairière de la grotte est plate
 const foret = [];
 {
   let graine = 7; const hasard = () => (graine = (graine*16807) % 2147483647) / 2147483647;
   let essais = 0;
-  while(foret.length < FORET.arbres && essais++ < 6000){
+  while(foret.length < FORET.arbres && essais++ < 30000){
     const x = FORET.x0 + hasard()*(FORET.x1-FORET.x0), z = FORET.z0 + hasard()*(FORET.z1-FORET.z0);
     if(foret.some(a => Math.hypot(a.x-x, a.z-z) < 6.2)) continue;
+    if(FORET.rayon){        // dans le contour, hors de la clairière et du passage vers la grotte, loin des champs, de l'eau et des routes
+      if(!dansForet(x, z) || Math.hypot(x-GROTTE.x+3, z-GROTTE.z) < 17 || (x < GROTTE.x && Math.abs(z-GROTTE.z) < 4.5)) continue;
+      let pris = eau(x, z) < 10 || pres(L_ROUTE, x, z, 30).d < 14 || (L_NORD && pres(L_NORD, x, z, 30).d < 12) || presPont(x, z, 30) < 10;
+      for(let k=0;k<8 && !pris;k++) if(caseEn(x + Math.cos(k*0.785)*5, z + Math.sin(k*0.785)*5) >= 0) pris = true;
+      if(pris) continue;
+    }
     const g = new THREE.Group(); g.position.set(x, relief(x, z), z); scene.add(g);
     const sorte = SORTES[foret.length % SORTES.length];
     ARBRES[sorte](g, hasard); g.rotation.y = hasard()*6.28;
@@ -1207,10 +1218,9 @@ enseigne.position.set(0, scierieCao ? 7.15 : 5.9, scierieCao ? -0.1 : -2.6); ens
 const zoneBois = new THREE.Mesh(new THREE.RingGeometry(4.2,4.8,32), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
 zoneBois.rotation.x = -Math.PI/2; zoneBois.position.set(SCIERIE.x, 0.05, SCIERIE.z); scene.add(zoneBois);
 
-// la grotte mystérieuse, tout au bout, derrière la forêt : on y entre à pied pour lancer le jeu d'aventure
-const GROTTE = { x: 127, z: -40, rx: 117, rz: -40 };          // le rocher, et le rond devant l'entrée
+// la grotte mystérieuse, au milieu de la forêt : on y entre à pied pour lancer le jeu d'aventure
 {
-  const mRoche = mat(0x7d7480), mRoche2 = mat(0x696170), g = new THREE.Group(); g.position.set(GROTTE.x, 0, GROTTE.z); scene.add(g);
+  const mRoche = mat(0x7d7480), mRoche2 = mat(0x696170), g = new THREE.Group(); g.position.set(GROTTE.x, hGrotte, GROTTE.z); scene.add(g);
   const rocher = (r, x, y, z, m, ex, ey, ez) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), m); o.position.set(x, y, z); o.scale.set(ex, ey, ez); o.rotation.y = x*0.7 + z; o.castShadow = true; g.add(o); };
   rocher(8, 0, 2.2, 0, mRoche, 1, 0.85, 1.15); rocher(5, 2, 1.2, -7, mRoche2, 1, 0.8, 1); rocher(4.5, 1.5, 1, 7.5, mRoche2, 1, 0.75, 1); rocher(3, -5, 5.2, 0, mRoche2, 1, 0.6, 1.2);
   bloc(1.2, 4.6, 3.4, mat(0x100d12), -7.3, 2.3, 0, g);                                            // le trou noir de l'entrée
@@ -1219,11 +1229,15 @@ const GROTTE = { x: 127, z: -40, rx: 117, rz: -40 };          // le rocher, et l
   const m = texte(["GROTTE", "aventure"]), p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), m); p.position.set(-8.3, 6.6, 0); p.rotation.y = -Math.PI/2; g.add(p);
   ronds.push({ x: GROTTE.x, z: GROTTE.z, r: 8.2 }, { x: GROTTE.x+2, z: GROTTE.z-7, r: 4.5 }, { x: GROTTE.x+1.5, z: GROTTE.z+7.5, r: 4 });
   const rond = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.0, 28), new THREE.MeshBasicMaterial({ color: 0xb06cf0 }));
-  rond.rotation.x = -Math.PI/2; rond.position.set(GROTTE.rx, 0.08, GROTTE.rz); scene.add(rond);
+  rond.rotation.x = -Math.PI/2; rond.position.set(GROTTE.rx, hGrotte + 0.08, GROTTE.rz); scene.add(rond);
   // un panneau au coin de la forêt, pour trouver le chemin
   const pan = new THREE.Group(); pan.position.set(114, 0, 12); scene.add(pan); ronds.push({ x: 114, z: 12, r: 0.4 });
   bloc(0.2, 2.6, 0.2, mat(0x6b4a2b), 0, 1.3, 0, pan);
-  const mp = texte(["GROTTE", "tout droit ↑"]), a = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), mp); a.position.set(0, 3.2, 0.12); pan.add(a);
+  const mp = texte(GRANDE ? ["FORÊT", "et grotte ↑"] : ["GROTTE", "tout droit ↑"]), a = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), mp); a.position.set(0, 3.2, 0.12); pan.add(a);
+  if(GRANDE){   // un second panneau à l'orée de la forêt, au début du passage
+    const ex = FORET.cx - FORET.rayon(Math.PI) - 4, ez = GROTTE.z + 6, p2 = new THREE.Group(); p2.position.set(ex, relief(ex, ez), ez); p2.rotation.y = -Math.PI/2; scene.add(p2); ronds.push({ x: ex, z: ez, r: 0.4 });
+    bloc(0.2, 2.6, 0.2, mat(0x6b4a2b), 0, 1.3, 0, p2); const a2 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), texte(["GROTTE", "tout droit ↑"])); a2.position.set(0, 3.2, 0.12); p2.add(a2);
+  }
 }
 let grotteVue = false;
 function visiterGrotte(){
@@ -2459,7 +2473,7 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     const rues = []; for(const T of [BOURG, HAMEAU, PONTOWN]) if(T) for(const r of T.rues) rues.push(ligne(r));
     const interdit = (x, z) => Math.abs(x) > 580 || Math.abs(z) > 480 || (x > -118 && x < 148 && z > -28 && z < 92) || (x > -262 && x < -108 && z > 56 && z < 198)       // la ferme et sa station, le parc
       || (BOURG && Math.hypot(x-BOURG.x, z-BOURG.z) < BOURG.rayon + 30) || (HAMEAU && Math.hypot(x-HAMEAU.x, z-HAMEAU.z) < HAMEAU.rayon + 12) || (PONTOWN && Math.hypot(x-PONTOWN.x, z-PONTOWN.z) < PONTOWN.rayon + 8)
-      || (PONT && Math.hypot(x-PONT.x, z-PONT.z) < 30);
+      || (PONT && Math.hypot(x-PONT.x, z-PONT.z) < 30) || (FORET.rayon && dansForet(x, z, 12));
     const libre = (x, z, r, marge) => {
       for(let k=0;k<9;k++){ const a = k*0.785, px = k === 8 ? x : x + Math.cos(a)*r, pz = k === 8 ? z : z + Math.sin(a)*r;
         if(interdit(px, pz) || caseEn(px, pz) >= 0 || eau(px, pz) < 8 || routes.some(([l, w]) => pres(l, px, pz, 40).d < w + marge) || rues.some(l => pres(l, px, pz, 40).d < 9)) return false; }
@@ -3543,7 +3557,7 @@ function travaillerEquipe(dt){
   for(const o of equipe){
     if(!greve[clePoste(o.poste)]){
       // la nuit, il rentre au bord de son champ (ou de la forêt) et attend le matin ; il finit quand même une vente commencée
-      if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? VERS_SILO[o.poste.f][0] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
+      if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? VERS_SILO[o.poste.f][0] : FORET.rayon ? [FORET.cx - 64, FORET.cz + 8] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
       if(!nuit) o.rentre = false;
       if(o.attente > 0){
         o.attente -= dt;
@@ -4007,7 +4021,8 @@ function dessinerPlan(){
   const carre = (x0, x1, z0, z1, plein) => { x.fillStyle = plein; x.fillRect(X(x0), Z(z0), (x1-x0)*e, (z1-z0)*e); };
   const mot = (t, px, pz) => { x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.lineJoin = "round"; x.lineWidth = 5; x.strokeStyle = "#fffaf0"; x.strokeText(t, X(px), Z(pz)); x.fillStyle = "#2a1f12"; x.fillText(t, X(px), Z(pz)); };
   x.fillStyle = "#86b85a"; x.fillRect(0, 0, c.width, c.height);
-  CARTE.bois.slice(1).forEach(b => forme(b, "#3f7d3c")); carre(FORET.x0, FORET.x1, FORET.z0, FORET.z1, "#3f7d3c");
+  CARTE.bois.slice(1).forEach(b => forme(b, "#3f7d3c")); if(FORET.rayon){ const P = []; for(let k=0;k<48;k++){ const t = k/48*6.283, r = FORET.rayon(t) + 3; P.push([FORET.cx + Math.cos(t)*r, FORET.cz + Math.sin(t)*r]); } forme(P, "#3f7d3c"); x.beginPath(); x.arc(X(GROTTE.x), Z(GROTTE.z), Math.max(4, 9*e), 0, 6.283); x.fillStyle = "#7d7480"; x.fill(); }
+  else carre(FORET.x0, FORET.x1, FORET.z0, FORET.z1, "#3f7d3c");
   CHAMPS.forEach(ch => forme(ch.bord, "rgba(201,168,119,0.35)", "#7a5a34", true));
   trait(CARTE.riviere, "#5aa9dc", 17*e); forme(CARTE.lac, "#5aa9dc");
   trait(CARTE.route, "#55585d", 9*e); trait(CARTE.route_nord, "#55585d", 7*e); for(const l of L_PONT) trait(l.p, "#55585d", 7*e);
@@ -4024,7 +4039,7 @@ function dessinerPlan(){
   CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold " + Math.round(Math.min(46, 30 + vuePlan.k*3)) + "px sans-serif"; x.textAlign = "center"; x.lineWidth = 6; x.lineJoin = "round"; x.strokeStyle = S.champs[n] ? "#4a2a12" : "#fffaf0"; x.strokeText(String(n+1), X(ch.x), Z(ch.z)+11);
     x.fillStyle = S.champs[n] ? "#fff" : "#3a2410"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+11); });      // les numéros des champs, gros et cernés pour se lire sur un téléphone
   x.save(); x.translate(X(PONT.x), Z(PONT.z)); x.rotate(-PONT.cap); x.fillStyle = "#9a948a"; x.fillRect(-PONT.large*e/2-1, -PONT.long*e/2, PONT.large*e+2, PONT.long*e); x.restore();
-  mot("La ferme", 25, 76); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
+  mot("La ferme", 25, 76); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", FORET.rayon ? FORET.cx : 68, FORET.rayon ? FORET.cz - 26 : -44); if(FORET.rayon && vuePlan.k >= 2) mot("Grotte", GROTTE.x, GROTTE.z + 14); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
   for(const q of SILOS){ const gx = q.g ? q.g.x : q.x, gz = q.g ? q.g.z : q.z; x.fillStyle = "#3b3f45"; x.fillRect(X(gx)-4, Z(gz)-4, 8, 8); x.strokeStyle = "#ffd23f"; x.lineWidth = 1.5; x.strokeRect(X(gx)-4, Z(gz)-4, 8, 8); if(vuePlan.k >= 2) mot("Silo", gx, gz - 9/e*1.2); }      // les grilles des silos
   if(vuePlan.k >= 2.4){ mot("Hangar à outils", HANGAR.x, HANGAR.z + 2); mot("Réserve à graines", GRENIER.x, GRENIER.z + 12); mot("Maison", MAISON.x, MAISON.z + 2); mot("Hangar à foin", FOIN.x, FOIN.z + 2); mot("Enclos", ENCLOS.x, ENCLOS.z); mot("Scierie", SCIERIE.x, SCIERIE.z + 2); if(PONTOWN) mot("Place", PONTOWN.place[0], PONTOWN.place[1]); }
   if(S.offre){ const P = postesQuete(), p = P[S.offre.p % P.length]; x.beginPath(); x.arc(X(p.x), Z(p.z), 10, 0, 6.283); x.fillStyle = "#ffd23f"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#333"; x.stroke(); x.fillStyle = "#333"; x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.fillText("!", X(p.x), Z(p.z) + 5); }
@@ -4507,7 +4522,7 @@ if(GRANDE && piecesMachine("silo_champ")){
   const centres = CHAMPS.map(c => { let x = 0, z = 0; for(const p of c.bord){ x += p[0]; z += p[1]; } return { x: x/c.bord.length, z: z/c.bord.length, bord: c.bord }; });
   const versRoute = (x, z) => Math.min(pres(L_ROUTE, x, z).d, L_NORD ? pres(L_NORD, x, z).d : 999, presPont(x, z));
   const libre = (x, z) => {
-    if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12 || decorCampagne.some(q => Math.hypot(q.x-x, q.z-z) < q.r + 14) || arbresEnPlus.some(q => Math.hypot(q.x-x, q.z-z) < 5)) return false;
+    if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12 || (FORET.rayon && dansForet(x, z, 16)) || decorCampagne.some(q => Math.hypot(q.x-x, q.z-z) < q.r + 14) || arbresEnPlus.some(q => Math.hypot(q.x-x, q.z-z) < 5)) return false;
     for(let a=0;a<8;a++) if(caseEn(x + Math.cos(a*0.785)*6.5, z + Math.sin(a*0.785)*6.5) >= 0) return false;
     if(x > PARC.x0-12 && x < PARC.x1+12 && z > PARC.z0-12 && z < PARC.z1+12) return false;
     for(const l of [BOURG, HAMEAU]) if(l && Math.hypot(x-l.x, z-l.z) < (l.rayon || 90) + 15) return false;
