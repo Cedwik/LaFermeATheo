@@ -247,6 +247,10 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <input type="text" id="rNom" maxlength="24">
   <label class="reg" for="rVitesse">Vitesse du tracteur : <span id="vVitesse"></span></label>
   <input type="range" id="rVitesse" min="3" max="20" step="1">
+  <label class="reg" for="rEssence">Consommation d'essence : <span id="vEssence"></span></label>
+  <input type="range" id="rEssence" min="0" max="300" step="10">
+  <label class="reg" for="rDegats">Dégâts des chocs : <span id="vDegats"></span></label>
+  <input type="range" id="rDegats" min="0" max="300" step="10">
   <label class="reg" for="rOuvriers">Vitesse des ouvriers : <span id="vOuvriers"></span></label>
   <input type="range" id="rOuvriers" min="30" max="150" step="1">
   <label class="reg"><input type="checkbox" id="rVenteAuto"> Le silo vend tout de suite (sinon il garde la récolte)</label>
@@ -292,7 +296,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-28-c", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-28-d", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "modeles-grotte.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -312,6 +316,8 @@ const REGLAGES_DEPART = {
   couleur: "#3aa935",   // couleur du tracteur
   vitesse: 9,           // mètres par seconde
   venteAuto: false,     // true = le silo vend tout de suite ce qu'on y vide ; false = il le garde, on vend quand on veut
+  essence: 1,           // consommation d'essence : 1 = normale, 0 = le réservoir ne baisse jamais, 3 = trois fois plus vite
+  degats: 1,            // dégâts des chocs : 1 = normaux, 0 = véhicules incassables, 3 = trois fois plus fragiles
   ouvriers: 0.67,       // vitesse des ouvriers des champs et du foin : 1 = 7 mètres par seconde
   pousse: 1,            // 2 = les plantes poussent 2 fois plus vite ; 0.05 = 20 fois moins vite
   coupe: 1,             // secondes que met l'abatteuse pour couper un arbre
@@ -438,6 +444,7 @@ function charger(){
       if(typeof d.reg.nom==="string") s.reg.nom = d.reg.nom.slice(0,24);
       if(typeof d.reg.couleur==="string" && /^#[0-9a-f]{6}$/i.test(d.reg.couleur)) s.reg.couleur = d.reg.couleur.toLowerCase()==="#d6322b" ? REGLAGES_DEPART.couleur : d.reg.couleur;
       s.reg.vitesse = num(d.reg.vitesse,3,20,s.reg.vitesse);
+      s.reg.essence = num(d.reg.essence,0,3,s.reg.essence); s.reg.degats = num(d.reg.degats,0,3,s.reg.degats);
       s.reg.ouvriers = num(d.reg.ouvriers,0.3,1.5,s.reg.ouvriers); if(typeof d.reg.venteAuto === "boolean") s.reg.venteAuto = d.reg.venteAuto;
       s.reg.pousse = num(d.reg.pousse,0.05,5,s.reg.pousse);
       s.reg.coupe = num(d.reg.coupe,0,5,s.reg.coupe); s.reg.repousse = Math.round(num(d.reg.repousse,1,60,s.reg.repousse));
@@ -1957,9 +1964,9 @@ function collisions(){
 let dernierContact = 0;
 function abimer(elan){            // un choc trop rapide abîme le véhicule ; rester appuyé contre un obstacle ne compte qu'une fois
   const t = performance.now(), nouveau = t - dernierContact > 500; dernierContact = t;
-  if(!nouveau || elan <= CHOC_SANS_DEGAT) return;
+  if(!nouveau || elan <= CHOC_SANS_DEGAT || !(S.reg.degats > 0)) return;
   const avant = S.vie[actif]; if(avant <= 0) return;
-  S.vie[actif] = Math.max(0, Math.round(avant - (elan - CHOC_SANS_DEGAT + 1)*DEGATS_PAR_CHOC)); majVie();
+  S.vie[actif] = Math.max(0, Math.round(avant - (elan - CHOC_SANS_DEGAT + 1)*DEGATS_PAR_CHOC*S.reg.degats)); majVie();
   const quoi = actif === 0 ? "Ton tracteur" : actif === 1 ? "Ton abatteuse" : "Ton véhicule";
   if(S.vie[actif] <= 0) dire("🛑 " + quoi + " est en panne ! Va en ville chez le marchand de machines pour la réparation.");
   else if(S.vie[actif] < 30) dire("⚠️ " + quoi + " fume ! Fais réparer chez le marchand de machines, en ville.");
@@ -4026,7 +4033,7 @@ function avancer(dt){
     collisions();
     if(actif !== 2 && S.essence[actif] > 0){        // l'essence baisse très lentement, seulement quand on roule
       const avant = Math.ceil(S.essence[actif]);
-      S.essence[actif] = Math.max(0, S.essence[actif] - dt*100/(MINUTES_PLEIN*60)*Math.min(1, Math.abs(tr.v)/S.reg.vitesse));
+      S.essence[actif] = Math.max(0, S.essence[actif] - dt*100/(MINUTES_PLEIN*60)*S.reg.essence*Math.min(1, Math.abs(tr.v)/S.reg.vitesse));
       const apres = Math.ceil(S.essence[actif]);
       if(apres !== avant){ majVie(); if(apres === 15) dire("⛽ Il reste peu d'essence. Passe à la pompe : en face de la ferme, de l'autre côté de la route, ou près du parc."); if(apres === 0) dire("⛽ Réservoir vide ! Le moteur tourne au ralenti. Va doucement jusqu'à une pompe."); }
     }
@@ -4960,6 +4967,8 @@ function majCode(){
   $("vOuvriers").textContent = Math.round(S.reg.ouvriers*100) + " % (" + (VITESSE_OUVRIER*S.reg.ouvriers).toFixed(1).replace(".", ",") + " m/s)";
   $("vPousse").textContent = "×" + S.reg.pousse;
   $("vJournee").textContent = S.reg.journee + " min";
+  $("vEssence").textContent = S.reg.essence > 0 ? Math.round(S.reg.essence*100) + " % (un plein dure " + Math.round(MINUTES_PLEIN/S.reg.essence) + " min à fond)" : "0 % (le réservoir ne baisse jamais)";
+  $("vDegats").textContent = S.reg.degats > 0 ? Math.round(S.reg.degats*100) + " %" : "0 % (véhicules incassables)";
   $("vCoupe").textContent = S.reg.coupe + " s"; $("vRepousse").textContent = S.reg.repousse + " min";
   $("code").textContent =
     'nom     = "' + S.reg.nom + '";\n' +
@@ -4976,6 +4985,7 @@ function majCode(){
 function remplirAtelier(){
   $("rNom").value = S.reg.nom; $("rCouleur").value = S.reg.couleur;
   $("rOuvriers").value = Math.round(S.reg.ouvriers*100); $("rVenteAuto").checked = S.reg.venteAuto;
+  $("rEssence").value = Math.round(S.reg.essence*100); $("rDegats").value = Math.round(S.reg.degats*100);
   $("rVitesse").value = S.reg.vitesse; $("rPousse").value = POUSSES.reduce((m, v, i) => Math.abs(v-S.reg.pousse) < Math.abs(POUSSES[m]-S.reg.pousse) ? i : m, 0); $("rCoupe").value = S.reg.coupe; $("rRepousse").value = S.reg.repousse; $("rJournee").value = S.reg.journee; $("rNuit").checked = S.reg.nuit; habiller(); majCode();
 }
 function ouvrirOnglet(k){ for(const b of document.querySelectorAll("#onglets button")){ const oui = b.dataset.onglet === k; b.classList.toggle("on", oui); b.setAttribute("aria-selected", oui); } for(const p of document.querySelectorAll("#atelier section")) p.classList.toggle("ouverte", p.dataset.page === k); }
@@ -4998,6 +5008,8 @@ habiller();
 $("rJournee").addEventListener("input", e => { S.reg.journee = Math.min(30,Math.max(2,Math.round(parseFloat(e.target.value))||5)); majCode(); });
 $("rNuit").addEventListener("change", e => { S.reg.nuit = !!e.target.checked; eclairer(true); majCode(); });
 $("rPousse").addEventListener("input", e => { S.reg.pousse = POUSSES[Math.min(POUSSES.length-1, Math.max(0, Math.round(parseFloat(e.target.value)) || 0))]; majCode(); });
+$("rEssence").addEventListener("input", e => { const v = parseFloat(e.target.value); S.reg.essence = Math.min(3, Math.max(0, isFinite(v) ? v/100 : 1)); majCode(); });
+$("rDegats").addEventListener("input", e => { const v = parseFloat(e.target.value); S.reg.degats = Math.min(3, Math.max(0, isFinite(v) ? v/100 : 1)); majCode(); });
 $("rCoupe").addEventListener("input", e => { const v = parseFloat(e.target.value); S.reg.coupe = Math.min(5, Math.max(0, isFinite(v) ? v : 1)); majCode(); });
 $("rRepousse").addEventListener("input", e => { S.reg.repousse = Math.min(60, Math.max(1, Math.round(parseFloat(e.target.value)) || 15)); majCode(); });
 $("rDessin").addEventListener("change", e => {
