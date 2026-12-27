@@ -276,6 +276,12 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
   <button class="fermer" data-fermer>Retour au champ</button>
 </div></div>
 
+<!-- Si quelque chose casse, on le dit à l'écran au lieu de laisser une image vide : le message sert à trouver la panne. -->
+<script>
+window.montrerPanne = function(t){ try { var m = document.getElementById("msgT"); if(m && !m.dataset.panne){ m.dataset.panne = "1"; m.textContent = "⚠️ Le jeu a un problème : " + String(t).slice(0, 220) + " — fais une capture d'écran de ce message."; m.style.background = "#ffd6d6"; } } catch(e){} };
+window.addEventListener("error", function(e){ window.montrerPanne((e.message || "erreur inconnue") + " (" + String(e.filename || "").split("/").pop().split("?")[0] + ", ligne " + (e.lineno || "?") + ")"); });
+window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("promesse : " + (e.reason && e.reason.message || e.reason)); });
+</script>
 <!-- three.js version 0.128.0 (fixe), servie avec la page -->
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
@@ -284,7 +290,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-k", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-l", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -540,6 +546,7 @@ function majHud(){
 
 /* ================= la scène 3D ================= */
 const rendu = new THREE.WebGLRenderer({ canvas: $("vue"), antialias: true });
+$("vue").addEventListener("webglcontextlost", ev => { ev.preventDefault(); montrerPanne("le téléphone a coupé l'affichage 3D (mémoire pleine). Ferme les autres onglets et applis, puis recharge la page"); });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFSoftShadowMap;   // ombres douces
 const scene = new THREE.Scene();
@@ -2985,6 +2992,8 @@ function direCulture(dt){           // ce qui pousse là où l'on est, écrit en
   if($("iciT").textContent !== t) $("iciT").textContent = t; if(e.hidden) e.hidden = false;
 }
 
+const EN_PLUS = [animerVille, animerConjoint, chapeauSousToit, visiterReserve, animerQuetes, visiterSilo, direCulture];      // les ajouts récents, appelés à chaque image : si l'un casse, le jeu continue et le dit
+
 /* ================= le guide : la prochaine chose à faire, écrite en haut du menu ================= */
 function conseil(){
   const C = { herbe: 0, labour: 0, pousse: 0, mur: 0, paille: 0, foin: 0 }; let aMoi = false;
@@ -4067,7 +4076,7 @@ for(const b of document.querySelectorAll("[data-qualite]")) b.addEventListener("
 let avant = performance.now(), chrono = 0;
 function boucle(t){
   const dt = Math.min(0.1, (t-avant)/1000); avant = t;
-  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); animerVille(dt); animerConjoint(dt); chapeauSousToit(); visiterReserve(); animerQuetes(dt); visiterSilo(); direCulture(dt); produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
+  if(!document.querySelector(".voile.ouvert") && !(window.Aventure && Aventure.ouvert)){ animerParc(dt); avancer(dt); pousserBrouette(); visiterBatiments(); suivreGps(dt); animer(dt); animerPetits(dt); animerChien(dt); for(const f of EN_PLUS){ try { f(dt); } catch(e){ montrerPanne(f.name + " : " + e.message); } } produirePetits(dt); fumer(dt); circuler(dt); if(invite) eclairer(false); else { travaillerEquipe(dt); conduireCamion(dt); tempsQuiPasse(dt); } if(actif===2){ chercherVehicule(); porteMaison(); } visiterVille(); visiterFoin(); visiterParc(); visiterGrotte(); visiterAffiche(); }
   animerAutres(dt);
   helice.rotation.z += dt*EOLIENNE.vitesse;
   for(const g of nuages){        // les nuages restent au-dessus du joueur, où qu'il aille
