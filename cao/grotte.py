@@ -69,13 +69,18 @@ def estrade(d):                                            # la sortie de l'éta
     for x in (-1.0, 1.0): d.boite("roche_sombre", 1.0, 0.012, 0.02, x, 0.502, 0.0)
     d.boite("or", 3.04, 0.07, 0.07, 0, 0.47, 1.0); d.boite("dalle3", 3.0, 0.3, 0.42, 0, 0.17, 1.21); d.boite("roche_claire", 3.04, 0.04, 0.46, 0, 0.32, 1.21)
     for s in (-1, 1):
-        d.boite("roche_sombre", 0.06, 2.4, 2.0, s*0.53, -0.7, -1.0); d.boite("roche_sombre", 0.26, 2.9, 1.0, s*0.64, 1.45, -1.5); d.boite("roche_claire", 0.26, 1.5, 0.2, s*0.62, 1.25, -0.98)
-        d.boite("roche_claire", 0.2, 0.55, 0.2, s*1.38, 0.77, 0.86); d.cyl("cristal_bleu", 0.1, 0.3, s*1.38, 1.2, 0.86, cotes=6, r2=0.01); d.boule("roche", 0.45, s*0.6, 2.75, -1.4, tour=s); d.boule("roche_claire", 0.34, s*0.75, 0.9, -1.2, tour=s*2)
+        d.boite("roche_sombre", 0.06, 2.4, 2.0, s*0.53, -0.7, -1.0); d.boite("roche_sombre", 1.02, 2.9, 1.0, s*1.02, 1.45, -1.5); d.boite("roche_claire", 0.26, 1.5, 0.2, s*0.62, 1.25, -0.98)      # le mur de chaque côté du passage fait partie du modèle : aucun rocher ne dépasse dans l'ouverture
+        d.boite("roche_claire", 0.2, 0.55, 0.2, s*1.38, 0.77, 0.86); d.cyl("cristal_bleu", 0.1, 0.3, s*1.38, 1.2, 0.86, cotes=6, r2=0.01)
+        for x, y, z, r in ((1.2, 0.95, -1.12, 0.42), (1.15, 2.0, -1.15, 0.45), (1.1, 2.95, -1.4, 0.5), (1.45, 1.45, -1.2, 0.36)): d.boule(R.choice(["roche", "roche_claire", "roche"]), r, s*x, y, z, tour=R.random()*3, rx=R.random())
     d.boite("roche_sombre", 1.02, 0.9, 1.0, 0, 2.45, -1.5); d.boite("roche_claire", 1.5, 0.3, 0.26, 0, 2.12, -0.98); d.boite("or", 0.4, 0.34, 0.3, 0, 2.12, -0.98); d.boule("roche", 0.5, 0, 2.95, -1.5, tour=1)
-    d.boite("nuit", 1.0, 0.04, 2.0, 0, -1.9, -1.0); d.boite("nuit", 1.0, 4.0, 0.06, 0, 0.0, -1.97)
+    d.boite("nuit", 1.0, 0.04, 2.0, 0, -1.9, -1.0); d.boite("nuit", 1.0, 4.0, 0.06, 0, 0.0, -1.97); d.boite("roche_sombre", 1.0, 0.06, 1.0, 0, 1.98, -1.5)
     for k in range(9): d.boite("dalle3" if k % 2 else "dalle2", 1.0, 0.7, 0.2, 0, 0.5 - (k + 1)*0.2 - 0.35, -0.1 - k*0.2)
     for x in (-0.4, -0.2, 0, 0.2, 0.4): d.cyl("acier_clair", 0.035, 1.1, x, 1.05, 0.03, cotes=6); d.cyl("acier_clair", 0.05, 0.12, x, 1.66, 0.03, cotes=5, r2=0.004)
     for y in (0.75, 1.4): d.boite("acier_clair", 0.96, 0.06, 0.05, 0, y, 0.03)
+def torche_main(d):                                        # la torche qu'on tient à la main (et qu'on trouve par terre)
+    d.barre("bois_fonce", 0.055, (0, 0, 0), (0, 0.5, 0)); d.cyl("acier", 0.07, 0.08, 0, 0.5, 0, cotes=7, r2=0.09); d.boule("flamme", 0.11, 0, 0.64, 0, 1, 1.35, 1, fin=2); d.cyl("flamme", 0.08, 0.2, 0.01, 0.8, 0, cotes=6, r2=0.008); d.boule("jaune", 0.06, 0, 0.63, -0.03, 1, 1.3, 1)
+def boule_feu(d):
+    d.boule("flamme", 0.2, 0, 0, 0, fin=2); d.boule("jaune", 0.13, 0, 0, -0.08); d.cyl("flamme", 0.14, 0.4, 0, 0, 0.26, axe="z", cotes=6, r2=0.01)
 def fleche(d):
     d.barre("bois", 0.035, (0, 0, 0.3), (0, 0, -0.26)); d.boule("metal", 0.05, 0, 0, -0.31, 1, 1, 2.2); d.boite("rouge", 0.13, 0.012, 0.13, 0, 0, 0.27); d.boite("rouge", 0.012, 0.13, 0.13, 0, 0, 0.27)
 def arbalete(d):
@@ -83,8 +88,8 @@ def arbalete(d):
     for s in (-1, 1): d.barre("acier", 0.045, (0, 0, -0.29), (s*0.2, 0, -0.24)); d.barre("acier", 0.04, (s*0.2, 0, -0.24), (s*0.34, 0, -0.1)); d.barre("creme", 0.015, (s*0.34, 0, -0.1), (0, 0.03, 0.06))
     d.barre("bois", 0.03, (0, 0.05, 0.06), (0, 0.05, -0.36)); d.boule("metal", 0.04, 0, 0.05, -0.38, 1, 1, 1.8)
 
-HEROS = dict(regle=lambda mat, x, y, z: ("jambeG" if x < 0 else "jambeD") if (y < 0.45 and abs(x) < 0.25) else "bras" if x > 0.3 else "brasG" if x < -0.3 else None,
-             pivots={"jambeG": (-0.11, 0.5, 0), "jambeD": (0.11, 0.5, 0), "bras": (0.25, 0.86, 0), "brasG": (-0.25, 0.86, 0)})
+HEROS = dict(regle=lambda mat, x, y, z: ("jambeG" if x < 0 else "jambeD") if (y < 0.45 and abs(x) < 0.25) else "bras" if x > 0.3 else "bouclier" if x < -0.43 else "brasG" if x < -0.3 else None,
+             pivots={"jambeG": (-0.11, 0.5, 0), "jambeD": (0.11, 0.5, 0), "bras": (0.25, 0.86, 0), "brasG": (-0.25, 0.86, 0), "bouclier": (-0.25, 0.86, 0)})
 CHIEN = dict(regle=lambda mat, x, y, z: "queue" if (z > 0.44 and y > 0.45) else ("patte%d" % ((0 if x < 0 else 1) + (0 if z < 0.1 else 2))) if y < 0.3 else None,
              pivots={"queue": (0, 0.5, 0.45), "patte0": (-0.13, 0.34, -0.18), "patte1": (0.13, 0.34, -0.18), "patte2": (-0.13, 0.34, 0.36), "patte3": (0.13, 0.34, 0.36)})
 CHAUVE = dict(regle=lambda mat, x, y, z: ("aileG" if x < 0 else "aileD") if (abs(x) > 0.14 and y > 1.1) else None, pivots={"aileG": (-0.15, 1.38, 0.02), "aileD": (0.15, 1.38, 0.02)})
@@ -97,7 +102,7 @@ VORACE = dict(regle=lambda mat, x, y, z: "machoire" if (y > 0.5 and mat != "blan
 PICS = dict(regle=lambda mat, x, y, z: "pointes" if mat == "metal" else None, pivots={"pointes": (0, 0, 0)})
 
 MODELES = [fait("pave%d" % k, pave, k) for k in range(6)] + [fait("mur%d" % k, mur, k) for k in range(4)] + [fait("muret%d" % k, mur, k + 7, 0.36) for k in range(3)] + [
-    fait("eau", eau), fait("bord", bord), fait("pont", pont), fait("rails", rails), fait("estrade", estrade, regle=lambda mat, x, y, z: "herse" if mat == "acier_clair" else None, pivots={"herse": (0, 0, 0)}), fait("fleche", fleche), fait("arbalete", arbalete),
+    fait("eau", eau), fait("bord", bord), fait("pont", pont), fait("rails", rails), fait("estrade", estrade, regle=lambda mat, x, y, z: "herse" if mat == "acier_clair" else None, pivots={"herse": (0, 0, 0)}), fait("fleche", fleche), fait("arbalete", arbalete), fait("torche_main", torche_main), fait("boule_feu", boule_feu),
     fait("porte", G.porte), fait("torche_mur", G.torche, True, regle=FEU, pivots={"flamme": (0, 1.9, 0)}), fait("torche", G.torche, False, regle=FEU, pivots={"flamme": (0, 1.58, 0)}),
     fait("cristal_bleu", G.cristaux, "cristal_bleu"), fait("cristal_violet", G.cristaux, "cristal_violet"), fait("stalagmite", G.stalagmite), fait("tonneau", G.tonneau), fait("caisse", G.caisse), fait("sac", G.sac),
     fait("champis", G.champignons, "champi"), fait("champis_bleus", G.champignons, "champi_bleu"), fait("ossements", G.ossements), fait("gravats", G.gravats), fait("feu", G.feu_de_camp, regle=FEU, pivots={"flamme": (0, 0.14, 0)}),
