@@ -281,7 +281,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-g", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-h", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -623,7 +623,7 @@ Object.assign(soleil.shadow.camera, {left:-30,right:30,top:30,bottom:-30,near:1,
 scene.add(soleil); scene.add(soleil.target);
 
 const mat = c => new THREE.MeshLambertMaterial({ color: c });
-const ronds = [], murs = [];
+const ronds = [], murs = [], decorCampagne = [];      // decorCampagne : les maisons, fermes et panneaux posés le long des routes (pour ne rien poser d'autre dessus)
 const arbresEnPlus = [];      // les arbres du décor et des bois : ils rejoignent ceux de la forêt, pour qu'on puisse tous les couper
 // les modèles 3D du décor : chaque objet est fabriqué une seule fois puis recopié autant qu'on veut
 const DECOR = (window.MODELES_DECOR && window.MODELES_DECOR.objets) ? window.MODELES_DECOR.objets : null;
@@ -2430,6 +2430,56 @@ const BOUTIQUES = BATIMENTS.filter(b => b.rayon);
     if(DECOR) for(const [x, z] of [[px+9, pz+9], [px-9, pz+8], [px+8, pz-10]]) if(!Lr.some(l => pres(l, x, z, 30).d < 7)) arbreVille(x, z, 1 + (Math.abs(Math.round(x)) % 3));
     panneauRoute(-232, -306, 0.6, [T.nom.toUpperCase()], 5, 1.5);
     panneauRoute(206, -182, 0, ["← " + T.nom, "par le pont"], 5, 2.2); panneauRoute(-80, -279, 0, ["← " + T.nom], 5, 1.5);
+  }
+  if(GRANDE && DECOR){   // la campagne habitée : le long des routes, des maisons, des fermes, des arbres, des panneaux publicitaires, des tas de ballots — toujours aux mêmes endroits
+    let g0 = 20261227; const rnd = () => { g0 = (g0*1664525 + 1013904223) >>> 0; return g0/4294967296; };
+    const routes = [[L_ROUTE, ROUTE.largeur/2]]; if(L_NORD) routes.push([L_NORD, 3]); for(const l of L_PONT) routes.push([l, 3]);
+    const rues = []; for(const T of [BOURG, HAMEAU, PONTOWN]) if(T) for(const r of T.rues) rues.push(ligne(r));
+    const interdit = (x, z) => Math.abs(x) > 580 || Math.abs(z) > 480 || (x > -118 && x < 148 && z > -28 && z < 92) || (x > -262 && x < -108 && z > 56 && z < 198)       // la ferme et sa station, le parc
+      || (BOURG && Math.hypot(x-BOURG.x, z-BOURG.z) < BOURG.rayon + 30) || (HAMEAU && Math.hypot(x-HAMEAU.x, z-HAMEAU.z) < HAMEAU.rayon + 12) || (PONTOWN && Math.hypot(x-PONTOWN.x, z-PONTOWN.z) < PONTOWN.rayon + 8)
+      || (PONT && Math.hypot(x-PONT.x, z-PONT.z) < 30);
+    const libre = (x, z, r, marge) => {
+      for(let k=0;k<9;k++){ const a = k*0.785, px = k === 8 ? x : x + Math.cos(a)*r, pz = k === 8 ? z : z + Math.sin(a)*r;
+        if(interdit(px, pz) || caseEn(px, pz) >= 0 || eau(px, pz) < 8 || routes.some(([l, w]) => pres(l, px, pz, 40).d < w + marge) || rues.some(l => pres(l, px, pz, 40).d < 9)) return false; }
+      for(let k=0;k<8;k++){ const a = k*0.785; if(caseEn(x + Math.cos(a)*(r + 3), z + Math.sin(a)*(r + 3)) >= 0) return false; }
+      if(arbresEnPlus.some(q => Math.hypot(q.x-x, q.z-z) < r + 2.5) || ronds.some(q => Math.hypot(q.x-x, q.z-z) < r + q.r + 1.5) || murs.some(m => Math.hypot(m.x-x, m.z-z) < r + 8)) return false;
+      return !decorCampagne.some(q => Math.hypot(q.x-x, q.z-z) < r + q.r + 3);
+    };
+    const PUBS = [["ŒUFS FRAIS", "de la ferme de Théo"], ["PARC DE THÉO", "manèges et piscine"], ["LAIT DU JOUR", "direct de la ferme"], ["PONTOWN", "la ville du pont"], ["BOULANGERIE", "de Théoville"], ["GRAINES", "pour de beaux champs"], ["MARCHÉ", "place de Théoville"], ["POMMES", "du verger"]];
+    let nPub = 0, nArbres = 0; const compte = { maisons: 0, fermes: 0, panneaux: 0, ballots: 0 };
+    const arbre = (x, z) => { if(nArbres < 175 && libre(x, z, 1.2, 4.5)){ arbreVille(x, z, 1 + Math.floor(rnd()*3)); nArbres++; return true; } return false; };
+    const maison = (x, z, a) => { poserMaison(x, z, a, Math.floor(rnd()*3) + 1); const g = new THREE.Group(); if(poserMachine(g, "jardin")){ g.position.set(x, relief(x, z) + 0.02, z); g.rotation.y = a + Math.PI; scene.add(g); } decorCampagne.push({ x, z, r: 9.5 }); };
+    for(const [l, w] of routes) for(let d = 26; d < l.total - 26; d += 23){
+      const tirage = rnd(), cote0 = rnd() < 0.5 ? 1 : -1, q = pointSur(l, d + rnd()*10); let fait = false;
+      for(const cote of [cote0, -cote0]){ if(fait) break;      // d'un côté de la route, sinon de l'autre
+      const nx = -q.tz*cote, nz = q.tx*cote, vers = Math.atan2(-nx, -nz);      // vers : l'angle d'une façade qui regarde la route
+      const en = e => [Math.round((q.x + nx*(w + e))*10)/10, Math.round((q.z + nz*(w + e))*10)/10];
+      if(tirage < 0.30){ const n = 1 + Math.floor(rnd()*3); for(let k=0;k<n && nArbres < 75;k++){ const [x, z] = en(7 + rnd()*14); if(arbre(x + (rnd()-0.5)*8, z + (rnd()-0.5)*8)) fait = true; } }
+      else if(tirage < 0.52){ const [x, z] = en(15.5); if(piecesMachine("jardin") && libre(x, z, 9.3, 5.5)){ maison(x, z, vers + Math.PI); compte.maisons++; fait = true; } }
+      else if(tirage < 0.62){ const [x, z] = en(17), ax = x + q.tx*17, az = z + q.tz*17;                                   // une ferme : la maison, un hangar à côté, des ballots
+        if(piecesMachine("jardin") && piecesMachine("annexe") && libre(x, z, 9.3, 5.5) && libre(ax, az, 9, 5.5)){
+          maison(x, z, vers + Math.PI); const g = new THREE.Group(); poserMachine(g, "annexe"); g.position.set(ax, relief(ax, az), az); g.rotation.y = vers + Math.PI; scene.add(g);
+          murs.push({ x: ax + nx*3.5, z: az + nz*3.5, l: 16, p: 0.6, a: vers + Math.PI }); decorCampagne.push({ x: ax, z: az, r: 9 });
+          for(let k=0;k<3;k++){ const b = new THREE.Group(); if(poserMachine(b, k % 2 ? "ballot_paille" : "ballot_foin")){ const bx = ax - q.tx*(2 - k*1.6) - nx*1.5, bz = az - q.tz*(2 - k*1.6) - nz*1.5; b.position.set(bx, relief(bx, bz) + 0.05, bz); b.rotation.y = vers; b.scale.setScalar(2.2); scene.add(b); } }
+          compte.fermes++; fait = true; } }
+      else if(tirage < 0.77){ const [x, z] = en(6.5); if(libre(x, z, 2.6, 2.2)){                                              // un panneau publicitaire, tourné vers ceux qui arrivent
+          const p = new THREE.Group(); p.position.set(x, relief(x, z), z); p.rotation.y = Math.atan2(q.tx, q.tz) + (rnd() < 0.5 ? 0 : Math.PI) + cote*0.35; scene.add(p);
+          for(const u of [-2, 2]) bloc(0.2, 3.4, 0.2, mSombre, u, 1.7, 0, p);
+          const t = texte(PUBS[nPub++ % PUBS.length]), a = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), t); a.position.set(0, 3.6, 0.09); p.add(a);
+          const dos = new THREE.Mesh(a.geometry, t); dos.position.set(0, 3.6, -0.09); dos.rotation.y = Math.PI; p.add(dos); bloc(5.4, 2.8, 0.12, mSombre, 0, 3.6, 0, p);
+          ronds.push({ x, z, r: 2.3 }); decorCampagne.push({ x, z, r: 3 }); compte.panneaux++; fait = true; } }
+      else if(tirage < 0.86){ const [x, z] = en(8.5); if(piecesMachine("ballot_paille") && libre(x, z, 2.5, 2.5)){                    // un tas de ballots au bord du chemin
+          for(let k=0;k<4;k++){ const b = new THREE.Group(); poserMachine(b, "ballot_paille"); const bx = x + (k % 2 ? 0.9 : -0.9)*(k < 2 ? 1 : 0.4), bz = z + (k < 2 ? 0 : 0.2); b.position.set(bx, relief(bx, bz) + (k < 2 ? 0.05 : 1.15), bz); b.rotation.y = vers + (k < 2 ? 0 : 1.57); b.scale.setScalar(2.2); scene.add(b); }
+          ronds.push({ x, z, r: 1.9 }); decorCampagne.push({ x, z, r: 2.6 }); compte.ballots++; fait = true; } }
+      else fait = true;
+      }
+      if(!fait && nArbres < 75){ const c = rnd() < 0.5 ? 1 : -1, e = ROUTE.largeur/2 + 6 + rnd()*10; arbre(Math.round((q.x - q.tz*c*e)*10)/10, Math.round((q.z + q.tx*c*e)*10)/10); }      // pas de place pour mieux : un arbre
+    }
+    for(let n=0;n<520 && nArbres < 175;n++){               // et des bosquets dans les prés, loin de tout
+      const x = Math.round((-575 + rnd()*1150)*10)/10, z = Math.round((-475 + rnd()*950)*10)/10; if(!libre(x, z, 4, 6)) continue;
+      const k = 2 + Math.floor(rnd()*4); for(let i=0;i<k;i++){ const a = rnd()*6.283, e = 2 + rnd()*7; arbre(Math.round((x + Math.cos(a)*e)*10)/10, Math.round((z + Math.sin(a)*e)*10)/10); }
+    }
+    decorCampagne.compte = Object.assign(compte, { arbres: nArbres });
   }
   {   // le panneau de direction : de l'autre côté de la route, en face de la sortie de la ferme ; la flèche montre l'ouest sur ses deux faces
     const p = new THREE.Group(); p.position.set(1.5, 0, 63.2); p.rotation.y = Math.PI; scene.add(p);
@@ -4399,7 +4449,7 @@ if(GRANDE && piecesMachine("silo_champ")){
   const centres = CHAMPS.map(c => { let x = 0, z = 0; for(const p of c.bord){ x += p[0]; z += p[1]; } return { x: x/c.bord.length, z: z/c.bord.length, bord: c.bord }; });
   const versRoute = (x, z) => Math.min(pres(L_ROUTE, x, z).d, L_NORD ? pres(L_NORD, x, z).d : 999, presPont(x, z));
   const libre = (x, z) => {
-    if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12) return false;
+    if(Math.abs(x) > 565 || Math.abs(z) > 465 || caseEn(x, z) >= 0 || eau(x, z) < 14 || versRoute(x, z) < 12 || decorCampagne.some(q => Math.hypot(q.x-x, q.z-z) < q.r + 14) || arbresEnPlus.some(q => Math.hypot(q.x-x, q.z-z) < 5)) return false;
     for(let a=0;a<8;a++) if(caseEn(x + Math.cos(a*0.785)*6.5, z + Math.sin(a*0.785)*6.5) >= 0) return false;
     if(x > PARC.x0-12 && x < PARC.x1+12 && z > PARC.z0-12 && z < PARC.z1+12) return false;
     for(const l of [BOURG, HAMEAU]) if(l && Math.hypot(x-l.x, z-l.z) < (l.rayon || 90) + 15) return false;
