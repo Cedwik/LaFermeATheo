@@ -291,7 +291,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-z", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-28-a", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "modeles-grotte.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -3393,6 +3393,23 @@ const equipe = [], greve = {};                 // greve["champ0"] = true : pas p
 // le chemin de chaque champ jusqu'au silo, par les allées, pour ne pas rouler dans les autres champs
 // l'ouvrier d'un champ reste près de SON champ : il y arrive, il y attend la nuit, et il vide sa récolte à la grille du silo le plus proche (avant, tous allaient au silo de la ferme, à travers toute la carte)
 const bordChamp = f => { const n = champCases[f][0]; return [caseX[n], caseZ[n]]; };
+// le trajet du champ au silo ne coupe pas le champ d'un autre : si la ligne droite en traverse un, on le contourne par un de ses coins
+function coupeChamp(a, b, f){ const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d/3); for(let i = 0; i <= n; i++){ const k = i/n, c = caseEn(a[0] + (b[0] - a[0])*k, a[1] + (b[1] - a[1])*k); if(c >= 0 && caseChamp[c] !== f) return caseChamp[c]; } return -1; }
+function trajetVers(f, a, b){            // du bord du champ à un silo : tout droit, sinon en contournant le champ gênant par un coin ; rien si ça coupe encore
+  const g = coupeChamp(a, b, f); if(g < 0) return [b];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for(const n of champCases[g]){ x0 = Math.min(x0, caseX[n]); x1 = Math.max(x1, caseX[n]); z0 = Math.min(z0, caseZ[n]); z1 = Math.max(z1, caseZ[n]); }
+  let mieux = null, lm = Infinity;
+  for(const m of [9, 16, 26]) for(const p of [[x0 - m, z0 - m], [x1 + m, z0 - m], [x0 - m, z1 + m], [x1 + m, z1 + m]]){
+    if(coupeChamp(a, p, f) >= 0 || coupeChamp(p, b, f) >= 0) continue; const l = Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(b[0] - p[0], b[1] - p[1]); if(l < lm){ lm = l; mieux = p; } }
+  return mieux ? [mieux, b] : null;
+}
+const trajetsSilo = {};
+function trajetSilo(f){                  // le silo le plus proche qu'on peut rejoindre sans rouler dans le champ d'un autre
+  if(trajetsSilo[f]) return trajetsSilo[f];
+  const a = bordChamp(f), l = SILOS.map(q => q.g ? [q.g.x, q.g.z] : [q.x + 2.5, q.z + 2.5]).sort((p, q) => Math.hypot(p[0] - CHAMPS[f].x, p[1] - CHAMPS[f].z) - Math.hypot(q[0] - CHAMPS[f].x, q[1] - CHAMPS[f].z));
+  for(const b of l){ const t = trajetVers(f, a, b); if(t) return trajetsSilo[f] = t; }
+  return trajetsSilo[f] = [l[0] || [16.5, 14]];
+}
 function siloDuChamp(f){ let mieux = null, dm = Infinity; for(const q of SILOS){ const p = q.g ? [q.g.x, q.g.z] : [q.x + 2.5, q.z + 2.5], d = Math.hypot(p[0] - CHAMPS[f].x, p[1] - CHAMPS[f].z); if(d < dm){ dm = d; mieux = p; } } return mieux || [16.5, 14]; }
 const mOuvrier = new THREE.MeshLambertMaterial({ color: 0xffffff });
 if(MODELE){    // le tracteur des ouvriers : le même modèle, repeint en bleu
@@ -3472,7 +3489,7 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
 function trajet(o, points, fin){ o.chemin = points.map(p => ({ x: p[0], z: p[1] })); if(fin) o.chemin[o.chemin.length-1].fin = fin; }
 function deciderChamp(o){
   const f = o.poste.f, liste = champCases[f];
-  if(o.valeur > 0){ o.etat = "vente"; trajet(o, [siloDuChamp(f), bordChamp(f)], null); o.chemin[0].fin = "vendre"; return; }
+  if(o.valeur > 0){ const aller = trajetSilo(f); o.etat = "vente"; trajet(o, aller.concat(aller.slice(0, -1).reverse(), [bordChamp(f)]), null); o.chemin[aller.length - 1].fin = "vendre"; return; }
   let murs_ = 0, pousse = 0, laboure = 0, herbe = 0;
   for(const n of liste){ const k = S.cases[n];           // l'herbe à foin (qui pousse, mûre ou fauchée) ne le regarde pas : c'est l'ouvrier du foin, ou toi, qui la fauche et la presse
     if(k.e==="pousse"){ if(CULTURES[k.c].foin) continue; if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else if(k.e !== "foin") herbe++; }
