@@ -199,7 +199,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 
 <div class="voile" id="grotte"><div class="boite" style="text-align:center">
   <h2>🕳️ La grotte mystérieuse</h2>
-  <p>Il fait sombre là-dedans, et on entend des « blop blop »… Veux-tu lancer le jeu d'aventure ?</p>
+  <p>Il fait sombre là-dedans, on entend des « blop blop »… et de la musique de jeu télévisé ! Veux-tu entrer dans « Le Grand Donjon » ?</p>
   <div class="choix"><button id="grotteOui" class="on">⚔️ Oui, j'entre !</button><button id="grotteNon">Non, je reste</button></div>
 </div></div>
 
@@ -291,8 +291,8 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-o", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
-  var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
+  var VERSION = "2026-12-27-p", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var fichiers = ["style.js", "modeles-grotte.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
 </script>
@@ -1253,7 +1253,12 @@ $("grotteOui").addEventListener("click", () => {
   $("grotte").classList.remove("ouvert");
   if(!window.Aventure){ dire("Le jeu d'aventure n'est pas disponible ici."); return; }
   sauver(); for(const k in touches) touches[k] = false; cmd.x = cmd.y = 0;
-  Aventure.ouvrir(() => { for(const k in touches) touches[k] = false; dire("🕳️ Te revoilà à la ferme !"); });
+  const entre = Aventure.ouvrir(gain => {                  // au retour, les gemmes du donjon sont changées en pièces de la ferme
+    for(const k in touches) touches[k] = false;
+    const g = (typeof gain === "number" && isFinite(gain)) ? Math.max(0, Math.min(15000, Math.floor(gain))) : 0;
+    if(g > 0){ S.argent += g; majHud(); sauver(); dire("🕳️ Te revoilà à la ferme, avec " + g + " pièces de gemmes !"); } else dire("🕳️ Te revoilà à la ferme !");
+  }, rendu);
+  if(!entre) dire("Le Grand Donjon n'est pas disponible ici.");
 });
 
 // les pompes à essence : une en face de la ferme, de l'autre côté de la route, à côté du garage ; une près du parc. On roule dans le rond pour faire le plein.
