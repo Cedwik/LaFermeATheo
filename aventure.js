@@ -254,7 +254,7 @@ function hauteur(x, z){                         // le sol monte sur l'estrade du
 }
 function vider(){
   if(decor){ scene.remove(decor); decor.traverse(o => { if(o.userData.aJeter && o.geometry) o.geometry.dispose(); }); }
-  decor = new T3.Group(); scene.add(decor); choses = {}; monstres = []; butin = []; sources = []; flammes = []; fleches = []; crachats = []; proche = null;
+  decor = new T3.Group(); scene.add(decor); choses = {}; monstres = []; butin = []; sources = []; flammes = []; fleches = []; crachats = []; proche = null; for(const lp of lampes){ lp.userData.s = null; lp.userData.cible = 0; lp.intensity = 0; }
 }
 function ajouter(nom, x, y, z, a, s){ const g = poser(nom, s); g.position.set(x, y, z); g.rotation.y = a || 0; decor.add(g); if(g.userData.p.flamme) flammes.push(g); return g; }
 function construire(n){
@@ -342,7 +342,7 @@ feuille.textContent = "body.donjon > *:not(#vue):not(#donjon){visibility:hidden 
   + " #donjon button{font-family:inherit;cursor:pointer} #donjon .rond{position:absolute;border-radius:50%;border:4px solid #fffaf0;color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center}"
   + " #donjon .panneau{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fffaf0;color:#2b2233;border-radius:18px;padding:18px;width:min(92vw,430px);max-height:86vh;overflow:auto;box-shadow:0 6px 0 #0007;display:none;text-align:center}"
   + " #donjon .panneau button{display:block;width:100%;margin:8px 0 0;padding:12px;border:0;border-radius:12px;background:#2f8f3e;color:#fff;font-size:16px;font-weight:700} #donjon .panneau button[disabled]{background:#b9b3ad} #donjon .panneau button.gris{background:#6b6478}";
-const vCoeurs = $n("div", "left:8px;top:8px"), vBourse = $n("div", "right:8px;top:8px;text-align:right"), vEtage = $n("div", "left:50%;top:8px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:13px");
+const vCoeurs = $n("div", "left:8px;top:8px"), vBourse = $n("div", "right:8px;top:8px;text-align:right"), vEtage = $n("div", "left:50%;top:8px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums");
 const vMsg = $n("div", "left:50%;top:86px;transform:translateX(-50%);max-width:92%;text-align:center;background:#2b2233;color:#ffe9a8;display:none"), vChien = $n("div", "left:50%;bottom:176px;transform:translateX(-50%);max-width:88%;text-align:center;display:none");
 const vSucces = $n("div", "left:50%;top:132px;transform:translateX(-50%);background:#f4c430;color:#2b2233;display:none;white-space:nowrap"), vChef = $n("div", "left:50%;top:48px;transform:translateX(-50%);width:min(70vw,320px);padding:4px 8px;display:none;font-size:13px;text-align:center");
 const barreChef = $n("div", "height:10px;border-radius:5px;background:#d8343a;width:100%"); vChef.appendChild($n("div", "", "")); vChef.appendChild(barreChef);
@@ -679,8 +679,9 @@ function monterScene(){
 function dessiner(dt){
   const r = rendu(); if(!r || !scene) return;
   const toile = r.domElement, l = toile.clientWidth || toile.width, h = toile.clientHeight || toile.height, forme = l/Math.max(1, h);
-  vue.x += (heros.x - vue.x)*Math.min(1, dt*5); vue.z += (heros.z - vue.z)*Math.min(1, dt*5);
-  const recul = forme < 1 ? 1.08 + (1 - forme)*0.55 : 1;      // écran en hauteur : on recule un peu pour voir assez large secousse = Math.max(0, secousse - dt);
+  vue.x = heros.x; vue.z = heros.z;                // la caméra est fixée au héros : pas de retard qui varie d'une image à l'autre
+  const recul = forme < 1 ? 1.08 + (1 - forme)*0.55 : 1;      // écran en hauteur : on recule un peu pour voir assez large
+  secousse = Math.max(0, secousse - dt);
   const sx = secousse > 0 ? (Math.random() - 0.5)*secousse*0.35 : 0, sz = secousse > 0 ? (Math.random() - 0.5)*secousse*0.35 : 0;
   camera.aspect = forme; camera.updateProjectionMatrix();
   camera.position.set(vue.x + 8.6*recul + sx, 12.4*recul, vue.z + 8.6*recul + sz); camera.lookAt(vue.x + sx, 0.6, vue.z + sz);
@@ -689,8 +690,15 @@ function dessiner(dt){
   lampesT -= dt;
   if(lampesT <= 0){                                 // les cinq lumières les plus proches s'allument, les autres attendent
     lampesT = 0.2; const p = sources.map(s => [Math.hypot(s.x - vue.x, s.z - vue.z), s]).sort((a, b) => a[0] - b[0]);
-    for(let i = 0; i < lampes.length; i++){ const q = p[i], lp = lampes[i]; if(q && q[0] < 14){ const s = q[1]; lp.position.set(s.x, s.y, s.z); lp.color.setHex(s.coul); lp.intensity = s.f; lp.distance = s.d; } else lp.intensity = 0; }
+    const voulues = p.slice(0, lampes.length).filter(q => q[0] < 14).map(q => q[1]);
+    for(const lp of lampes) if(lp.userData.s && voulues.indexOf(lp.userData.s) < 0) lp.userData.cible = 0;            // cette lumière n'est plus parmi les plus proches : elle s'éteint doucement
+    for(const s of voulues){
+      let lp = lampes.find(q => q.userData.s === s);
+      if(!lp){ lp = lampes.find(q => !q.userData.s || (q.userData.cible === 0 && q.intensity < 0.02)); if(!lp) continue; lp.userData.s = s; lp.position.set(s.x, s.y, s.z); lp.color.setHex(s.coul); lp.distance = s.d; lp.intensity = 0; }
+      lp.userData.cible = s.f;
+    }
   }
+  for(const lp of lampes){ const c = lp.userData.cible || 0; lp.intensity += (c - lp.intensity)*Math.min(1, dt*4); if(c === 0 && lp.intensity < 0.02){ lp.intensity = 0; lp.userData.s = null; } }
   r.setRenderTarget(null); r.shadowMap.autoUpdate = true; r.render(scene, camera);
 }
 let moteur = null;                              // le moteur de dessin de la ferme, prêté à l'ouverture : un seul écran 3D pour les deux jeux
