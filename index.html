@@ -296,7 +296,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-28-d", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-28-e", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "modeles-grotte.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -3179,12 +3179,33 @@ const NICHE = { x: MAISON.x - 7.5, z: MAISON.z - 1.5 };      // la niche, à cô
 function ordreChien(){               // à pied, près du chien ou de sa niche : « reste à la ferme » ou « viens avec moi »
   if(!chien.pret || $("bChien").hidden) return;
   S.chienReste = !S.chienReste; sauver();
-  dire(S.chienReste ? "🐶 Compris ! Il garde la ferme, couché devant sa niche." : "🐶 Ouaf ! Il te suit de nouveau partout.");
+  dire(S.chienReste ? "🐶 Compris ! Il garde la ferme : il se promène dans la cour, et dort devant sa niche la nuit." : "🐶 Ouaf ! Il te suit de nouveau partout.");
+}
+// Quand il garde la ferme, le chien se promène dans toute la cour : il choisit un coin, y trotte, renifle un moment, repart. La nuit, il dort devant sa niche.
+const COUR_CHIEN = { x0: -58, x1: 82, z0: 14, z1: 56 };
+function libreChien(x, z){          // un endroit où il peut aller : ni dans un mur, ni dans l'eau, ni dans un champ, ni sur la route
+  if(caseEn(x, z) >= 0 || eau(x, z) < 2 || pres(L_ROUTE, x, z, 30).d < 6) return false;
+  for(const m of murs){ const co = m.a ? Math.cos(m.a) : 1, si = m.a ? Math.sin(m.a) : 0, ex = x - m.x, ez = z - m.z; if(Math.abs(ex*co - ez*si) < m.l/2 + 0.9 && Math.abs(ex*si + ez*co) < m.p/2 + 0.9) return false; }
+  return true;
+}
+function butChien(c){               // le prochain coin à aller voir : on en essaie quelques-uns, on garde le premier qu'il peut rejoindre tout droit
+  for(let n = 0; n < 12; n++){
+    const x = COUR_CHIEN.x0 + Math.random()*(COUR_CHIEN.x1 - COUR_CHIEN.x0), z = COUR_CHIEN.z0 + Math.random()*(COUR_CHIEN.z1 - COUR_CHIEN.z0), d = Math.hypot(x - c.x, z - c.z);
+    if(d < 6 || !libreChien(x, z)) continue; let ok = true;
+    for(let k = 1, m = Math.ceil(d/1.5); k < m && ok; k++) ok = libreChien(c.x + (x - c.x)*k/m, c.z + (z - c.z)*k/m);
+    if(ok){ c.bx = x; c.bz = z; return; }
+  }
+  c.bx = NICHE.x; c.bz = NICHE.z - 1.9;                     // rien trouvé : il revient vers sa niche
 }
 function animerChien(dt){
   if(!chien.pret) return;
   const c = chien; c.t += dt;
-  const reste = S.chienReste && NICHE.prete, bx = reste ? NICHE.x : tr.x, bz = reste ? NICHE.z - 1.9 : tr.z;      // son but : toi, ou le devant de sa niche
+  const reste = S.chienReste && NICHE.prete, dodo = reste && S.reg.nuit && S.heure >= PART_DU_JOUR;
+  if(reste && !dodo){
+    if(c.bx === undefined || Math.hypot(c.x - NICHE.x, c.z - NICHE.z) > 400) butChien(c);
+    if(Math.hypot(c.bx - c.x, c.bz - c.z) < 0.4){ if(c.pause === undefined) c.pause = 3 + Math.random()*6; c.pause -= dt; if(c.pause <= 0){ c.pause = undefined; butChien(c); } }
+  } else { c.bx = undefined; c.pause = undefined; }
+  const bx = reste ? (dodo ? NICHE.x : c.bx) : tr.x, bz = reste ? (dodo ? NICHE.z - 1.9 : c.bz) : tr.z;      // son but : toi, un coin de la ferme, ou le devant de sa niche
   const dx = bx-c.x, dz = bz-c.z, d = Math.hypot(dx, dz), vite = Math.abs(tr.v), dj = Math.hypot(tr.x-c.x, tr.z-c.z);
   const enPickup = !reste && actif === 4 && d < 5 && !tour;
   let couche = false;
@@ -3195,8 +3216,8 @@ function animerChien(dt){
     const garde = reste ? 0.15 : actif === 2 ? 1.9 : 4.2; let court = 0;
     if(d > 90 && !reste){ c.x = tr.x + 3; c.z = tr.z + 3; }         // trop loin : il rattrape d'un coup
     else if(d > 400){ c.x = bx; c.z = bz; }
-    else if(d > garde){ court = Math.min(12, Math.max(2.5, (d-garde)*2.2, reste ? 0 : vite)); const pas = Math.min(court*dt, d-garde); c.x += dx/d*pas; c.z += dz/d*pas; let e = Math.atan2(-dx, -dz) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*10); }
-    else if(reste){ couche = true; let e = (dj < 12 ? Math.atan2(-(tr.x-c.x), -(tr.z-c.z)) : 0) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*4); }      // couché, il te regarde passer
+    else if(d > garde){ court = reste && !dodo ? 2.8 : Math.min(12, Math.max(2.5, (d-garde)*2.2, reste ? 0 : vite)); const pas = Math.min(court*dt, d-garde); c.x += dx/d*pas; c.z += dz/d*pas; let e = Math.atan2(-dx, -dz) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*10); }
+    else if(reste){ couche = dodo || c.pause > 4; let e = (dj < 12 ? Math.atan2(-(tr.x-c.x), -(tr.z-c.z)) : 0) - c.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); c.cap += e*Math.min(1, dt*4); }      // couché, il te regarde passer
     c.g.position.set(c.x, relief(c.x, c.z) + (court ? Math.abs(Math.sin(c.t*14))*0.12 : couche ? -0.2 : 0), c.z);
     c.g.rotation.set(0, c.cap, 0);
   }
