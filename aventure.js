@@ -76,7 +76,7 @@ function tracer(n, essai){
     return null;
   };
   const ordre = salles.filter(s => s.i !== depart && s.i !== chef).sort((a, b) => loin[b.i] - loin[a.i] || a.i - b.i);
-  const sCle = ordre[0], sGemme = ordre[1], sRepos = N >= 16 ? ordre[Math.floor(ordre.length/2)] : null, tresors = new Set([ordre[3], ordre[5], ordre[8], ordre[12]].filter(Boolean).map(s => s.i)); let estr = null;
+  const sCle = ordre[0], sGemme = ordre[1], sRepos = N >= 16 ? ordre[Math.floor(ordre.length/2)] : null, tresors = new Set([ordre[3], ordre[5], ordre[8], ordre[12]].filter(Boolean).map(s => s.i)); let estr = null; const devant = [];
   for(const s of salles){
     const mx = s.x0 + Math.floor(s.w/2), my = s.y0 + Math.floor(s.h/2);
     for(const c of [s.x0 + 1, s.x1 - 1]) mur(c, s.y0 - 1, "T");
@@ -89,8 +89,10 @@ function tracer(n, essai){
     }
     if(s.w >= 7 && s.h >= 6 && rnd() < 0.5) for(let r = s.y0 + 2; r <= s.y1 - 2; r++) for(let c = s.x0 + 2; c <= s.x1 - 2; c++){ g[r][c] = "~"; pris.add(K(c, r)); }
     const coffre = s === sCle ? "K" : s === sGemme ? "G" : tresors.has(s.i) ? "C" : null;
-    const adosse = () => { for(let k = 0; k < 40; k++){ const nord = rnd() < 0.65, c = nord ? s.x0 + ent(s.w) : s.x0, r = nord ? s.y0 : s.y0 + ent(s.h); if(dispo(c, r, true) && g[nord ? r - 1 : r][nord ? c : c - 1] === "#") return [c, r]; } return null; };      // règle : un coffre est toujours adossé au mur du fond ou au mur de gauche
-    if(coffre){ const q = (dispo(mx, s.y0, true) && g[s.y0 - 1][mx] === "#") ? [mx, s.y0] : adosse(); if(!q) return null; pose(q[0], q[1], coffre); if(coffre !== "K" && rnd() < 0.6){ const v = adosse(); if(v) pose(v[0], v[1], "*", "vorace"); } }
+    // règles : un coffre est toujours adossé au mur du fond ou au mur de gauche, et il n'y a jamais rien devant lui (la case de devant est réservée)
+    const adosse = () => { for(let k = 0; k < 40; k++){ const nord = rnd() < 0.65, c = nord ? s.x0 + ent(s.w) : s.x0, r = nord ? s.y0 : s.y0 + 1 + ent(s.h - 1); if(dispo(c, r, true) && g[nord ? r - 1 : r][nord ? c : c - 1] === "#" && dispo(nord ? c : c + 1, nord ? r + 1 : r, false)) return [c, r, nord ? c : c + 1, nord ? r + 1 : r]; } return null; };
+    const range = (q, ch, x) => { pose(q[0], q[1], ch, x); pris.add(K(q[2], q[3])); devant.push([q[2], q[3]]); };
+    if(coffre){ const q = (dispo(mx, s.y0, true) && g[s.y0 - 1][mx] === "#" && dispo(mx, s.y0 + 1, false)) ? [mx, s.y0, mx, s.y0 + 1] : adosse(); if(!q) return null; range(q, coffre); if(coffre !== "K" && rnd() < 0.6){ const v = adosse(); if(v) range(v, "*", "vorace"); } }
     if(s === sRepos){ const q = auHasard(s, true, false); if(q) pose(q[0], q[1], "F"); }
     for(const [c, r] of [[s.x0, s.y0], [s.x1, s.y0], [s.x0, s.y1], [s.x1, s.y1]]) if(rnd() < 0.35 && dispo(c, r, true)) pose(c, r, rnd() < 0.5 ? "x" : "v");
     for(let k = 1 + ent(3); k > 0; k--){ const q = auHasard(s, true, true); if(q) pose(q[0], q[1], tire(sp.decor)); }
@@ -114,7 +116,8 @@ function tracer(n, essai){
   }
   if(!B.has(K(estr[0], estr[1] + 2)) || A.has(K(estr[0], estr[1] + 2))) return null;
   for(const s of salles){ let ok = false; for(let r = s.y0; r <= s.y1 && !ok; r++) for(let c = s.x0; c <= s.x1; c++) if((s.i === chef ? B : A).has(K(c, r))){ ok = true; break; } if(!ok) return null; }
-  return { l: Lg, h: Hg, g, poses, porte, estrade: estr, depart: [dp[0], dp[1]], salles: salles.length, chef: salles[chef] };
+  for(const [c, r] of devant) if(g[r][c] !== "." || poses.some(q => q[0] === c && q[1] === r)) return null;      // rien devant un coffre
+  return { l: Lg, h: Hg, g, poses, porte, devant, estrade: estr, depart: [dp[0], dp[1]], salles: salles.length, chef: salles[chef] };
 }
 const plans = {};
 function plan(n){ if(!plans[n]) for(let e = 0; e < 80 && !plans[n]; e++) plans[n] = tracer(n, e); return plans[n]; }
