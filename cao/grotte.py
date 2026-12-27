@@ -62,6 +62,27 @@ def escalier(d):                                           # un trou dans le sol
     for s in (-1, 1): d.boite("roche_claire", 0.26, 0.5, 0.26, s*0.62, 0.45, -0.62); d.cyl("cristal_bleu", 0.1, 0.28, s*0.62, 0.84, -0.62, cotes=6, r2=0.01)
     d.boite("or", 0.4, 0.26, 0.04, 0, 0.42, 0.52); d.cyl("nuit", 0.01, 0.16, 0, 0.42, 0.495, cotes=3, r2=0.1, rx=PI)
 
+def estrade(d):                                            # la sortie de l'étage : une estrade au fond de la salle, une marche, puis l'escalier qui descend sous le mur (le nord est vers z négatif)
+    R = random.Random(9)
+    for x, z, sx, sz in ((-1.0, 0, 1.0, 2.0), (1.0, 0, 1.0, 2.0), (0, 0.5, 1.0, 1.0)): d.boite("dalle", sx, 0.42, sz, x, 0.21, z); d.boite("roche_claire", sx, 0.08, sz, x, 0.46, z)
+    for x in (-0.5, 0.5): d.boite("roche_sombre", 0.02, 0.012, 1.0, x, 0.502, 0.5)
+    for x in (-1.0, 1.0): d.boite("roche_sombre", 1.0, 0.012, 0.02, x, 0.502, 0.0)
+    d.boite("or", 3.04, 0.07, 0.07, 0, 0.47, 1.0); d.boite("dalle3", 3.0, 0.3, 0.42, 0, 0.17, 1.21); d.boite("roche_claire", 3.04, 0.04, 0.46, 0, 0.32, 1.21)
+    for s in (-1, 1):
+        d.boite("roche_sombre", 0.06, 2.4, 2.0, s*0.53, -0.7, -1.0); d.boite("roche_sombre", 0.26, 2.9, 1.0, s*0.64, 1.45, -1.5); d.boite("roche_claire", 0.26, 1.5, 0.2, s*0.62, 1.25, -0.98)
+        d.boite("roche_claire", 0.2, 0.55, 0.2, s*1.38, 0.77, 0.86); d.cyl("cristal_bleu", 0.1, 0.3, s*1.38, 1.2, 0.86, cotes=6, r2=0.01); d.boule("roche", 0.45, s*0.6, 2.75, -1.4, tour=s); d.boule("roche_claire", 0.34, s*0.75, 0.9, -1.2, tour=s*2)
+    d.boite("roche_sombre", 1.02, 0.9, 1.0, 0, 2.45, -1.5); d.boite("roche_claire", 1.5, 0.3, 0.26, 0, 2.12, -0.98); d.boite("or", 0.4, 0.34, 0.3, 0, 2.12, -0.98); d.boule("roche", 0.5, 0, 2.95, -1.5, tour=1)
+    d.boite("nuit", 1.0, 0.04, 2.0, 0, -1.9, -1.0); d.boite("nuit", 1.0, 4.0, 0.06, 0, 0.0, -1.97)
+    for k in range(9): d.boite("dalle3" if k % 2 else "dalle2", 1.0, 0.7, 0.2, 0, 0.5 - (k + 1)*0.2 - 0.35, -0.1 - k*0.2)
+    for x in (-0.4, -0.2, 0, 0.2, 0.4): d.cyl("acier_clair", 0.035, 1.1, x, 1.05, 0.03, cotes=6); d.cyl("acier_clair", 0.05, 0.12, x, 1.66, 0.03, cotes=5, r2=0.004)
+    for y in (0.75, 1.4): d.boite("acier_clair", 0.96, 0.06, 0.05, 0, y, 0.03)
+def fleche(d):
+    d.barre("bois", 0.035, (0, 0, 0.3), (0, 0, -0.26)); d.boule("metal", 0.05, 0, 0, -0.31, 1, 1, 2.2); d.boite("rouge", 0.13, 0.012, 0.13, 0, 0, 0.27); d.boite("rouge", 0.012, 0.13, 0.13, 0, 0, 0.27)
+def arbalete(d):
+    d.boite("bois_fonce", 0.07, 0.07, 0.62, 0, 0, 0); d.boite("bois", 0.09, 0.15, 0.1, 0, -0.09, 0.2); d.boite("acier", 0.1, 0.05, 0.06, 0, 0.02, -0.3)
+    for s in (-1, 1): d.barre("acier", 0.045, (0, 0, -0.29), (s*0.2, 0, -0.24)); d.barre("acier", 0.04, (s*0.2, 0, -0.24), (s*0.34, 0, -0.1)); d.barre("creme", 0.015, (s*0.34, 0, -0.1), (0, 0.03, 0.06))
+    d.barre("bois", 0.03, (0, 0.05, 0.06), (0, 0.05, -0.36)); d.boule("metal", 0.04, 0, 0.05, -0.38, 1, 1, 1.8)
+
 HEROS = dict(regle=lambda mat, x, y, z: ("jambeG" if x < 0 else "jambeD") if (y < 0.45 and abs(x) < 0.25) else "bras" if x > 0.3 else "brasG" if x < -0.3 else None,
              pivots={"jambeG": (-0.11, 0.5, 0), "jambeD": (0.11, 0.5, 0), "bras": (0.25, 0.86, 0), "brasG": (-0.25, 0.86, 0)})
 CHIEN = dict(regle=lambda mat, x, y, z: "queue" if (z > 0.44 and y > 0.45) else ("patte%d" % ((0 if x < 0 else 1) + (0 if z < 0.1 else 2))) if y < 0.3 else None,
@@ -72,11 +93,11 @@ SQUEL = dict(regle=lambda mat, x, y, z: ("brasG" if x < 0 else "bras") if abs(x)
              pivots={"brasG": (-0.24, 1.07, 0), "bras": (0.24, 1.07, 0), "jambeG": (-0.09, 0.62, 0), "jambeD": (0.09, 0.62, 0)})
 CAMERA = dict(regle=lambda mat, x, y, z: ("heliceG" if x < 0 else "heliceD") if (y > 0.215 and abs(x) > 0.2 and mat == "acier_clair") else None, pivots={"heliceG": (-0.34, 0.23, 0), "heliceD": (0.34, 0.23, 0)})
 COFFRE = dict(regle=lambda mat, x, y, z: "couvercle" if y > 0.5 else None, pivots={"couvercle": (0, 0.52, 0.3)})
-VORACE = dict(regle=lambda mat, x, y, z: "machoire" if (y > 0.7 or (y > 0.59 and z > -0.24)) else None, pivots={"machoire": (0, 0.55, 0.3)})
+VORACE = dict(regle=lambda mat, x, y, z: "machoire" if (y > 0.5 and mat != "blanc") else None, pivots={"machoire": (0, 0.52, 0.3)})
 PICS = dict(regle=lambda mat, x, y, z: "pointes" if mat == "metal" else None, pivots={"pointes": (0, 0, 0)})
 
 MODELES = [fait("pave%d" % k, pave, k) for k in range(6)] + [fait("mur%d" % k, mur, k) for k in range(4)] + [fait("muret%d" % k, mur, k + 7, 0.36) for k in range(3)] + [
-    fait("eau", eau), fait("bord", bord), fait("pont", pont), fait("rails", rails), fait("escalier", escalier),
+    fait("eau", eau), fait("bord", bord), fait("pont", pont), fait("rails", rails), fait("estrade", estrade, regle=lambda mat, x, y, z: "herse" if mat == "acier_clair" else None, pivots={"herse": (0, 0, 0)}), fait("fleche", fleche), fait("arbalete", arbalete),
     fait("porte", G.porte), fait("torche_mur", G.torche, True, regle=FEU, pivots={"flamme": (0, 1.9, 0)}), fait("torche", G.torche, False, regle=FEU, pivots={"flamme": (0, 1.58, 0)}),
     fait("cristal_bleu", G.cristaux, "cristal_bleu"), fait("cristal_violet", G.cristaux, "cristal_violet"), fait("stalagmite", G.stalagmite), fait("tonneau", G.tonneau), fait("caisse", G.caisse), fait("sac", G.sac),
     fait("champis", G.champignons, "champi"), fait("champis_bleus", G.champignons, "champi_bleu"), fait("ossements", G.ossements), fait("gravats", G.gravats), fait("feu", G.feu_de_camp, regle=FEU, pivots={"flamme": (0, 0.14, 0)}),

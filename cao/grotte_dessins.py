@@ -159,13 +159,15 @@ def coffre(d, ouvert=False, bande="or"):
         for y, p, h in ((0.57, 0.6, 0.1), (0.66, 0.5, 0.09), (0.735, 0.34, 0.06)):
             d.boite("bois", 0.9, h, p, 0, y, 0)
             for x in (-0.33, 0.33): d.boite(bande, 0.09, h + 0.012, p + 0.03, x, y, 0)
-    elif ouvert == "vorace":
-        d.boite("bois", 0.9, 0.12, 0.6, 0, 0.83, 0.12, rx=-0.55); d.boite("nuit", 0.82, 0.02, 0.52, 0, 0.5, 0); d.boite("coeur", 0.8, 0.02, 0.5, 0, 0.77, 0.1, rx=-0.55)
-        for x in (-0.33, 0.33): d.boite(bande, 0.09, 0.14, 0.63, x, 0.83, 0.12, rx=-0.55)
+    elif ouvert == "vorace":                               # le coffre vorace : dessiné la gueule fermée, le couvercle s'ouvre autour de sa charnière (dans le jeu)
+        for y, p, h in ((0.57, 0.6, 0.1), (0.66, 0.5, 0.09), (0.735, 0.34, 0.06)):
+            d.boite("bois", 0.9, h, p, 0, y, 0)
+            for x in (-0.33, 0.33): d.boite(bande, 0.09, h + 0.012, p + 0.03, x, y, 0)
+        d.boite("coeur", 0.8, 0.02, 0.5, 0, 0.512, 0); d.boite("nuit", 0.82, 0.02, 0.52, 0, 0.49, 0)
         for k in range(7):
-            x = -0.36 + k*0.12; d.cyl("blanc", 0.045, 0.14, x, 0.58, -0.27, cotes=4, r2=0.004); d.cyl("blanc", 0.004, 0.14, x + 0.06, 0.6, -0.2, cotes=4, r2=0.045, rx=-0.55)
-        d.barre("rose", 0.16, (0, 0.52, 0.1), (0.05, 0.5, -0.4)); d.barre("rose", 0.14, (0.05, 0.5, -0.4), (0.12, 0.2, -0.62)); d.boule("rose", 0.09, 0.12, 0.16, -0.64)
-        for s in (-1, 1): d.boule("flamme", 0.09, s*0.2, 0.98, -0.02); d.boule("nuit", 0.04, s*0.2, 0.97, -0.1); d.boite("bois_fonce", 0.2, 0.04, 0.05, s*0.2, 1.08, -0.04, rz=-s*0.4)
+            x = -0.36 + k*0.12; d.cyl("blanc", 0.045, 0.13, x, 0.455, -0.335, cotes=4, r2=0.004); d.cyl("os", 0.004, 0.13, x + 0.06, 0.575, -0.275, cotes=4, r2=0.045)
+        d.barre("rose", 0.15, (0, 0.47, -0.1), (0.06, 0.44, -0.42)); d.barre("rose", 0.13, (0.06, 0.44, -0.42), (0.12, 0.2, -0.6)); d.boule("rose", 0.085, 0.12, 0.16, -0.62)
+        for s in (-1, 1): d.boule("flamme", 0.085, s*0.2, 0.72, -0.22); d.boule("nuit", 0.04, s*0.2, 0.71, -0.295); d.boite("bois_fonce", 0.2, 0.04, 0.05, s*0.2, 0.82, -0.24, rz=-s*0.4)
     else:
         d.boite("bois", 0.9, 0.56, 0.1, 0, 0.8, 0.38, rx=-0.3); d.boite("bois_fonce", 0.8, 0.46, 0.02, 0, 0.79, 0.325, rx=-0.3)
         for x in (-0.33, 0.33): d.boite(bande, 0.09, 0.58, 0.12, x, 0.8, 0.385, rx=-0.3)
