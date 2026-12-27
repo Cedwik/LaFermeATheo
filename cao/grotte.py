@@ -69,7 +69,7 @@ def estrade(d):                                            # la sortie de l'éta
     for x in (-1.0, 1.0): d.boite("roche_sombre", 1.0, 0.012, 0.02, x, 0.502, 0.0)
     d.boite("or", 3.04, 0.07, 0.07, 0, 0.47, 1.0); d.boite("dalle3", 3.0, 0.3, 0.42, 0, 0.17, 1.21); d.boite("roche_claire", 3.04, 0.04, 0.46, 0, 0.32, 1.21)
     for s in (-1, 1):
-        d.boite("roche_sombre", 0.06, 2.4, 2.0, s*0.53, -0.7, -1.0); d.boite("roche_sombre", 1.02, 2.9, 1.0, s*1.02, 1.45, -1.5); d.boite("roche_claire", 0.26, 1.5, 0.2, s*0.62, 1.25, -0.98)      # le mur de chaque côté du passage fait partie du modèle : aucun rocher ne dépasse dans l'ouverture
+        d.boite("roche_sombre", 0.06, 1.9, 2.0, s*0.53, -0.96, -1.0); d.boite("roche_sombre", 1.02, 2.9, 1.0, s*1.02, 1.45, -1.5); d.boite("roche_claire", 0.26, 1.5, 0.2, s*0.62, 1.25, -0.98)      # le mur de chaque côté du passage fait partie du modèle : aucun rocher ne dépasse dans l'ouverture
         d.boite("roche_claire", 0.2, 0.55, 0.2, s*1.38, 0.77, 0.86); d.cyl("cristal_bleu", 0.1, 0.3, s*1.38, 1.2, 0.86, cotes=6, r2=0.01)
         for x, y, z, r in ((1.2, 0.95, -1.12, 0.42), (1.15, 2.0, -1.15, 0.45), (1.1, 2.95, -1.4, 0.5), (1.45, 1.45, -1.2, 0.36)): d.boule(R.choice(["roche", "roche_claire", "roche"]), r, s*x, y, z, tour=R.random()*3, rx=R.random())
     d.boite("roche_sombre", 1.02, 0.9, 1.0, 0, 2.45, -1.5); d.boite("roche_claire", 1.5, 0.3, 0.26, 0, 2.12, -0.98); d.boite("or", 0.4, 0.34, 0.3, 0, 2.12, -0.98); d.boule("roche", 0.5, 0, 2.95, -1.5, tour=1)

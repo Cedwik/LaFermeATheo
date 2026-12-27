@@ -49,7 +49,7 @@ function tracer(n, essai){
     const x0 = 2 + (i % nx)*CW + ent(CW - 1 - w), y0 = 2 + Math.floor(i/nx)*CHH + ent(CHH - 1 - h), s = { i, x0, y0, x1: x0 + w - 1, y1: y0 + h - 1, w, h };
     salles.push(s); for(let r = y0; r <= s.y1; r++) for(let c = x0; c <= s.x1; c++) g[r][c] = ".";
   }
-  const couloir = [], creuse = (c, r) => { if(g[r][c] === "#"){ g[r][c] = "."; couloir.push([c, r]); } }; let porte = null;
+  const droits = [], couloir = [], creuse = (c, r) => { if(g[r][c] === "#"){ g[r][c] = "."; couloir.push([c, r]); } }; let porte = null;
   for(const [a0, b0] of liens){
     const horiz = Math.abs(a0 - b0) === 1, a = salles[Math.min(a0, b0)], b = salles[Math.max(a0, b0)];          // a est à l'ouest (ou au nord) de b
     const pa = horiz ? [a.y0, a.y1] : [a.x0, a.x1], pb = horiz ? [b.y0, b.y1] : [b.x0, b.x1], de = (horiz ? a.x1 : a.y1) + 1, vers = (horiz ? b.x0 : b.y0) - 1;
@@ -58,6 +58,7 @@ function tracer(n, essai){
     if(hi >= lo) va = vb = lo + ent(hi - lo + 1); else { va = pa[0] + ent(pa[1] - pa[0]); vb = pb[0] + ent(pb[1] - pb[0]); }
     for(let u = de; u <= (va === vb ? vers : mil + 1); u++){ met(u, va); met(u, va + 1); }
     if(va !== vb){ for(let v = Math.min(va, vb); v <= Math.max(va, vb) + 1; v++){ met(mil, v); met(mil + 1, v); } for(let u = mil; u <= vers; u++){ met(u, vb); met(u, vb + 1); } }
+    if(va === vb && vers - de >= 4 && a.i !== chef && b.i !== chef) droits.push({ horiz, de, vers, v: va });
     if(a.i === chef) porte = horiz ? [[de, va], [de, va + 1]] : [[va, de], [va + 1, de]];
     if(b.i === chef) porte = horiz ? [[vers, vb], [vers, vb + 1]] : [[vb, vers], [vb + 1, vers]];
   }
@@ -103,6 +104,9 @@ function tracer(n, essai){
     for(let k = 0; k < nb; k++){ const q = auHasard(s, false, false); if(q) pose(q[0], q[1], "*", (s === sCle && k === 0) ? tire(sp.durs) : tire(sp.betes)); }
   }
   { const st = ordre.slice().reverse().find(s => !noires.has(s.i)), q = st && auHasard(st, false, false); if(!q) return null; pose(q[0], q[1], "i"); }      // la torche à ramasser, dans une salle éclairée proche du départ
+  // des couloirs à pics : deux rangées sur toute la largeur, qui montent l'une juste après l'autre — il faut passer au bon moment
+  const pieges = droits.filter((q, k) => k % 2 === 0).slice(0, 2 + n*2), rangees = [];
+  for(const q of pieges){ const m0 = Math.floor((q.de + q.vers)/2); for(let k = 0; k < 2; k++) for(const v of [q.v, q.v + 1]){ const c = q.horiz ? m0 + k : v, r = q.horiz ? v : m0 + k; if(g[r][c] === "." && !pris.has(K(c, r))){ poses.push([c, r, "^", k]); pris.add(K(c, r)); } } rangees.push(q); }
   // 4. on vérifie qu'on peut tout atteindre : porte fermée (sauf la salle du chef), puis porte ouverte
   const dur = new Set(); for(const q of poses) if(BLOQUANTS.includes(q[2])) dur.add(K(q[0], q[1]));
   const dp = poses.find(q => q[2] === "@"), quatre = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -120,7 +124,7 @@ function tracer(n, essai){
   if(!B.has(K(estr[0], estr[1] + 2)) || A.has(K(estr[0], estr[1] + 2))) return null;
   for(const s of salles){ let ok = false; for(let r = s.y0; r <= s.y1 && !ok; r++) for(let c = s.x0; c <= s.x1; c++) if((s.i === chef ? B : A).has(K(c, r))){ ok = true; break; } if(!ok) return null; }
   for(const [c, r] of devant) if(g[r][c] !== "." || poses.some(q => q[0] === c && q[1] === r)) return null;      // rien devant un coffre
-  return { l: Lg, h: Hg, g, poses, porte, devant, noires: salles.filter(s => noires.has(s.i)).map(s => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })), estrade: estr, depart: [dp[0], dp[1]], salles: salles.length, chef: salles[chef] };
+  return { l: Lg, h: Hg, g, poses, porte, devant, pieges: rangees.length, noires: salles.filter(s => noires.has(s.i)).map(s => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })), estrade: estr, depart: [dp[0], dp[1]], salles: salles.length, chef: salles[chef] };
 }
 const plans = {};
 function plan(n){ if(!plans[n]) for(let e = 0; e < 80 && !plans[n]; e++) plans[n] = tracer(n, e); return plans[n]; }
@@ -130,12 +134,12 @@ const SORTES = {
   piquant: { mod: "gluant_piquant", s: 0.8, r: 0.36, pv: 3, v: 1.7, vue: 6, saut: 1, or: 4 },
   chauve:  { mod: "chauve_souris", s: 0.7, r: 0.28, pv: 1, v: 2.5, vue: 7, vol: 1, or: 2 },
   squelette: { mod: "squelette", s: 0.8, r: 0.3, pv: 3, v: 1.9, vue: 7, or: 5 },
-  araignee: { mod: "araignee", s: 0.75, r: 0.38, pv: 2, v: 0.9, vue: 6, bond: 1, or: 4 },
+  araignee: { mod: "araignee", s: 0.75, r: 0.38, pv: 2, v: 0.7, vue: 6, bond: 1, or: 4 },
   champi:  { mod: "champi", s: 0.9, r: 0.34, pv: 4, v: 0.8, vue: 5, or: 3 },
   vorace:  { mod: "vorace", s: 0.8, r: 0.38, pv: 4, v: 1.7, vue: 1.7, saut: 1, dort: 1, or: 15 },
-  mini:    { mod: "araignee", s: 0.38, r: 0.2, pv: 1, v: 2.1, vue: 9, or: 1 },
+  mini:    { mod: "araignee", s: 0.38, r: 0.2, pv: 1, v: 1.3, vue: 9, or: 1 },
   roi:     { mod: "gluant_roi", s: 1.7, r: 0.75, pv: 12, v: 1.5, vue: 30, saut: 1, chef: 1, or: 40, nom: "Le Roi Gluant" },
-  tisseuse: { mod: "araignee", s: 1.9, r: 0.85, pv: 14, v: 1.0, vue: 30, bond: 1, chef: 1, or: 50, nom: "La Grande Tisseuse" },
+  tisseuse: { mod: "araignee", s: 1.9, r: 0.85, pv: 14, v: 0.8, vue: 30, bond: 1, chef: 1, or: 50, nom: "La Grande Tisseuse" },
   golem:   { mod: "golem", s: 1.45, r: 0.8, pv: 18, v: 0.95, vue: 30, chef: 1, or: 60, nom: "Le Golem de cristal" }
 };
 const SUCCES = {
@@ -331,7 +335,7 @@ function construire(n){
     else if(ch === "s"){ ajouter("stalagmite", c, Y, r, h4(c, r), 0.75); bloque(); }
     else if(ch === "p"){ ajouter("projecteur", c, Y, r, face(pl.chef.x0 + 4 - c, pl.chef.y0 + 4 - r), 0.7); bloque(); lumiere(c, 1.3, r, 0xffe0a0, 0.8, 7); }
     else if(ch === "W"){ ajouter("rails", c, 0, r, 0, 1); ajouter("wagonnet", c, 0.08, r, 0, 0.7); bloque(); }
-    else if(ch === "^") choses[k] = { t: "pics", c, r, g: ajouter("pics", c, 0.12, r, 0, 1), d: (c + r) % 2 };
+    else if(ch === "^") choses[k] = { t: "pics", c, r, g: ajouter("pics", c, 0.12, r, 0, 1), d: quoi === undefined ? ((c + r) % 2)*0.5 : quoi*0.08, f: quoi === undefined ? 0.42 : 0.35 };      // dans un couloir, les deux rangées montent presque ensemble (une petite vague) : on attend qu'elles redescendent, puis on court
     else if(ch === "C" || ch === "K" || ch === "G"){ choses[k] = { t: "coffre", c, r, quoi: ch, ouvert: false, a: 0, g: ajouter("coffre", c, Y, r, dos(c, r), 0.78) }; bloque(); }
     else if(ch === "i"){ if(!E.torche){ const g = poser("torche_main", 1); decor.add(g); butin.push({ quoi: "torche", x: c, z: r, vx: 0, vz: 0, y: 0.3, vy: 0, age: 1, g, r: 0.2, extra: null }); lumiere(c, 0.9, r, 0xffa040, 0.9, 5); } }
     else if(ch === "*"){ const m = naitre(quoi, c, r); if(SORTES[quoi].chef) S.chef = m; if(m.dort){ m.dos = dos(c, r); m.g.rotation.y = m.dos; } }
@@ -347,14 +351,15 @@ function construire(n){
 }
 function naitre(sorte, x, z){
   const t = SORTES[sorte], g = poser(t.mod, t.s); g.position.set(x, 0.15, z); decor.add(g);
-  const m = { sorte, t, x, z, x0: x, z0: z, mon: true, r: t.r, pv: t.pv, g, a: Math.random()*6.3, dx: 0, dz: 0, kx: 0, kz: 0, ph: Math.random(), att: hasard(1, 3), flash: 0, mort: 0, dort: !!t.dort, y: 0, coup: 0, repos: 0, ponte: 6, palier: t.pv - 3, grand: 0 };
+  const etage = S ? S.etage : 0, vie = t.chef ? t.pv : Math.round(t.pv*(1 + 0.5*etage));      // les chefs ont déjà chacun leur force
+  const m = { sorte, t, x, z, x0: x, z0: z, mon: true, r: t.r, pvMax: vie, vif: 1 + 0.1*etage, tape: (etage === 2 && (sorte === "squelette" || sorte === "piquant" || sorte === "champi" || sorte === "vorace")) ? 2 : 1, pv: vie, g, a: Math.random()*6.3, dx: 0, dz: 0, kx: 0, kz: 0, ph: Math.random(), att: hasard(1, 3), flash: 0, mort: 0, dort: !!t.dort, y: 0, coup: 0, repos: 0, ponte: 6, palier: vie - 3, grand: 0 };
   m.barre = new T3.Group(); const fond = new T3.Mesh(geoBarre, matBarreFond), plein = new T3.Mesh(geoBarrePleine, matBarre); plein.position.set(-0.33, 0, 0.01); m.barre.add(fond); m.barre.add(plein); m.plein = plein; m.barre.visible = false; decor.add(m.barre);
   monstres.push(m); return m;
 }
 const HAUT_BARRE = { araignee: 0.95, chauve_souris: 2.0, golem: 2.25, champi: 1.35, squelette: 1.85, vorace: 1.2 };
 function barreDeVie(m, d, y){                      // une petite barre rouge au-dessus du monstre, tournée vers la caméra : visible quand il est près ou déjà blessé
-  const b = m.barre, vu = !m.mort && !m.dort && (d < 7.5 || m.pv < m.t.pv) && d < 16 && !(nuit > 0.5 && d > (E.main === "torche" ? 6.5 : 1.8)); b.visible = vu; if(!vu) return;
-  b.position.set(m.x, 0.15 + y + (HAUT_BARRE[m.t.mod] || 1.15)*m.t.s + 0.2, m.z); b.quaternion.copy(camera.quaternion); m.plein.scale.x = Math.max(0.001, m.pv/m.t.pv); b.scale.setScalar(m.t.chef ? 1.8 : 1);
+  const b = m.barre, vu = !m.mort && !m.dort && (d < 7.5 || m.pv < m.pvMax) && d < 16 && !(nuit > 0.5 && d > (E.main === "torche" ? 6.5 : 1.8)); b.visible = vu; if(!vu) return;
+  b.position.set(m.x, 0.15 + y + (HAUT_BARRE[m.t.mod] || 1.15)*m.t.s + 0.2, m.z); b.quaternion.copy(camera.quaternion); m.plein.scale.x = Math.max(0.001, m.pv/m.pvMax); b.scale.setScalar(m.t.chef ? 1.8 : 1);
 }
 function lacher(quoi, x, z, n, extra){            // des choses à ramasser qui jaillissent : pièces, cœurs, clé, gemme, potion, boîte
   if(!libre(x, z, 0.2, false)){ const d = Math.hypot(heros.x - x, heros.z - z) || 1; x += (heros.x - x)/d*Math.min(d, 0.85); z += (heros.z - z)/d*Math.min(d, 0.85); if(!libre(x, z, 0.2, false)){ x = heros.x; z = heros.z; } }
@@ -450,10 +455,10 @@ function blesser(m, n, dx, dz){
   if(m.pv <= 0) mourir(m);
 }
 function mourir(m){
-  m.mort = 0.45; lacher("piece", m.x, m.z, Math.min(12, m.t.or), null); if(m.t.or > 12) gagner(m.t.or - 12);
+  const or = Math.round(m.t.or*(1 + 0.5*S.etage)); m.mort = 0.45; lacher("piece", m.x, m.z, Math.min(12, or), null); if(or > 12) gagner(or - 12);
   if(!m.t.chef && Math.random() < 0.2) lacher("coeur", m.x, m.z, 1);
   public_(m.t.chef ? 60 : 5); if(m.t.saut && !m.t.chef) succes("blop");
-  gagnerXp(m.t.chef ? 60 : m.sorte === "mini" ? 1 : m.t.pv*3 + 2);
+  gagnerXp(m.t.chef ? 60 + 30*S.etage : m.sorte === "mini" ? 1 : m.pvMax*3 + 2);
   if(m.t.chef){
     S.chefMort = true; succes(m.sorte); lacher("gemme", m.x, m.z, 1); lacher("coeur", m.x, m.z, 2);
     S.herse = 1; bloc[S.estrade[1]*L + S.estrade[0]] = 0;
@@ -555,7 +560,7 @@ function visiter(dt){                              // ce qui se passe près des 
     }
     else if(o.t === "feu" || o.t === "taupe"){ if(d < 1.7 && d < dm){ mieux = o; dm = d; } }
     else if(o.t === "pics"){
-      const t = (temps*0.42 + o.d*0.5) % 1, haut = t < 0.42, y = haut ? Math.min(1, t/0.06) : Math.max(0, 1 - (t - 0.42)/0.06);
+      const t = (temps*0.42 + o.d) % 1, haut = t < o.f, y = haut ? Math.min(1, t/0.06) : Math.max(0, 1 - (t - o.f)/0.06);
       const l = o.g.userData.p.pointes; if(l) for(const me of l) me.position.y = -0.36*(1 - y);
       if(y > 0.6 && d < 0.5) toucher(1, o.c, o.r);
     }
@@ -620,7 +625,7 @@ function vivre(m, dt){
   if(voit){ m.dx = ex/d; m.dz = ez/d; }
   else if(t.chef){ const hx = m.x0 - m.x, hz = m.z0 - m.z, hd = Math.hypot(hx, hz); if(hd > 0.6){ m.dx = hx/hd; m.dz = hz/hd; } else m.dx = m.dz = 0; }      // le héros est sorti : le chef retourne au milieu de sa salle
   else if(!t.chef){ m.att -= dt; if(m.att <= 0){ m.att = hasard(1, 3); if(Math.random() < 0.35){ m.dx = m.dz = 0; } else { const a = Math.random()*6.3; m.dx = Math.cos(a); m.dz = Math.sin(a); } } }
-  const v = t.v*(voit ? 1 : 0.5);
+  const v = t.v*m.vif*(voit ? 1 : 0.5);
   if(t.saut){                                       // les gluants (et le coffre vorace) avancent par bonds
     m.ph += dt*(voit ? 1.25 : 0.9); const p = m.ph % 1;
     if(p < 0.5){
@@ -635,8 +640,8 @@ function vivre(m, dt){
     m.att2 = (m.att2 || 0) - dt;
     m.fil = Math.max(0, (m.fil || 0) - dt);
     if(voit && m.vu && m.fil <= 0 && d < 6.5 && d > 1.2 && m.sorte !== "mini" && !(m.bondit > 0)){ m.fil = DELAI_FIL; cracher(m); }
-    if(m.bondit > 0){ m.bondit -= dt; vx = m.bx*6.5; vz = m.bz*6.5; y = 0.25*Math.sin(Math.max(0, m.bondit)/0.42*Math.PI); }
-    else { vx = m.dx*v; vz = m.dz*v; if(voit && m.att2 <= 0 && d < 5.5){ m.att2 = hasard(1.6, 2.4); m.bondit = 0.42; m.bx = m.dx; m.bz = m.dz; } }
+    if(m.bondit > 0){ m.bondit -= dt; vx = m.bx*VITESSE_BOND; vz = m.bz*VITESSE_BOND; y = 0.25*Math.sin(Math.max(0, m.bondit)/0.42*Math.PI); }
+    else { vx = m.dx*v; vz = m.dz*v; if(voit && m.att2 <= 0 && d < 5.5){ m.att2 = hasard(2.4, 3.4); m.bondit = 0.42; m.bx = m.dx; m.bz = m.dz; } }
     g.rotation.z = Math.sin(temps*18)*0.05*(Math.hypot(vx, vz) > 0.2 ? 1 : 0);
     if(m.sorte === "tisseuse" && voit){ m.ponte -= dt; if(m.ponte <= 0){ m.ponte = 7; if(monstres.filter(o => o.sorte === "mini" && !o.mort).length < 4){ naitre("mini", m.x + hasard(-1, 1), m.z + hasard(-1, 1)); dire("La Tisseuse appelle ses petites !"); } } }
   } else if(m.sorte === "golem"){                   // le golem lève les bras… et frappe le sol
@@ -654,13 +659,13 @@ function vivre(m, dt){
   }
   vx += m.kx; vz += m.kz; const am = Math.exp(-dt*7); m.kx *= am; m.kz *= am;
   const bute = bouger(m, vx*dt, vz*dt, !!t.vol); if(bute && !voit) m.att = 0;
-  if(d < m.r + heros.r + 0.08 && !(t.saut && y > 0.9)) toucher(1, m.x, m.z);
+  if(d < m.r + heros.r + 0.08 && !(t.saut && y > 0.9)) toucher(m.tape, m.x, m.z);
   if(m.dx || m.dz){ let da = face(m.dx, m.dz) - g.rotation.y; while(da > Math.PI) da -= 2*Math.PI; while(da < -Math.PI) da += 2*Math.PI; g.rotation.y += da*Math.min(1, dt*8); }
   m.flash = Math.max(0, m.flash - dt); const f = 1 + m.flash*1.6;
   barreDeVie(m, d, y);
   g.position.set(m.x, 0.15 + y + (t.vol ? 0.35 : 0), m.z); g.scale.set(t.s*f/Math.sqrt(ecrase), t.s*f*ecrase, t.s*f/Math.sqrt(ecrase));
 }
-const DELAI_FIL = 20, DUREE_COLLE = 2;
+const DELAI_FIL = 20, DUREE_COLLE = 2, VITESSE_BOND = 3.6;
 function cracher(m){                               // l'araignée crache un fil : s'il touche, le héros est collé sur place un moment
   const d = Math.hypot(heros.x - m.x, heros.z - m.z) || 1, b = new T3.Mesh(geoBoule, matFil), f = new T3.Mesh(geoFil, matFil); decor.add(b); decor.add(f);
   crachats.push({ x: m.x, z: m.z, dx: (heros.x - m.x)/d, dz: (heros.z - m.z)/d, vie: 1.1, m, b, f });
@@ -743,7 +748,7 @@ function logique(dt){
   if(aChoisir > 0 && !pause && !S.fini) monterNiveau();
   if(S.chef && !S.chefMort){
     const d = Math.hypot(S.chef.x - heros.x, S.chef.z - heros.z);
-    if(dansSalleChef(heros.x, heros.z)){ vChef.style.display = "block"; vChef.firstChild.textContent = S.chef.t.nom; barreChef.style.width = Math.max(0, 100*S.chef.pv/S.chef.t.pv) + "%"; if(!S.chefVu){ S.chefVu = true; dire("Mesdames et messieurs… voici " + S.chef.t.nom + " !", 5); } }
+    if(dansSalleChef(heros.x, heros.z)){ vChef.style.display = "block"; vChef.firstChild.textContent = S.chef.t.nom; barreChef.style.width = Math.max(0, 100*S.chef.pv/S.chef.pvMax) + "%"; if(!S.chefVu){ S.chefVu = true; dire("Mesdames et messieurs… voici " + S.chef.t.nom + " !", 5); } }
     else vChef.style.display = "none";
   } else vChef.style.display = "none";
   // la caméra volante de l'émission tourne autour du héros
