@@ -196,7 +196,7 @@ function construire(n){
     } else if(!sans[cle(c, r)]) sol.push(["pave" + [0, 1, 2, 3, 4, 0, 1, 3, 2, 4, 5][(c*11 + r*7 + c*r*3) % 11], c, 0, r, h4(c, r), 1]);
   }
   const fond = fondre(sol); fond.userData.aJeter = true; decor.add(fond);
-  S = { etage: n, cles: 0, temps: 600, chefMort: false, chef: null, touche: 0, depart: [1, 1], escalier: null, repos: 0, taupe: false, alerte: false, coupsVide: 0, morsures: 0, fini: false };
+  secousse = 0; S = { etage: n, cles: 0, temps: 600, chefMort: false, chef: null, touche: 0, depart: [1, 1], escalier: null, repos: 0, taupe: false, alerte: false, coupsVide: 0, morsures: 0, fini: false };
   const lumiere = (x, y, z, coul, f, d) => sources.push({ x, y, z, coul, f, d });
   for(const k in murs){                          // ce qui est accroché aux murs regarde la salle : vers le sud, sinon vers l'est
     const [c, r] = k.split(",").map(Number), d = vide(c, r + 1) ? [0, 1] : vide(c + 1, r) ? [1, 0] : null; if(!d) continue;
@@ -408,6 +408,7 @@ function vivre(m, dt){
   if(m.mort){ m.mort -= dt; const k = Math.max(0, m.mort/0.45); g.scale.setScalar(t.s*k); g.rotation.y += dt*14; if(m.mort <= 0){ decor.remove(g); monstres.splice(monstres.indexOf(m), 1); } return; }
   const ex = heros.x - m.x, ez = heros.z - m.z, d = Math.hypot(ex, ez) || 0.001;
   if(d > 16 && !t.chef){ return; }
+  if(t.chef && !m.eveil){ if(d < 8.5 && !S.fini) m.eveil = true; else return; }      // le chef attend, immobile, qu'on entre dans sa salle : pas de bonds ni de secousses à l'autre bout de l'étage
   if(m.dort){ if(d < t.vue){ m.dort = false; succes("mordu"); dire("Attention ! Ce coffre-là a des dents !"); } else { tourne(g, "machoire", "x", 0.5); g.position.set(m.x, 0.15, m.z); g.rotation.y = Math.PI; return; } }
   const voit = d < t.vue && !S.fini; let vx = 0, vz = 0, y = 0, ecrase = 1;
   if(voit){ m.dx = ex/d; m.dz = ez/d; }
@@ -417,7 +418,7 @@ function vivre(m, dt){
     m.ph += dt*(voit ? 1.25 : 0.9); const p = m.ph % 1;
     if(p < 0.5){
       const gros = m.grand === 1; y = Math.sin(p/0.5*Math.PI)*(gros ? 1.6 : 0.45); vx = m.dx*v*2; vz = m.dz*v*2; ecrase = 1.12;
-    } else { ecrase = 1 - 0.22*Math.sin((p - 0.5)/0.5*Math.PI); if(m.sautait && m.grand === 1){ secousse = 0.35; if(d < 2.1) toucher(1, m.x, m.z); } }
+    } else { ecrase = 1 - 0.22*Math.sin((p - 0.5)/0.5*Math.PI); if(m.sautait && m.grand === 1){ if(d < 9) secousse = 0.3; if(d < 2.1) toucher(1, m.x, m.z); } }
     const saute = p < 0.5; if(saute && !m.sautait && t.chef) m.grand = (Math.floor(m.ph) % 4 === 3) ? 1 : 0;
     m.sautait = saute; if(t.dort) tourne(g, "machoire", "x", saute ? -0.2 : 0.55);
   } else if(t.vol){
@@ -433,7 +434,7 @@ function vivre(m, dt){
     m.repos -= dt;
     if(m.coup > 0){
       m.coup -= dt; const k = 1 - m.coup/0.9; tourne(g, "brasG", "x", -2.6*Math.min(1, k*1.3)); tourne(g, "brasD", "x", -2.6*Math.min(1, k*1.3));
-      if(m.coup <= 0){ secousse = 0.5; m.repos = 2.4; if(d < 2.7) toucher(2, m.x, m.z); else dire("BOUM ! Raté ! Le golem a tapé à côté."); }
+      if(m.coup <= 0){ secousse = 0.4; m.repos = 2.4; if(d < 2.7) toucher(2, m.x, m.z); else dire("BOUM ! Raté ! Le golem a tapé à côté."); }
     } else {
       const b = Math.sin(temps*4)*0.35; tourne(g, "brasG", "x", b); tourne(g, "brasD", "x", -b); vx = m.dx*v; vz = m.dz*v;
       if(voit && d < 2.2 && m.repos <= 0){ m.coup = 0.9; dire("Le golem lève les bras… Sauve-toi vite !", 2); }
@@ -545,7 +546,7 @@ function dessiner(dt){
   const toile = r.domElement, l = toile.clientWidth || toile.width, h = toile.clientHeight || toile.height, forme = l/Math.max(1, h);
   vue.x += (heros.x - vue.x)*Math.min(1, dt*5); vue.z += (heros.z - vue.z)*Math.min(1, dt*5);
   const recul = forme < 1 ? 1.08 + (1 - forme)*0.55 : 1;      // écran en hauteur : on recule un peu pour voir assez large secousse = Math.max(0, secousse - dt);
-  const sx = secousse > 0 ? (Math.random() - 0.5)*secousse*0.6 : 0, sz = secousse > 0 ? (Math.random() - 0.5)*secousse*0.6 : 0;
+  const sx = secousse > 0 ? (Math.random() - 0.5)*secousse*0.35 : 0, sz = secousse > 0 ? (Math.random() - 0.5)*secousse*0.35 : 0;
   camera.aspect = forme; camera.updateProjectionMatrix();
   camera.position.set(vue.x + 8.6*recul + sx, 12.4*recul, vue.z + 8.6*recul + sz); camera.lookAt(vue.x + sx, 0.6, vue.z + sz);
   soleil.position.set(vue.x + 7, 16, vue.z + 3); soleil.target.position.set(vue.x, 0, vue.z);
