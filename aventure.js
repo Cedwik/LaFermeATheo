@@ -89,7 +89,8 @@ function tracer(n, essai){
     }
     if(s.w >= 7 && s.h >= 6 && rnd() < 0.5) for(let r = s.y0 + 2; r <= s.y1 - 2; r++) for(let c = s.x0 + 2; c <= s.x1 - 2; c++){ g[r][c] = "~"; pris.add(K(c, r)); }
     const coffre = s === sCle ? "K" : s === sGemme ? "G" : tresors.has(s.i) ? "C" : null;
-    if(coffre){ const q = dispo(mx, s.y0, true) ? [mx, s.y0] : auHasard(s, true, true); if(!q) return null; pose(q[0], q[1], coffre); if(coffre !== "K" && rnd() < 0.6){ const v = auHasard(s, true, true); if(v) pose(v[0], v[1], "*", "vorace"); } }
+    const adosse = () => { for(let k = 0; k < 40; k++){ const nord = rnd() < 0.65, c = nord ? s.x0 + ent(s.w) : s.x0, r = nord ? s.y0 : s.y0 + ent(s.h); if(dispo(c, r, true) && g[nord ? r - 1 : r][nord ? c : c - 1] === "#") return [c, r]; } return null; };      // règle : un coffre est toujours adossé au mur du fond ou au mur de gauche
+    if(coffre){ const q = (dispo(mx, s.y0, true) && g[s.y0 - 1][mx] === "#") ? [mx, s.y0] : adosse(); if(!q) return null; pose(q[0], q[1], coffre); if(coffre !== "K" && rnd() < 0.6){ const v = adosse(); if(v) pose(v[0], v[1], "*", "vorace"); } }
     if(s === sRepos){ const q = auHasard(s, true, false); if(q) pose(q[0], q[1], "F"); }
     for(const [c, r] of [[s.x0, s.y0], [s.x1, s.y0], [s.x0, s.y1], [s.x1, s.y1]]) if(rnd() < 0.35 && dispo(c, r, true)) pose(c, r, rnd() < 0.5 ? "x" : "v");
     for(let k = 1 + ent(3); k > 0; k--){ const q = auHasard(s, true, true); if(q) pose(q[0], q[1], tire(sp.decor)); }
@@ -220,8 +221,8 @@ const face = (dx, dz) => Math.atan2(-dx, -dz);        // l'angle qui tourne l'av
 /* ---------- 4. l'étage en cours ---------- */
 let scene = null, camera = null, soleil = null, lampe = null, lampes = [], sources = [], flammes = [];
 let decor = null;                              // le groupe de tout ce qui appartient à l'étage
-let G = [], L = 0, H = 0, bloc = null, choses = {}, monstres = [], butin = [], fleches = [], proche = null, S = null;
-const heros = { x: 0, z: 0, dx: 0, dz: 1, r: 0.27, coeurs: 3, inv: 0, coup: 0, tir: 0, tape: false, kx: 0, kz: 0, pas: 0, g: null, arc: null, arbalete: null };
+let G = [], L = 0, H = 0, bloc = null, choses = {}, monstres = [], butin = [], fleches = [], crachats = [], proche = null, S = null, geoBoule = null, geoFil = null, matFil = null;
+const heros = { x: 0, z: 0, dx: 0, dz: 1, r: 0.27, coeurs: 3, inv: 0, coup: 0, tir: 0, colle: 0, toile: null, tape: false, kx: 0, kz: 0, pas: 0, g: null, arc: null, arbalete: null };
 const chien = { x: 0, z: 0, a: 0, pas: 0, repos: 0, cible: null, g: null, parle: 12 }, drone = { g: null, t: 0 };
 const cle = (c, r) => c + "," + r;
 const caseEn = (c, r) => (r < 0 || r >= H || c < 0 || c >= L) ? "#" : G[r][c];
@@ -253,7 +254,7 @@ function hauteur(x, z){                         // le sol monte sur l'estrade du
 }
 function vider(){
   if(decor){ scene.remove(decor); decor.traverse(o => { if(o.userData.aJeter && o.geometry) o.geometry.dispose(); }); }
-  decor = new T3.Group(); scene.add(decor); choses = {}; monstres = []; butin = []; sources = []; flammes = []; fleches = []; proche = null;
+  decor = new T3.Group(); scene.add(decor); choses = {}; monstres = []; butin = []; sources = []; flammes = []; fleches = []; crachats = []; proche = null;
 }
 function ajouter(nom, x, y, z, a, s){ const g = poser(nom, s); g.position.set(x, y, z); g.rotation.y = a || 0; decor.add(g); if(g.userData.p.flamme) flammes.push(g); return g; }
 function construire(n){
@@ -290,7 +291,7 @@ function construire(n){
     else if(ch === "E") ajouter("ecran", c + d[0]*0.6, 1.75, r + d[1]*0.6, a, 0.7);
     else ajouter("banniere", c + d[0]*0.58, 2.35, r + d[1]*0.58, a, 0.8);
   }
-  const Y = 0.15;
+  const Y = 0.15, dos = (c, r) => !vide(c, r - 1) ? face(0, 1) : !vide(c - 1, r) ? face(1, 0) : !vide(c + 1, r) ? face(-1, 0) : !vide(c, r + 1) ? face(0, -1) : face(0, 1);      // un coffre tourne le dos au mur : il s'ouvre vers la salle
   for(const [c, r, ch, quoi] of pl.poses){
     const k = cle(c, r), bloque = () => { bloc[r*L + c] = 1; };
     if(ch === "F"){ choses[k] = { t: "feu", c, r, g: ajouter("feu", c, Y, r, 0.4, 0.8) }; bloque(); lumiere(c, 0.8, r, 0xffa040, 1.4, 9); }
@@ -307,14 +308,14 @@ function construire(n){
     else if(ch === "p"){ ajouter("projecteur", c, Y, r, face(pl.chef.x0 + 4 - c, pl.chef.y0 + 4 - r), 0.7); bloque(); lumiere(c, 1.3, r, 0xffe0a0, 0.8, 7); }
     else if(ch === "W"){ ajouter("rails", c, 0, r, 0, 1); ajouter("wagonnet", c, 0.08, r, 0, 0.7); bloque(); }
     else if(ch === "^") choses[k] = { t: "pics", c, r, g: ajouter("pics", c, 0.12, r, 0, 1), d: (c + r) % 2 };
-    else if(ch === "C" || ch === "K" || ch === "G"){ choses[k] = { t: "coffre", c, r, quoi: ch, ouvert: false, a: 0, g: ajouter("coffre", c, Y, r, Math.PI, 0.78) }; bloque(); }
-    else if(ch === "*"){ const m = naitre(quoi, c, r); if(SORTES[quoi].chef) S.chef = m; }
+    else if(ch === "C" || ch === "K" || ch === "G"){ choses[k] = { t: "coffre", c, r, quoi: ch, ouvert: false, a: 0, g: ajouter("coffre", c, Y, r, dos(c, r), 0.78) }; bloque(); }
+    else if(ch === "*"){ const m = naitre(quoi, c, r); if(SORTES[quoi].chef) S.chef = m; if(m.dort){ m.dos = dos(c, r); m.g.rotation.y = m.dos; } }
   }
   // la grande porte (deux cases de large) et l'estrade de sortie
   const [p1, p2] = pl.porte, px = (p1[0] + p2[0])/2, pz = (p1[1] + p2[1])/2;
   choses.porte = { t: "porte", cases: pl.porte, c: px, r: pz, g: ajouter("porte", px, 0, pz, p1[1] === p2[1] ? Math.PI : -Math.PI/2, 0.86) };
   S.estradeG = ajouter("estrade", ex, 0, ey + 0.5, 0, 1); lumiere(ex, 1.6, ey + 1.2, 0x50b8ff, 0.9, 6);
-  heros.x = S.depart[0]; heros.z = S.depart[1]; heros.dx = 0; heros.dz = 1; heros.coeurs = E.coeursMax; heros.inv = 1; heros.coup = 0; heros.tir = 0; heros.kx = heros.kz = 0;
+  heros.x = S.depart[0]; heros.z = S.depart[1]; heros.dx = 0; heros.dz = 1; heros.coeurs = E.coeursMax; heros.inv = 1; heros.coup = 0; heros.tir = 0; heros.colle = 0; heros.kx = heros.kz = 0;
   chien.x = heros.x + 0.8; chien.z = heros.z + 0.3; chien.cible = null; chien.repos = 1; drone.g.position.set(heros.x - 1.4, 2.3, heros.z - 1.5);
   decor.add(heros.g); decor.add(chien.g); decor.add(drone.g);
   vue.x = heros.x; vue.z = heros.z;
@@ -382,6 +383,7 @@ const touches = {}, cmd = { x: 0, y: 0 };
 function gagner(n){ E.pieces = Math.min(99999, E.pieces + n); if(E.pieces >= 100) succes("riche"); }
 function frapper(){
   if(pause || heros.coup > 0 || !S || S.fini) return;
+  if(proche && !monstres.some(m => !m.mort && !m.dort && Math.hypot(m.x - heros.x, m.z - heros.z) < 2.2)){ agir(); return; }      // près d'un coffre, d'une porte, de la taupe ou du feu, le bouton de l'épée sert à ouvrir ou à parler (sauf si un monstre est tout près)
   heros.coup = DUREE_COUP; heros.tape = false;
 }
 function coupPorte(){
@@ -472,7 +474,7 @@ function visiter(dt){                              // ce qui se passe près des 
       if(y > 0.6 && d < 0.5) toucher(1, o.c, o.r);
     }
   }
-  if(mieux !== proche){ proche = mieux; bAgir.style.display = proche ? "block" : "none"; if(proche) bAgir.textContent = ACTIONS[proche.t]; }
+  if(mieux !== proche){ proche = mieux; bAgir.style.display = proche ? "block" : "none"; bEpee.textContent = proche ? "🖐" : "⚔️"; if(proche) bAgir.textContent = ACTIONS[proche.t]; }
   if(S.herse > 0 && S.herse < 2){ S.herse = Math.max(0.001, S.herse - dt*0.8); const l = S.estradeG.userData.p.herse; if(l) for(const me of l) me.position.y = -1.5*(1 - S.herse); if(S.herse <= 0.001) S.herse = 2; }
   const e = S.estrade; if(S.chefMort && Math.abs(heros.x - e[0]) < 0.5 && heros.z < e[1] + 0.12) finEtage();
 }
@@ -522,7 +524,7 @@ function vivre(m, dt){
   const ex = heros.x - m.x, ez = heros.z - m.z, d = Math.hypot(ex, ez) || 0.001;
   if(d > 16 && !t.chef){ return; }
   if(t.chef && !m.eveil){ if(d < 8.5 && !S.fini) m.eveil = true; else return; }      // le chef attend, immobile, qu'on entre dans sa salle : pas de bonds ni de secousses à l'autre bout de l'étage
-  if(m.dort){ if(d < t.vue){ m.dort = false; succes("mordu"); dire("Attention ! Ce coffre-là a des dents !"); } else { tourne(g, "machoire", "x", 0); g.position.set(m.x, 0.15, m.z); g.rotation.y = Math.PI; return; } }
+  if(m.dort){ if(d < t.vue){ m.dort = false; succes("mordu"); dire("Attention ! Ce coffre-là a des dents !"); } else { tourne(g, "machoire", "x", 0); g.position.set(m.x, 0.15, m.z); g.rotation.y = m.dos === undefined ? Math.PI : m.dos; return; } }
   const voit = d < t.vue && !S.fini; let vx = 0, vz = 0, y = 0, ecrase = 1;
   if(voit){ m.dx = ex/d; m.dz = ez/d; }
   else { m.att -= dt; if(m.att <= 0){ m.att = hasard(1, 3); if(Math.random() < 0.35){ m.dx = m.dz = 0; } else { const a = Math.random()*6.3; m.dx = Math.cos(a); m.dz = Math.sin(a); } } }
@@ -539,6 +541,8 @@ function vivre(m, dt){
     const b = Math.sin(temps*22 + m.ph*5)*0.7; tourne(g, "aileG", "z", b); tourne(g, "aileD", "z", -b);
   } else if(t.bond){                                // les araignées guettent, puis bondissent
     m.att2 = (m.att2 || 0) - dt;
+    m.fil = Math.max(0, (m.fil || 0) - dt);
+    if(voit && m.fil <= 0 && d < 6.5 && d > 1.2 && m.sorte !== "mini" && !(m.bondit > 0)){ m.fil = DELAI_FIL; cracher(m); }
     if(m.bondit > 0){ m.bondit -= dt; vx = m.bx*6.5; vz = m.bz*6.5; y = 0.25*Math.sin(Math.max(0, m.bondit)/0.42*Math.PI); }
     else { vx = m.dx*v; vz = m.dz*v; if(voit && m.att2 <= 0 && d < 5.5){ m.att2 = hasard(1.6, 2.4); m.bondit = 0.42; m.bx = m.dx; m.bz = m.dz; } }
     g.rotation.z = Math.sin(temps*18)*0.05*(Math.hypot(vx, vz) > 0.2 ? 1 : 0);
@@ -562,6 +566,20 @@ function vivre(m, dt){
   if(m.dx || m.dz){ let da = face(m.dx, m.dz) - g.rotation.y; while(da > Math.PI) da -= 2*Math.PI; while(da < -Math.PI) da += 2*Math.PI; g.rotation.y += da*Math.min(1, dt*8); }
   m.flash = Math.max(0, m.flash - dt); const f = 1 + m.flash*1.6;
   g.position.set(m.x, 0.15 + y + (t.vol ? 0.35 : 0), m.z); g.scale.set(t.s*f/Math.sqrt(ecrase), t.s*f*ecrase, t.s*f/Math.sqrt(ecrase));
+}
+const DELAI_FIL = 20, DUREE_COLLE = 2;
+function cracher(m){                               // l'araignée crache un fil : s'il touche, le héros est collé sur place un moment
+  const d = Math.hypot(heros.x - m.x, heros.z - m.z) || 1, b = new T3.Mesh(geoBoule, matFil), f = new T3.Mesh(geoFil, matFil); decor.add(b); decor.add(f);
+  crachats.push({ x: m.x, z: m.z, dx: (heros.x - m.x)/d, dz: (heros.z - m.z)/d, vie: 1.1, m, b, f });
+}
+function vieCrachats(dt){
+  for(let i = crachats.length - 1; i >= 0; i--){
+    const c = crachats[i]; c.vie -= dt; c.x += c.dx*8*dt; c.z += c.dz*8*dt; let fin = c.vie <= 0 || c.m.mort || solide(Math.round(c.x), Math.round(c.z), true, false);
+    if(!fin && Math.hypot(heros.x - c.x, heros.z - c.z) < 0.45){ fin = true; if(heros.colle <= 0){ heros.colle = DUREE_COLLE; if(!S.colleVu){ S.colleVu = true; dire("Pouah ! Un fil d'araignée : te voilà collé deux secondes !"); } } }
+    c.b.position.set(c.x, 0.7, c.z); const lx = c.x - c.m.x, lz = c.z - c.m.z, l = Math.hypot(lx, lz) || 0.01;
+    c.f.position.set((c.x + c.m.x)/2, 0.6, (c.z + c.m.z)/2); c.f.scale.set(1, 1, l); c.f.rotation.y = Math.atan2(lx, lz);
+    if(fin){ decor.remove(c.b); decor.remove(c.f); crachats.splice(i, 1); }
+  }
 }
 function vieChien(dt){
   chien.repos -= dt; chien.parle -= dt;
@@ -596,8 +614,9 @@ function vieHeros(dt){
   let jx = cmd.x, jy = cmd.y;
   if(touches.g) jx -= 1; if(touches.d) jx += 1; if(touches.h) jy -= 1; if(touches.b) jy += 1;
   const n = Math.hypot(jx, jy); if(n > 1){ jx /= n; jy /= n; }
-  let mx = 0.7071*(jx + jy), mz = 0.7071*(-jx + jy), marche = Math.hypot(mx, mz) > 0.12;      // la manette suit l'écran : « haut » éloigne de la caméra
-  if(marche && heros.coup <= 0.1){ const m = Math.hypot(mx, mz); heros.dx = mx/m; heros.dz = mz/m; }
+  heros.colle = Math.max(0, heros.colle - dt); heros.toile.visible = heros.colle > 0; heros.toile.rotation.y += dt*2;
+  let mx = 0.7071*(jx + jy), mz = 0.7071*(-jx + jy), marche = Math.hypot(mx, mz) > 0.12 && heros.colle <= 0;      // collé par un fil : on ne peut plus marcher, mais on peut encore taper      // la manette suit l'écran : « haut » éloigne de la caméra
+  if(Math.hypot(mx, mz) > 0.12 && heros.coup <= 0.1){ const m = Math.hypot(mx, mz); heros.dx = mx/m; heros.dz = mz/m; }
   const lent = heros.coup > 0 ? 0.45 : 1, avant = heros.x + "," + heros.z;
   const bx = (marche ? mx*VITESSE*lent : 0) + heros.kx, bz = (marche ? mz*VITESSE*lent : 0) + heros.kz, am = Math.exp(-dt*8); heros.kx *= am; heros.kz *= am;
   const bute = bouger(heros, bx*dt, bz*dt, false);
@@ -621,7 +640,7 @@ function logique(dt){
   }
   vieHeros(dt); vieChien(dt);
   for(let i = monstres.length - 1; i >= 0; i--) if(monstres[i]) vivre(monstres[i], dt);
-  vieButin(dt); vieFleches(dt); visiter(dt);
+  vieButin(dt); vieFleches(dt); vieCrachats(dt); visiter(dt);
   if(chute){ relever(); return; }
   if(S.chef && !S.chefMort){
     const d = Math.hypot(S.chef.x - heros.x, S.chef.z - heros.z);
@@ -653,6 +672,8 @@ function monterScene(){
   heros.g = poser("heros", 0.74); chien.g = poser("chien", 0.62); drone.g = poser("camera", 0.8);
   heros.arc = new T3.Mesh(new T3.RingGeometry(0.75, 1.5, 12, 1, Math.PI/2 - 0.7, 1.4), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: T3.DoubleSide, depthWrite: false }));
   heros.arc.rotation.x = -Math.PI/2; heros.arc.position.y = 0.75; heros.arc.visible = false; heros.g.add(heros.arc);
+  geoBoule = new T3.IcosahedronGeometry(0.14, 0); geoFil = new T3.BoxGeometry(0.035, 0.035, 1); matFil = new T3.MeshBasicMaterial({ color: 0xf4f4ff });
+  heros.toile = new T3.Mesh(new T3.IcosahedronGeometry(0.62, 1), new T3.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.85 })); heros.toile.position.y = 0.6; heros.toile.scale.y = 1.15; heros.toile.visible = false; heros.g.add(heros.toile);
   heros.arbalete = poser("arbalete", 1.1); heros.arbalete.position.set(0, 0.8, -0.5); heros.arbalete.visible = false; heros.g.add(heros.arbalete);
 }
 function dessiner(dt){
@@ -680,7 +701,7 @@ function bouton(parent, texte, action, classe, bloque){ const b = $n("button", "
 function accueil(titre, texte){
   pause = true; pAccueil.textContent = ""; pAccueil.appendChild($n("h2", "margin:0 0 6px;font-size:21px", titre || "🎙️ Le Grand Donjon"));
   pAccueil.appendChild($n("p", "margin:0 0 6px;font-size:15px;line-height:1.35", texte || "Bienvenue dans le jeu télévisé le plus regardé du sous-sol ! Descends d'étage en étage avec ton chien, bats le chef de chaque étage et trouve l'escalier avant la fin du sablier."));
-  pAccueil.appendChild($n("p", "margin:0;font-size:13px;color:#6b6478", "Clavier : flèches pour bouger, Espace pour l'épée, E pour ouvrir ou parler, P pour une potion, F pour l'arbalète. 👁 " + E.spectateurs + " spectateurs · 🏆 " + Object.keys(E.succes).length + "/" + Object.keys(SUCCES).length + " succès"));
+  pAccueil.appendChild($n("p", "margin:0;font-size:13px;color:#6b6478", "Clavier : flèches pour bouger, Espace pour l'épée (et pour ouvrir ou parler), P pour une potion, F pour l'arbalète. 👁 " + E.spectateurs + " spectateurs · 🏆 " + Object.keys(E.succes).length + "/" + Object.keys(SUCCES).length + " succès"));
   PLANS.forEach((e, i) => bouton(pAccueil, (i > E.etage ? "🔒 " : "") + "Étage " + (i + 1) + " : " + e.nom, () => commencer(i), "", i > E.etage));
   bouton(pAccueil, "🚪 Retour à la ferme" + (E.gemmes ? " (avec " + E.gemmes + " 💎)" : ""), () => fermer(), "gris");
   pAccueil.style.display = "block"; pBoutique.style.display = "none";
@@ -756,7 +777,7 @@ function fermer(){
   const f = quandFermer; quandFermer = null; if(f) f(gain);
 }
 const api = { ouvrir, fermer, ouvert: false, etat: () => ({ pieces: E.pieces, coeurs: heros.coeurs, etage: E.etage, gemmes: E.gemmes, spectateurs: E.spectateurs }),
-  essai: { logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
+  essai: { logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, cracher, crachats: () => crachats, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
     pause: v => { if(v !== undefined) pause = v; return pause; }, dessiner, scene: () => scene, camera: () => camera } };      // « essai » sert aux tests automatiques
 window.Aventure = api;
 })();

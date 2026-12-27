@@ -269,7 +269,6 @@ def araignee(d):
             d.barre("araignee", 0.05, a, b); d.boule("araignee", 0.045, *b); d.barre("araignee", 0.04, b, c); d.boule("roche_sombre", 0.035, c[0], 0.03, c[2])
             q = ((b[0] + c[0])/2, (b[1] + c[1])/2, (b[2] + c[2])/2); d.cyl("coeur", 0.03, 0.05, *q, cotes=5); d.barre("araignee", 0.015, q, (q[0] + s*0.07, q[1] + 0.05, q[2]))
     for k in range(3): d.boite("coeur", 0.3 - k*0.07, 0.02, 0.04, 0, 0.55 - k*0.06, 0.4 + k*0.06)
-    d.barre("blanc", 0.012, (0, 0.4, 0.55), (0, 2.2, 0.6))
 # ───────── les objets à ramasser
 def piece_or(d): d.cyl("or", 0.2, 0.05, 0, 0.3, 0, axe="z", cotes=14); d.cyl("jaune", 0.15, 0.07, 0, 0.3, 0, axe="z", cotes=12); d.boite("or", 0.1, 0.1, 0.09, 0, 0.3, 0, rz=0.78); d.boule("blanc", 0.025, -0.08, 0.38, -0.04)
 def coeur(d):
