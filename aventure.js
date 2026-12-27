@@ -221,9 +221,10 @@ const face = (dx, dz) => Math.atan2(-dx, -dz);        // l'angle qui tourne l'av
 /* ---------- 4. l'étage en cours ---------- */
 let scene = null, camera = null, soleil = null, lampe = null, lampes = [], sources = [], flammes = [];
 let decor = null;                              // le groupe de tout ce qui appartient à l'étage
+let geoBarre = null, geoBarrePleine = null, matBarre = null, matBarreFond = null;
 let G = [], L = 0, H = 0, bloc = null, choses = {}, monstres = [], butin = [], fleches = [], crachats = [], proche = null, S = null, geoBoule = null, geoFil = null, matFil = null;
 const heros = { x: 0, z: 0, dx: 0, dz: 1, r: 0.27, coeurs: 3, inv: 0, coup: 0, tir: 0, colle: 0, toile: null, tape: false, kx: 0, kz: 0, pas: 0, g: null, arc: null, arbalete: null };
-const chien = { x: 0, z: 0, a: 0, pas: 0, repos: 0, cible: null, g: null, parle: 12 }, drone = { g: null, t: 0 };
+const chien = { x: 0, z: 0, a: 0, pas: 0, repos: 0, chasse: 0, cible: null, g: null, parle: 12 }, drone = { g: null, t: 0 };
 const cle = (c, r) => c + "," + r;
 const caseEn = (c, r) => (r < 0 || r >= H || c < 0 || c >= L) ? "#" : G[r][c];
 function solide(c, r, vol, mon){
@@ -244,6 +245,11 @@ function bouger(e, dx, dz, vol){
   if(dx){ if(libre(e.x + dx, e.z, e.r, vol, e.mon)) e.x += dx; else b = true; }
   if(dz){ if(libre(e.x, e.z + dz, e.r, vol, e.mon)) e.z += dz; else b = true; }
   return b;
+}
+function voitDe(x0, z0, x1, z1){                // peut-on se voir d'un point à l'autre ? Les murs et la grande porte cachent ; l'eau et les objets, non
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d/0.3);
+  for(let i = 1; i < n; i++){ const k = i/n; if(solide(Math.round(x0 + (x1 - x0)*k), Math.round(z0 + (z1 - z0)*k), true, false)) return false; }
+  return true;
 }
 function hauteur(x, z){                         // le sol monte sur l'estrade du fond (une marche, puis le plateau) et descend dans son escalier
   const e = S && S.estrade; if(!e) return 0;
@@ -323,7 +329,13 @@ function construire(n){
 function naitre(sorte, x, z){
   const t = SORTES[sorte], g = poser(t.mod, t.s); g.position.set(x, 0.15, z); decor.add(g);
   const m = { sorte, t, x, z, mon: true, r: t.r, pv: t.pv, g, a: Math.random()*6.3, dx: 0, dz: 0, kx: 0, kz: 0, ph: Math.random(), att: hasard(1, 3), flash: 0, mort: 0, dort: !!t.dort, y: 0, coup: 0, repos: 0, ponte: 6, palier: t.pv - 3, grand: 0 };
+  m.barre = new T3.Group(); const fond = new T3.Mesh(geoBarre, matBarreFond), plein = new T3.Mesh(geoBarrePleine, matBarre); plein.position.set(-0.33, 0, 0.01); m.barre.add(fond); m.barre.add(plein); m.plein = plein; m.barre.visible = false; decor.add(m.barre);
   monstres.push(m); return m;
+}
+const HAUT_BARRE = { araignee: 0.95, chauve_souris: 2.0, golem: 2.25, champi: 1.35, squelette: 1.85, vorace: 1.2 };
+function barreDeVie(m, d, y){                      // une petite barre rouge au-dessus du monstre, tournée vers la caméra : visible quand il est près ou déjà blessé
+  const b = m.barre, vu = !m.mort && !m.dort && (d < 7.5 || m.pv < m.t.pv) && d < 16; b.visible = vu; if(!vu) return;
+  b.position.set(m.x, 0.15 + y + (HAUT_BARRE[m.t.mod] || 1.15)*m.t.s + 0.2, m.z); b.quaternion.copy(camera.quaternion); m.plein.scale.x = Math.max(0.001, m.pv/m.t.pv); b.scale.setScalar(m.t.chef ? 1.8 : 1);
 }
 function lacher(quoi, x, z, n, extra){            // des choses à ramasser qui jaillissent : pièces, cœurs, clé, gemme, potion, boîte
   if(!libre(x, z, 0.2, false)){ const d = Math.hypot(heros.x - x, heros.z - z) || 1; x += (heros.x - x)/d*Math.min(d, 0.85); z += (heros.z - z)/d*Math.min(d, 0.85); if(!libre(x, z, 0.2, false)){ x = heros.x; z = heros.z; } }
@@ -520,12 +532,15 @@ function finEtage(){
 let temps = 0, secousse = 0;
 function vivre(m, dt){
   const t = m.t, g = m.g;
-  if(m.mort){ m.mort -= dt; const k = Math.max(0, m.mort/0.45); g.scale.setScalar(t.s*k); g.rotation.y += dt*14; if(m.mort <= 0){ decor.remove(g); monstres.splice(monstres.indexOf(m), 1); } return; }
+  if(m.mort){ m.barre.visible = false; if(m.mort - dt <= 0) decor.remove(m.barre); m.mort -= dt; const k = Math.max(0, m.mort/0.45); g.scale.setScalar(t.s*k); g.rotation.y += dt*14; if(m.mort <= 0){ decor.remove(g); monstres.splice(monstres.indexOf(m), 1); } return; }
   const ex = heros.x - m.x, ez = heros.z - m.z, d = Math.hypot(ex, ez) || 0.001;
-  if(d > 16 && !t.chef){ return; }
+  if(d > 16 && !t.chef){ m.barre.visible = false; return; }
   if(t.chef && !m.eveil){ if(d < 8.5 && !S.fini) m.eveil = true; else return; }      // le chef attend, immobile, qu'on entre dans sa salle : pas de bonds ni de secousses à l'autre bout de l'étage
   if(m.dort){ if(d < t.vue){ m.dort = false; succes("mordu"); dire("Attention ! Ce coffre-là a des dents !"); } else { tourne(g, "machoire", "x", 0); g.position.set(m.x, 0.15, m.z); g.rotation.y = m.dos === undefined ? Math.PI : m.dos; return; } }
-  const voit = d < t.vue && !S.fini; let vx = 0, vz = 0, y = 0, ecrase = 1;
+  m.regard = (m.regard || 0) - dt;
+  if(m.regard <= 0){ m.regard = 0.25; m.vu = d < t.vue && (t.chef || voitDe(m.x, m.z, heros.x, heros.z)); if(m.vu) m.suit = 1.2; }
+  m.suit = Math.max(0, (m.suit || 0) - dt);
+  const voit = (m.vu || m.suit > 0) && d < t.vue + 1 && !S.fini; let vx = 0, vz = 0, y = 0, ecrase = 1;
   if(voit){ m.dx = ex/d; m.dz = ez/d; }
   else { m.att -= dt; if(m.att <= 0){ m.att = hasard(1, 3); if(Math.random() < 0.35){ m.dx = m.dz = 0; } else { const a = Math.random()*6.3; m.dx = Math.cos(a); m.dz = Math.sin(a); } } }
   const v = t.v*(voit ? 1 : 0.5);
@@ -542,7 +557,7 @@ function vivre(m, dt){
   } else if(t.bond){                                // les araignées guettent, puis bondissent
     m.att2 = (m.att2 || 0) - dt;
     m.fil = Math.max(0, (m.fil || 0) - dt);
-    if(voit && m.fil <= 0 && d < 6.5 && d > 1.2 && m.sorte !== "mini" && !(m.bondit > 0)){ m.fil = DELAI_FIL; cracher(m); }
+    if(voit && m.vu && m.fil <= 0 && d < 6.5 && d > 1.2 && m.sorte !== "mini" && !(m.bondit > 0)){ m.fil = DELAI_FIL; cracher(m); }
     if(m.bondit > 0){ m.bondit -= dt; vx = m.bx*6.5; vz = m.bz*6.5; y = 0.25*Math.sin(Math.max(0, m.bondit)/0.42*Math.PI); }
     else { vx = m.dx*v; vz = m.dz*v; if(voit && m.att2 <= 0 && d < 5.5){ m.att2 = hasard(1.6, 2.4); m.bondit = 0.42; m.bx = m.dx; m.bz = m.dz; } }
     g.rotation.z = Math.sin(temps*18)*0.05*(Math.hypot(vx, vz) > 0.2 ? 1 : 0);
@@ -565,6 +580,7 @@ function vivre(m, dt){
   if(d < m.r + heros.r + 0.08 && !(t.saut && y > 0.9)) toucher(1, m.x, m.z);
   if(m.dx || m.dz){ let da = face(m.dx, m.dz) - g.rotation.y; while(da > Math.PI) da -= 2*Math.PI; while(da < -Math.PI) da += 2*Math.PI; g.rotation.y += da*Math.min(1, dt*8); }
   m.flash = Math.max(0, m.flash - dt); const f = 1 + m.flash*1.6;
+  barreDeVie(m, d, y);
   g.position.set(m.x, 0.15 + y + (t.vol ? 0.35 : 0), m.z); g.scale.set(t.s*f/Math.sqrt(ecrase), t.s*f*ecrase, t.s*f/Math.sqrt(ecrase));
 }
 const DELAI_FIL = 20, DUREE_COLLE = 2;
@@ -585,7 +601,11 @@ function vieChien(dt){
   chien.repos -= dt; chien.parle -= dt;
   if(chien.parle <= 0){ chien.parle = hasard(22, 40); if(chienT <= 0) aboyer(choix(PAROLES_CHIEN)); }
   if(chien.cible && (chien.cible.mort || monstres.indexOf(chien.cible) < 0)) chien.cible = null;
-  if(!chien.cible && chien.repos <= 0){ let mieux = 4; for(const m of monstres){ if(m.mort || m.dort || m.t.vol) continue; const d = Math.hypot(m.x - chien.x, m.z - chien.z); if(d < mieux && Math.hypot(m.x - heros.x, m.z - heros.z) < 6){ mieux = d; chien.cible = m; } } }
+  if(chien.cible){ chien.chasse += dt; if(chien.chasse > 3.5 || !voitDe(chien.x, chien.z, chien.cible.x, chien.cible.z)){ chien.cible = null; chien.repos = 1.5; } }       // il ne le voit plus, ou n'arrive pas à l'attraper : il revient
+  if(!chien.cible && chien.repos <= 0){
+    let mieux = 4;
+    for(const m of monstres){ if(m.mort || m.dort || m.t.vol) continue; const d = Math.hypot(m.x - chien.x, m.z - chien.z); if(d < mieux && Math.hypot(m.x - heros.x, m.z - heros.z) < 6 && voitDe(chien.x, chien.z, m.x, m.z)){ mieux = d; chien.cible = m; chien.chasse = 0; } }
+  }
   let bx = heros.x - heros.dx*0.9 + heros.dz*0.5, bz = heros.z - heros.dz*0.9 - heros.dx*0.5, v = 4.2;
   if(chien.cible){ bx = chien.cible.x; bz = chien.cible.z; v = 5; }
   const ex = bx - chien.x, ez = bz - chien.z, d = Math.hypot(ex, ez);
@@ -672,6 +692,8 @@ function monterScene(){
   heros.g = poser("heros", 0.74); chien.g = poser("chien", 0.62); drone.g = poser("camera", 0.8);
   heros.arc = new T3.Mesh(new T3.RingGeometry(0.75, 1.5, 12, 1, Math.PI/2 - 0.7, 1.4), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: T3.DoubleSide, depthWrite: false }));
   heros.arc.rotation.x = -Math.PI/2; heros.arc.position.y = 0.75; heros.arc.visible = false; heros.g.add(heros.arc);
+  geoBarre = new T3.PlaneGeometry(0.72, 0.13); geoBarrePleine = new T3.PlaneGeometry(0.66, 0.08); geoBarrePleine.translate(0.33, 0, 0);
+  matBarre = new T3.MeshBasicMaterial({ color: 0xe8343a, fog: false }); matBarreFond = new T3.MeshBasicMaterial({ color: 0x1b1622, fog: false });
   geoBoule = new T3.IcosahedronGeometry(0.14, 0); geoFil = new T3.BoxGeometry(0.035, 0.035, 1); matFil = new T3.MeshBasicMaterial({ color: 0xf4f4ff });
   heros.toile = new T3.Mesh(new T3.IcosahedronGeometry(0.62, 1), new T3.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.85 })); heros.toile.position.y = 0.6; heros.toile.scale.y = 1.15; heros.toile.visible = false; heros.g.add(heros.toile);
   heros.arbalete = poser("arbalete", 1.1); heros.arbalete.position.set(0, 0.8, -0.5); heros.arbalete.visible = false; heros.g.add(heros.arbalete);
@@ -785,7 +807,7 @@ function fermer(){
   const f = quandFermer; quandFermer = null; if(f) f(gain);
 }
 const api = { ouvrir, fermer, ouvert: false, etat: () => ({ pieces: E.pieces, coeurs: heros.coeurs, etage: E.etage, gemmes: E.gemmes, spectateurs: E.spectateurs }),
-  essai: { logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, cracher, crachats: () => crachats, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
+  essai: { logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, voitDe, cracher, crachats: () => crachats, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
     pause: v => { if(v !== undefined) pause = v; return pause; }, dessiner, scene: () => scene, camera: () => camera } };      // « essai » sert aux tests automatiques
 window.Aventure = api;
 })();
