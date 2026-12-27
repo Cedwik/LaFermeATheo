@@ -75,6 +75,8 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 #bBrouette[hidden]{display:none}
 #bChien{background:#ffe9b8;font-weight:700}
 #bChien[hidden]{display:none}
+#bOuvrier{background:#d8f0ff;font-weight:700}
+#bOuvrier[hidden]{display:none}
 #contexte{position:fixed;top:186px;left:136px;right:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;pointer-events:none}
 #contexte button{pointer-events:auto;padding:8px 12px;font-size:15px}
 #menuBoutons{display:grid;gap:8px;margin:8px 0}
@@ -109,6 +111,7 @@ button.on{border-color:var(--accent);background:var(--accent);color:#fff}
 <div id="contexte">
   <button id="bBrouette" hidden>🛒 Prendre la brouette</button>
   <button id="bChien" hidden>🐶 Reste à la ferme</button>
+  <button id="bOuvrier" hidden>👷 Lancer un ouvrier ici</button>
 </div>
 <div class="voile" id="menu"><div class="boite">
   <h2>☰ Le menu</h2>
@@ -281,7 +284,7 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-j", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-k", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -461,7 +464,7 @@ function charger(){
     if(d.medailles && typeof d.medailles === "object") for(const k in d.medailles) if(k.length < 16 && d.medailles[k] === true) s.medailles[k] = true;
     if(typeof d.chienReste === "boolean") s.chienReste = d.chienReste;
     if(d.silo && typeof d.silo === "object"){ for(const k of Object.keys(CULTURES)) s.silo[k] = Math.floor(num(d.silo[k],0,1e6,0)); s.silo.autre = Math.floor(num(d.silo.autre,0,1e9,0)); }
-    if(d.grainesOuvriers && typeof d.grainesOuvriers === "object") CHAMPS.forEach((c, n) => { const k = d.grainesOuvriers[n]; if(typeof k === "string" && Object.prototype.hasOwnProperty.call(CULTURES, k) && !CULTURES[k].foin) s.grainesOuvriers[n] = k; });
+    if(d.grainesOuvriers && typeof d.grainesOuvriers === "object") CHAMPS.forEach((c, n) => { const k = d.grainesOuvriers[n]; if(typeof k === "string" && Object.prototype.hasOwnProperty.call(CULTURES, k)) s.grainesOuvriers[n] = k; });
     if(d.cargo && typeof d.cargo === "object") for(const k of Object.keys(CULTURES)) s.cargo[k] = Math.floor(num(d.cargo[k],0,9999,0));
     for(const cle of ["offre", "quete"]){ const q = d[cle];           // une demande ou une quête : tout est revérifié
       if(q && typeof q === "object" && (Object.prototype.hasOwnProperty.call(CULTURES, q.t) || ["oeufs", "truffes", "arbres", "ballots", "ranges"].includes(q.t)))
@@ -2938,7 +2941,7 @@ function visiterMarche(){          // à pied dans le rond orange de la place : 
 }
 
 /* ================= le silo garde la récolte : on vend quand on veut, au cours du jour ================= */
-function graineOuvrier(f){ const k = S.grainesOuvriers[f]; return k && S.cultures.includes(k) && !CULTURES[k].foin ? k : CULTURES[S.graine].foin ? "ble" : S.graine; }
+function graineOuvrier(f){ const k = S.grainesOuvriers[f]; return k && S.cultures.includes(k) ? k : S.graine; }       // la graine choisie pour ce champ, sinon celle du joueur (l'herbe à foin aussi)
 function stockerAuSilo(){           // vide la remorque ou la moissonneuse dans le silo, sorte par sorte
   let connu = 0; const n = S.charge;
   for(const k in S.cargo){ S.silo[k] += S.cargo[k]; connu += S.cargo[k]*CULTURES[k].vente*GROS; }
@@ -2960,10 +2963,20 @@ function visiterSilo(){             // à pied tout près d'un silo : son rayon 
   if(!pres || siloVu) return;
   siloVu = true; tr.v = 0; for(const k in touches) touches[k] = false; remplirMagasin("silo"); ouvrir("magasin");
 }
+$("bOuvrier").addEventListener("click", () => {
+  const f = +$("bOuvrier").dataset.champ; if(invite || !(f >= 0) || !S.champs[f]) return;
+  if(S.ouvriers.champs[f]){ S.ouvriers.champs[f] = false; dire("👷 L'ouvrier du champ n°" + (f+1) + " est renvoyé."); }
+  else { if(S.argent < SALAIRE){ dire("👷 Il faut " + SALAIRE + " 💰 pour payer sa première journée."); return; }
+    S.argent -= SALAIRE; S.ouvriers.champs[f] = true; greve["champ"+f] = false; const g = CULTURES[graineOuvrier(f)];
+    dire("👷 Un ouvrier s'occupe du champ n°" + (f+1) + " : il laboure, sème " + g.dessin + " " + g.nom.toLowerCase() + " et récolte. La graine se change à la réserve à graines."); }
+  majEquipe(); majHud(); sauver(); iciTic = 0;
+});
 let iciTic = 0;
 function direCulture(dt){           // ce qui pousse là où l'on est, écrit en haut de l'écran
   iciTic -= dt; if(iciTic > 0) return; iciTic = 0.35;
-  const n = caseEn(tr.x, tr.z), e = $("ici");
+  const n = caseEn(tr.x, tr.z), e = $("ici"), bo = $("bOuvrier"), ch = n >= 0 && !invite && !tour && S.champs[caseChamp[n]] ? caseChamp[n] : -1;
+  if(ch < 0){ if(!bo.hidden) bo.hidden = true; }                 // dans un de tes champs : le bouton pour y lancer un ouvrier, ou le renvoyer
+  else { const t = S.ouvriers.champs[ch] ? "👷 Renvoyer l'ouvrier du champ n°" + (ch+1) : "👷 Lancer un ouvrier ici (" + SALAIRE + " 💰 par jour)"; if(bo.textContent !== t) bo.textContent = t; bo.dataset.champ = ch; if(bo.hidden) bo.hidden = false; }
   if(n < 0){ if(!e.hidden) e.hidden = true; return; }
   const k = S.cases[n], f = caseChamp[n]; let t;
   if(k.e === "pousse" && CULTURES[k.c]){ const c = CULTURES[k.c], mur = k.t >= c.temps; t = c.dessin + " " + c.nom + (mur ? " — mûr ✅" : " — pousse " + Math.floor(k.t/c.temps*100) + " %"); }
@@ -3430,7 +3443,8 @@ function deciderChamp(o){
   const f = o.poste.f, liste = champCases[f];
   if(o.valeur > 0){ o.etat = "vente"; trajet(o, VERS_SILO[f].concat(VERS_SILO[f].slice(0, -1).reverse()), null); o.chemin[VERS_SILO[f].length-1].fin = "vendre"; return; }
   let murs_ = 0, pousse = 0, laboure = 0, herbe = 0;
-  for(const n of liste){ const k = S.cases[n]; if(k.e==="pousse"){ if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else herbe++; }
+  for(const n of liste){ const k = S.cases[n];           // l'herbe à foin (qui pousse, mûre ou fauchée) ne le regarde pas : c'est l'ouvrier du foin, ou toi, qui la fauche et la presse
+    if(k.e==="pousse"){ if(CULTURES[k.c].foin) continue; if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else if(k.e !== "foin") herbe++; }
   let action = null;
   if(murs_ > 0 && pousse === 0) action = "recolte";
   else if(laboure > 0 && (S.argent >= CULTURES[graineOuvrier(f)].graine*GROS || S.sacs[graineOuvrier(f)] > 0)) action = "semis";
@@ -4164,7 +4178,7 @@ function remplirMagasin(rayon){
     { const p = document.createElement("p"); p.style.margin = "2px 0"; p.textContent = S.cultures.map(k => CULTURES[k].dessin + " " + CULTURES[k].nom + " : " + S.sacs[k]).join("   ") + ". Le semoir porte " + CULTURES[S.semoir.c].dessin + " " + S.semoir.n + " sur " + PLACE_SEMOIR + ". Viens ici avec le semoir attelé pour le remplir."; r.append(p); }
     { const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = "🛒 Acheter des sacs de graines"; const b = document.createElement("button"); b.textContent = "Ouvrir"; b.addEventListener("click", () => remplirMagasin("graines")); l.append(t, b); r.append(l); }
     titre("👷 Ce que sèment les ouvriers, champ par champ");
-    const choix = [""].concat(S.cultures.filter(k => !CULTURES[k].foin)); let aucun = true;
+    const choix = [""].concat(S.cultures); let aucun = true;
     CHAMPS.forEach((ch, f) => { if(!S.champs[f]) return; aucun = false;
       const k = S.grainesOuvriers[f] && choix.includes(S.grainesOuvriers[f]) ? S.grainesOuvriers[f] : "";
       const l = document.createElement("div"); l.className = "ligne"; const t = document.createElement("span"); t.textContent = "Champ n°" + (f+1) + (S.ouvriers.champs[f] ? " (ouvrier engagé)" : " (pas d'ouvrier)");
@@ -4172,7 +4186,7 @@ function remplirMagasin(rayon){
       b.addEventListener("click", () => { const n = choix[(choix.indexOf(k) + 1) % choix.length]; if(n) S.grainesOuvriers[f] = n; else delete S.grainesOuvriers[f]; sauver(); remplirMagasin(); });
       l.append(t, b); r.append(l); });
     if(aucun){ const p = document.createElement("p"); p.textContent = "Tu n'as pas encore de champ."; r.append(p); }
-    else { const p = document.createElement("p"); p.style.margin = "4px 0"; p.style.fontSize = "13px"; p.textContent = "« Comme moi » : l'ouvrier sème la graine choisie en haut de l'écran. Toi, tu sèmes ce qu'il y a dans le semoir."; r.append(p); }
+    else { const p = document.createElement("p"); p.style.margin = "4px 0"; p.style.fontSize = "13px"; p.textContent = "« Comme moi » : l'ouvrier sème la graine choisie en haut de l'écran. Toi, tu sèmes ce qu'il y a dans le semoir. L'herbe, l'ouvrier la sème ; c'est l'ouvrier du foin (ou toi) qui la fauche et la presse."; r.append(p); }
   }
   if(rayon === "silo"){
     const p0 = document.createElement("p"); p0.style.margin = "2px 0 6px"; p0.textContent = "Cours du jour : " + pourcent("silo") + ". Il change chaque matin : garde ta récolte pour un bon jour !"; r.append(p0);
