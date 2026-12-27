@@ -171,8 +171,9 @@ pre{background:#1d1d1d;color:#b9f6a5;padding:10px;border-radius:10px;font-size:1
 <div id="noir"></div>
 <div class="voile" id="plan"><div class="boite">
   <h2>🗺️ La carte</h2>
-  <canvas id="planDessin" width="900" height="750" style="width:100%;border-radius:10px;display:block"></canvas>
-  <p class="aide">Le rond rouge, c'est toi. Touche la carte pour poser une balise rose : une flèche te montre le chemin (touche-la de nouveau pour l'enlever). Les champs bruns sont à toi ; ceux en pointillés sont à vendre, à l'agence des terrains.</p>
+  <canvas id="planDessin" width="900" height="750" style="width:100%;border-radius:10px;display:block;touch-action:none"></canvas>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px"><button id="planPlus">🔍 +</button><button id="planMoins">🔍 −</button><button id="planMoi">🎯 Moi</button></div>
+  <p class="aide">Le rond rouge, c'est toi. Écarte deux doigts ou utilise les boutons pour zoomer, glisse pour déplacer. Touche la carte pour poser une balise rose : une flèche te montre le chemin (touche-la de nouveau pour l'enlever). Les champs bruns sont à toi ; ceux en pointillés sont à vendre, à l'agence des terrains.</p>
   <button class="fermer" data-fermer>Retour au champ</button>
 </div></div>
 <div class="voile" id="dodo"><div class="boite">
@@ -290,7 +291,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-l", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-m", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -3999,7 +4000,8 @@ function filmer(dt, direct){
 
 // le plan du pays, dessiné à partir de carte.js
 function dessinerPlan(){
-  const c = $("planDessin"), x = c.getContext("2d"), e = c.width/CARTE.largeur, X = v => (v - MONDE.x0)*e, Z = v => (v - MONDE.z0)*e;
+  cadrerPlan();
+  const c = $("planDessin"), x = c.getContext("2d"), e = c.width/CARTE.largeur*vuePlan.k, X = v => (v - vuePlan.x)*e + c.width/2, Z = v => (v - vuePlan.z)*e + c.height/2;
   const forme = (f, plein, bord, pointille) => { x.beginPath(); f.forEach((q, i) => i ? x.lineTo(X(q[0]), Z(q[1])) : x.moveTo(X(q[0]), Z(q[1]))); x.closePath(); if(plein){ x.fillStyle = plein; x.fill(); } if(bord){ x.setLineDash(pointille ? [5, 4] : []); x.strokeStyle = bord; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]); } };
   const trait = (l, couleur, large) => { x.beginPath(); l.forEach((q, i) => i ? x.lineTo(X(q[0]), Z(q[1])) : x.moveTo(X(q[0]), Z(q[1]))); x.strokeStyle = couleur; x.lineWidth = large; x.lineCap = x.lineJoin = "round"; x.stroke(); };
   const carre = (x0, x1, z0, z1, plein) => { x.fillStyle = plein; x.fillRect(X(x0), Z(z0), (x1-x0)*e, (z1-z0)*e); };
@@ -4018,10 +4020,12 @@ function dessinerPlan(){
       (q.lots || []).concat(q.maisons).forEach((m, n) => { x.fillStyle = q.lots && n < q.lots.length ? "#c8553d" : "#f4ead2"; x.fillRect(X(m.x)-3, Z(m.z)-3, 6, 6); });
     }
   } else carre(-210, -76, 18, 98, "#d9d2c3");
-  carre(-250, -116, 98, 188, "#f3c4d8"); carre(-48, 36, 18, 47, "#c98a5c");
+  carre(-250, -116, 98, 188, "#f3c4d8"); carre(-62, 112, 12, 54, "#c98a5c");
   CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillStyle = S.champs[n] ? "#fff" : "#5b3a20"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+4); });
   x.save(); x.translate(X(PONT.x), Z(PONT.z)); x.rotate(-PONT.cap); x.fillStyle = "#9a948a"; x.fillRect(-PONT.large*e/2-1, -PONT.long*e/2, PONT.large*e+2, PONT.long*e); x.restore();
   mot("La ferme", 0, 10); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
+  for(const q of SILOS){ const gx = q.g ? q.g.x : q.x, gz = q.g ? q.g.z : q.z; x.fillStyle = "#3b3f45"; x.fillRect(X(gx)-4, Z(gz)-4, 8, 8); x.strokeStyle = "#ffd23f"; x.lineWidth = 1.5; x.strokeRect(X(gx)-4, Z(gz)-4, 8, 8); if(vuePlan.k >= 2) mot("Silo", gx, gz - 9/e*1.2); }      // les grilles des silos
+  if(vuePlan.k >= 2.4){ mot("Hangar à outils", HANGAR.x, HANGAR.z + 2); mot("Réserve à graines", GRENIER.x, GRENIER.z + 12); mot("Maison", MAISON.x, MAISON.z + 2); mot("Hangar à foin", FOIN.x, FOIN.z + 2); mot("Enclos", ENCLOS.x, ENCLOS.z); mot("Scierie", SCIERIE.x, SCIERIE.z + 2); if(PONTOWN) mot("Place", PONTOWN.place[0], PONTOWN.place[1]); }
   if(S.offre){ const P = postesQuete(), p = P[S.offre.p % P.length]; x.beginPath(); x.arc(X(p.x), Z(p.z), 10, 0, 6.283); x.fillStyle = "#ffd23f"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#333"; x.stroke(); x.fillStyle = "#333"; x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.fillText("!", X(p.x), Z(p.z) + 5); }
   if(S.quete && !TACHES[S.quete.t]){ const L = lieuxQuete(), l = L[S.quete.l % L.length]; x.beginPath(); x.arc(X(l.x), Z(l.z), 10, 0, 6.283); x.fillStyle = "#b04cff"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#fff"; x.stroke(); x.fillStyle = "#fff"; x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillText("📦", X(l.x), Z(l.z) + 5); }
   if(gps){ x.setLineDash([8, 6]); x.beginPath(); x.moveTo(X(tr.x), Z(tr.z)); x.lineTo(X(gps.x), Z(gps.z)); x.strokeStyle = "#e0218a"; x.lineWidth = 3; x.stroke(); x.setLineDash([]);
@@ -4048,10 +4052,27 @@ function suivreGps(dt){             // la distance et la flèche, deux fois par 
   const fleches = ["⬆️", "↖️", "⬅️", "↙️", "⬇️", "↘️", "➡️", "↗️"];
   $("gpsT").textContent = "📍 " + Math.round(d) + " m " + fleches[((Math.round(a/(Math.PI/4)) % 8) + 8) % 8]; $("gps").hidden = false;
 }
+// la carte se zoome (deux doigts, molette ou boutons) et se déplace (un doigt qui glisse)
+const vuePlan = { k: 1, x: 0, z: 0 }, doigtsPlan = new Map(); let planGlisse = false, planEcart = 0;
+function cadrerPlan(){ if(!CARTE) return; vuePlan.k = Math.max(1, Math.min(8, vuePlan.k)); const lx = CARTE.largeur/2/vuePlan.k, lz = CARTE.hauteur/2/vuePlan.k;
+  vuePlan.x = Math.max(MONDE.x0 + lx, Math.min(MONDE.x1 - lx, vuePlan.x)); vuePlan.z = Math.max(MONDE.z0 + lz, Math.min(MONDE.z1 - lz, vuePlan.z)); }
+function zoomerPlan(fois, px, pz){            // px, pz : le point de la carte (en mètres) qui doit rester sous le doigt
+  const k0 = vuePlan.k; vuePlan.k = Math.max(1, Math.min(8, k0*fois)); const r = k0/vuePlan.k;
+  if(px !== undefined){ vuePlan.x = px - (px - vuePlan.x)*r; vuePlan.z = pz - (pz - vuePlan.z)*r; } dessinerPlan(); }
+function pointPlan(ev){ const c = $("planDessin"), b = c.getBoundingClientRect(), e = c.width/CARTE.largeur*vuePlan.k; return [vuePlan.x + ((ev.clientX-b.left)/b.width*c.width - c.width/2)/e, vuePlan.z + ((ev.clientY-b.top)/b.height*c.height - c.height/2)/e, b.width/c.width*e]; }
+$("planPlus").addEventListener("click", () => zoomerPlan(1.6)); $("planMoins").addEventListener("click", () => zoomerPlan(1/1.6));
+$("planMoi").addEventListener("click", () => { vuePlan.x = tr.x; vuePlan.z = tr.z; if(vuePlan.k < 2.5) vuePlan.k = 2.5; dessinerPlan(); });
+$("planDessin").addEventListener("wheel", ev => { if(!CARTE) return; ev.preventDefault(); const p = pointPlan(ev); zoomerPlan(ev.deltaY < 0 ? 1.25 : 0.8, p[0], p[1]); }, { passive: false });
+$("planDessin").addEventListener("pointerdown", ev => { doigtsPlan.set(ev.pointerId, [ev.clientX, ev.clientY]); if(doigtsPlan.size === 1) planGlisse = false; if(doigtsPlan.size === 2){ const [a, b] = [...doigtsPlan.values()]; planEcart = Math.hypot(a[0]-b[0], a[1]-b[1]); planGlisse = true; } try { ev.target.setPointerCapture(ev.pointerId); } catch(e){} });
+$("planDessin").addEventListener("pointermove", ev => { if(!CARTE || !doigtsPlan.has(ev.pointerId)) return; const avant = doigtsPlan.get(ev.pointerId); doigtsPlan.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  if(doigtsPlan.size === 1){ const dx = ev.clientX-avant[0], dz = ev.clientY-avant[1]; if(!planGlisse && Math.hypot(dx, dz) < 3) { doigtsPlan.set(ev.pointerId, avant); return; } planGlisse = true; const m = pointPlan(ev)[2]; vuePlan.x -= dx/m; vuePlan.z -= dz/m; dessinerPlan(); }
+  else if(doigtsPlan.size === 2){ const [a, b] = [...doigtsPlan.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); if(planEcart > 10 && d > 10){ const p = pointPlan({ clientX: (a[0]+b[0])/2, clientY: (a[1]+b[1])/2 }); zoomerPlan(d/planEcart, p[0], p[1]); } planEcart = d; } });
+for(const n of ["pointerup", "pointercancel"]) $("planDessin").addEventListener(n, ev => { doigtsPlan.delete(ev.pointerId); });
 $("planDessin").addEventListener("click", ev => {
   if(!CARTE) return;
-  const c = $("planDessin"), b = c.getBoundingClientRect(), e = c.width/CARTE.largeur;
-  choisirGps(MONDE.x0 + (ev.clientX-b.left)/b.width*c.width/e, MONDE.z0 + (ev.clientY-b.top)/b.height*c.height/e); dessinerPlan();
+  if(planGlisse){ planGlisse = false; return; }                 // on vient de glisser ou de zoomer : ce n'est pas un toucher pour la balise
+  const p = pointPlan(ev);
+  choisirGps(p[0], p[1]); dessinerPlan();
 });
 $("bCarte").hidden = !CARTE;
 $("bCarte").addEventListener("click", () => { dessinerPlan(); ouvrir("plan"); });
