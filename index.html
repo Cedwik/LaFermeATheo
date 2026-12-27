@@ -291,7 +291,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-y", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-z", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "modeles-grotte.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -3391,7 +3391,9 @@ window.addEventListener("keydown", ev => { if(String(ev.key).toLowerCase() === "
 const VITESSE_OUVRIER = 7, PLACE_BUCHERON = 8, TEMPS_COUPE = 4;   // mètres par seconde, troncs portés, secondes pour couper un arbre
 const equipe = [], greve = {};                 // greve["champ0"] = true : pas payé ce matin, il ne travaille pas
 // le chemin de chaque champ jusqu'au silo, par les allées, pour ne pas rouler dans les autres champs
-const VERS_SILO = CHAMPS.map(() => [[16.5, 14]]);        // où l'ouvrier du champ va vendre : au pied du silo
+// l'ouvrier d'un champ reste près de SON champ : il y arrive, il y attend la nuit, et il vide sa récolte à la grille du silo le plus proche (avant, tous allaient au silo de la ferme, à travers toute la carte)
+const bordChamp = f => { const n = champCases[f][0]; return [caseX[n], caseZ[n]]; };
+function siloDuChamp(f){ let mieux = null, dm = Infinity; for(const q of SILOS){ const p = q.g ? [q.g.x, q.g.z] : [q.x + 2.5, q.z + 2.5], d = Math.hypot(p[0] - CHAMPS[f].x, p[1] - CHAMPS[f].z); if(d < dm){ dm = d; mieux = p; } } return mieux || [16.5, 14]; }
 const mOuvrier = new THREE.MeshLambertMaterial({ color: 0xffffff });
 if(MODELE){    // le tracteur des ouvriers : le même modèle, repeint en bleu
   const toile = document.createElement("canvas"); toile.width = toile.height = 512;
@@ -3422,7 +3424,7 @@ function nouvelOuvrier(poste){
       if(k === "semis" && piecesMachine("semoir")){ const m = new THREE.Mesh(gGraines, mGrainesOuvrier); m.position.set(0, 1.83, 1.375); m.scale.y = 0.24; t.add(m); } }
     phares(g, -1, 2.1);
     if(poste.type === "foin"){ o.x = DEPOSE.x - 8; o.z = DEPOSE.z - 8; o.fane = 0; }
-    else { const d = VERS_SILO[poste.f][0]; o.x = d[0]; o.z = d[1]; }
+    else { const d = bordChamp(poste.f); o.x = d[0]; o.z = d[1]; }
   } else if((o.anim = poserMachine(g, "abatteuse")) && (o.piecesGrue = monterGrue(o.anim))){     // le bûcheron : la même abatteuse que toi, avec sa grue, et son propre camion qui le suit
     roues.push(...o.anim.roues); bloc(1.5,1.65,1.4, mCabineVitree, 0,2.62,0.9, g).castShadow = false; bonhomme(g, 0, 2.15, 0.95);
     phares(g, -1, 3.3); o.x = 26; o.z = 12;
@@ -3470,7 +3472,7 @@ function matin(){            // au lever du soleil, on paie chaque ouvrier
 function trajet(o, points, fin){ o.chemin = points.map(p => ({ x: p[0], z: p[1] })); if(fin) o.chemin[o.chemin.length-1].fin = fin; }
 function deciderChamp(o){
   const f = o.poste.f, liste = champCases[f];
-  if(o.valeur > 0){ o.etat = "vente"; trajet(o, VERS_SILO[f].concat(VERS_SILO[f].slice(0, -1).reverse()), null); o.chemin[VERS_SILO[f].length-1].fin = "vendre"; return; }
+  if(o.valeur > 0){ o.etat = "vente"; trajet(o, [siloDuChamp(f), bordChamp(f)], null); o.chemin[0].fin = "vendre"; return; }
   let murs_ = 0, pousse = 0, laboure = 0, herbe = 0;
   for(const n of liste){ const k = S.cases[n];           // l'herbe à foin (qui pousse, mûre ou fauchée) ne le regarde pas : c'est l'ouvrier du foin, ou toi, qui la fauche et la presse
     if(k.e==="pousse"){ if(CULTURES[k.c].foin) continue; if(k.t >= CULTURES[k.c].temps) murs_++; else pousse++; } else if(k.e==="labour") laboure++; else if(k.e !== "foin") herbe++; }
@@ -3562,7 +3564,7 @@ function travaillerEquipe(dt){
   for(const o of equipe){
     if(!greve[clePoste(o.poste)]){
       // la nuit, il rentre au bord de son champ (ou de la forêt) et attend le matin ; il finit quand même une vente commencée
-      if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? VERS_SILO[o.poste.f][0] : FORET.rayon ? [FORET.cx - 64, FORET.cz + 8] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
+      if(nuit && !o.rentre){ o.rentre = true; if(o.etat !== "vente"){ const d = o.poste.type === "champ" ? bordChamp(o.poste.f) : FORET.rayon ? [FORET.cx - 64, FORET.cz + 8] : [26, 12]; o.chemin = [{ x: d[0], z: d[1] }]; o.etat = "repos"; o.attente = 0; } }
       if(!nuit) o.rentre = false;
       if(o.attente > 0){
         o.attente -= dt;
