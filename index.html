@@ -291,7 +291,7 @@ window.addEventListener("unhandledrejection", function(e){ window.montrerPanne("
      un ancien fichier en réserve et montrer une ferme à moitié à jour. -->
 <script>
 (function(){
-  var VERSION = "2026-12-27-m", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
+  var VERSION = "2026-12-27-n", suite = /\.github\.io$/.test(location.hostname) ? "?v=" + VERSION : "";
   var fichiers = ["style.js", "aventure.js", "tracteur-modele.js", "modeles-decor.js", "modeles-animaux.js", "modeles-voitures.js", "charger-cao.js", "modeles-arbres.js", "modeles-machines.js", "modeles-maisons.js", "modeles-parc.js", "modeles-ferme.js", "modeles-ville.js", "carte.js", "modele-fermier.js", "modele-fermiere.js", "modeles-batiments.js"];
   for(var i=0;i<fichiers.length;i++) document.write('<script src="' + fichiers[i] + suite + '"><\/script>');
 })();
@@ -4005,7 +4005,7 @@ function dessinerPlan(){
   const forme = (f, plein, bord, pointille) => { x.beginPath(); f.forEach((q, i) => i ? x.lineTo(X(q[0]), Z(q[1])) : x.moveTo(X(q[0]), Z(q[1]))); x.closePath(); if(plein){ x.fillStyle = plein; x.fill(); } if(bord){ x.setLineDash(pointille ? [5, 4] : []); x.strokeStyle = bord; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]); } };
   const trait = (l, couleur, large) => { x.beginPath(); l.forEach((q, i) => i ? x.lineTo(X(q[0]), Z(q[1])) : x.moveTo(X(q[0]), Z(q[1]))); x.strokeStyle = couleur; x.lineWidth = large; x.lineCap = x.lineJoin = "round"; x.stroke(); };
   const carre = (x0, x1, z0, z1, plein) => { x.fillStyle = plein; x.fillRect(X(x0), Z(z0), (x1-x0)*e, (z1-z0)*e); };
-  const mot = (t, px, pz) => { x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.lineWidth = 4; x.strokeStyle = "#fffaf0"; x.strokeText(t, X(px), Z(pz)); x.fillStyle = "#2a1f12"; x.fillText(t, X(px), Z(pz)); };
+  const mot = (t, px, pz) => { x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.lineJoin = "round"; x.lineWidth = 5; x.strokeStyle = "#fffaf0"; x.strokeText(t, X(px), Z(pz)); x.fillStyle = "#2a1f12"; x.fillText(t, X(px), Z(pz)); };
   x.fillStyle = "#86b85a"; x.fillRect(0, 0, c.width, c.height);
   CARTE.bois.slice(1).forEach(b => forme(b, "#3f7d3c")); carre(FORET.x0, FORET.x1, FORET.z0, FORET.z1, "#3f7d3c");
   CHAMPS.forEach(ch => forme(ch.bord, "rgba(201,168,119,0.35)", "#7a5a34", true));
@@ -4021,9 +4021,10 @@ function dessinerPlan(){
     }
   } else carre(-210, -76, 18, 98, "#d9d2c3");
   carre(-250, -116, 98, 188, "#f3c4d8"); carre(-62, 112, 12, 54, "#c98a5c");
-  CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold 13px sans-serif"; x.textAlign = "center"; x.fillStyle = S.champs[n] ? "#fff" : "#5b3a20"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+4); });
+  CHAMPS.forEach((ch, n) => { if(S.champs[n]) forme(ch.bord, "#a5633c", "#5b3a20"); x.font = "bold " + Math.round(Math.min(46, 30 + vuePlan.k*3)) + "px sans-serif"; x.textAlign = "center"; x.lineWidth = 6; x.lineJoin = "round"; x.strokeStyle = S.champs[n] ? "#4a2a12" : "#fffaf0"; x.strokeText(String(n+1), X(ch.x), Z(ch.z)+11);
+    x.fillStyle = S.champs[n] ? "#fff" : "#3a2410"; x.fillText(String(n+1), X(ch.x), Z(ch.z)+11); });      // les numéros des champs, gros et cernés pour se lire sur un téléphone
   x.save(); x.translate(X(PONT.x), Z(PONT.z)); x.rotate(-PONT.cap); x.fillStyle = "#9a948a"; x.fillRect(-PONT.large*e/2-1, -PONT.long*e/2, PONT.large*e+2, PONT.long*e); x.restore();
-  mot("La ferme", 0, 10); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
+  mot("La ferme", 25, 76); if(BOURG) mot("Théoville", BOURG.x, BOURG.z - BOURG.rayon - 6); else mot("Théoville", -143, 12); if(HAMEAU) mot("Hameau", HAMEAU.x, HAMEAU.z - HAMEAU.rayon - 6); if(PONTOWN) mot(PONTOWN.nom, PONTOWN.x, PONTOWN.z + PONTOWN.rayon - 14); mot("Parc", -165, 146); mot("Forêt", 68, -44); mot("Lac", -250, -164); mot("Pont", PONT.x, PONT.z-24);
   for(const q of SILOS){ const gx = q.g ? q.g.x : q.x, gz = q.g ? q.g.z : q.z; x.fillStyle = "#3b3f45"; x.fillRect(X(gx)-4, Z(gz)-4, 8, 8); x.strokeStyle = "#ffd23f"; x.lineWidth = 1.5; x.strokeRect(X(gx)-4, Z(gz)-4, 8, 8); if(vuePlan.k >= 2) mot("Silo", gx, gz - 9/e*1.2); }      // les grilles des silos
   if(vuePlan.k >= 2.4){ mot("Hangar à outils", HANGAR.x, HANGAR.z + 2); mot("Réserve à graines", GRENIER.x, GRENIER.z + 12); mot("Maison", MAISON.x, MAISON.z + 2); mot("Hangar à foin", FOIN.x, FOIN.z + 2); mot("Enclos", ENCLOS.x, ENCLOS.z); mot("Scierie", SCIERIE.x, SCIERIE.z + 2); if(PONTOWN) mot("Place", PONTOWN.place[0], PONTOWN.place[1]); }
   if(S.offre){ const P = postesQuete(), p = P[S.offre.p % P.length]; x.beginPath(); x.arc(X(p.x), Z(p.z), 10, 0, 6.283); x.fillStyle = "#ffd23f"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#333"; x.stroke(); x.fillStyle = "#333"; x.font = "bold 15px sans-serif"; x.textAlign = "center"; x.fillText("!", X(p.x), Z(p.z) + 5); }
