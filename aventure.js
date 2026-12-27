@@ -23,7 +23,7 @@ const PLANS = [
 const CW = 12, CHH = 10, BLOQUANTS = "FMPbcgxvstpWCKG", DUREE_ETAGE = 1200;
 function alea(g){ return () => { g = g + 0x6D2B79F5 | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
 function tracer(n, essai){
-  const sp = PLANS[n], rnd = alea(sp.graine*977 + essai*131), ent = k => Math.floor(rnd()*k), tire = l => l[ent(l.length)], nx = sp.nx, ny = sp.ny, N = nx*ny, K = (c, r) => c + "," + r;
+  const sp = PLANS[n], rnd = alea(((sp.graine*977 + essai*131) ^ GRAINE) | 0), ent = k => Math.floor(rnd()*k), tire = l => l[ent(l.length)], nx = sp.nx, ny = sp.ny, N = nx*ny, K = (c, r) => c + "," + r;
   const Lg = nx*CW + 2, Hg = ny*CHH + 2, g = []; for(let r = 0; r < Hg; r++) g.push(new Array(Lg).fill("#"));
   const voisins = i => { const x = i % nx, y = Math.floor(i/nx), l = []; if(x > 0) l.push(i - 1); if(x < nx - 1) l.push(i + 1); if(y > 0) l.push(i - nx); if(y < ny - 1) l.push(i + nx); return l; };
   // 1. quelles salles sont reliées : un arbre (un seul chemin entre deux salles), puis quelques raccourcis
@@ -126,8 +126,28 @@ function tracer(n, essai){
   for(const [c, r] of devant) if(g[r][c] !== "." || poses.some(q => q[0] === c && q[1] === r)) return null;      // rien devant un coffre
   return { l: Lg, h: Hg, g, poses, porte, devant, pieges: rangees.length, noires: salles.filter(s => noires.has(s.i)).map(s => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })), estrade: estr, depart: [dp[0], dp[1]], salles: salles.length, chef: salles[chef] };
 }
+let GRAINE = 0;                                   // le nombre de départ du tirage au sort : il change à chaque partie, donc le donjon n'est jamais deux fois le même
 const plans = {};
-function plan(n){ if(!plans[n]) for(let e = 0; e < 80 && !plans[n]; e++) plans[n] = tracer(n, e); return plans[n]; }
+function nouvelleGraine(g){ GRAINE = (g === undefined ? Math.floor(Math.random()*2147483647) : g) | 0; for(const k in plans) delete plans[k]; }
+function plan(n){
+  if(!plans[n]) for(let e = 0; e < 400 && !plans[n]; e++) plans[n] = tracer(n, e);
+  if(!plans[n]){ const g = GRAINE; GRAINE = 0; for(let e = 0; e < 400 && !plans[n]; e++) plans[n] = tracer(n, e); GRAINE = g; }      // jamais vu à l'essai : par sûreté, on retombe sur le tracé d'origine
+  return plans[n];
+}
+// Les quatre héros. Chacun a ses points forts et ses points faibles ; on choisit en entrant dans le donjon.
+//   coeurs, epee (force du coup), armure et magie de départ · vit (vitesse) · coup (durée d'un coup : petit = rapide) · portee du coup · bouclier · esquive (chance d'éviter un coup)
+//   or (pièces ramassées × or) · mana (secondes pour retrouver un point de magie) · arc (peut acheter l'arbalète) · max (jusqu'où il peut améliorer armure, santé, force, magie)
+const CLASSES = {
+  chevalier: { nom: "Le chevalier", dessin: "🗡️", arme: "Épée", coeurs: 4, epee: 1, armure: 2, magie: 0, vit: 0.92, coup: 1, portee: 1.3, bouclier: true, esquive: 0, or: 1, mana: 5, arc: true, max: { armure: 4, sante: 4, force: 3, magie: 0 }, t: [1, 1],
+    plus: "solide : 4 cœurs, un bouclier qui pare déjà 1 coup sur 4", moins: "un peu lent, et aucune magie" },
+  magicienne: { nom: "La magicienne", dessin: "🪄", arme: "Bâton", coeurs: 2, epee: 1, armure: 0, magie: 2, vit: 1, coup: 1, portee: 1.3, bouclier: false, esquive: 0, or: 1, mana: 2.5, arc: false, max: { armure: 0, sante: 3, force: 1, magie: 3 }, t: [0.9, 1.04],
+    plus: "boules de feu dès le départ, et sa magie revient deux fois plus vite", moins: "fragile : 2 cœurs, pas de bouclier, bâton faible" },
+  voleur: { nom: "Le voleur", dessin: "🗡️🗡️", arme: "Dagues", coeurs: 3, epee: 1, armure: 0, magie: 0, vit: 1.28, coup: 0.6, portee: 1.15, bouclier: false, esquive: 0.25, or: 1.5, mana: 5, arc: true, max: { armure: 0, sante: 3, force: 3, magie: 1 }, t: [0.92, 0.96],
+    plus: "très rapide, frappe vite, esquive 1 coup sur 4, ramasse moitié plus de pièces", moins: "pas de bouclier, dagues courtes" },
+  nain: { nom: "Le nain", dessin: "🔨", arme: "Marteau", coeurs: 5, epee: 3, armure: 0, magie: 0, vit: 0.74, coup: 1.7, portee: 1.75, bouclier: false, esquive: 0, or: 1, mana: 5, arc: false, max: { armure: 0, sante: 4, force: 3, magie: 0 }, t: [1.22, 0.78],
+    plus: "5 cœurs, un marteau qui tape 3 fois plus fort et touche large", moins: "lent, frappe lentement, ni bouclier, ni arbalète, ni magie" }
+};
+const classe = () => CLASSES[E.heros] || CLASSES.chevalier;
 const SORTES = {
   gluant:  { mod: "gluant", s: 0.8, r: 0.36, pv: 2, v: 1.3, vue: 5, saut: 1, or: 2 },
   bleu:    { mod: "gluant_bleu", s: 0.55, r: 0.26, pv: 1, v: 2.0, vue: 6, saut: 1, or: 1 },
@@ -151,15 +171,15 @@ const PAROLES_CHIEN = ["Ouaf ! Tu as vu ? C'est MOI que la caméra filme.", "Dis
   "Mes lunettes me vont bien, hein ?", "Si tu vois un coffre avec des dents… ce n'est pas un coffre.", "Je garde tes arrières. Enfin, surtout les miens."];
 
 /* ---------- 2. la sauvegarde ---------- */
-function etatNeuf(){ return { etage: 0, pieces: 0, coeursMax: 3, epee: 1, potions: 1, gemmes: 0, spectateurs: 0, parrains: 0, succes: {}, coffres: {}, gagne: 0, arc: false, xp: 0, niveau: 1, armure: 0, sante: 0, force: 0, magie: 0, torche: false, main: "bouclier" }; }
+function etatNeuf(){ return { etage: 0, pieces: 0, coeursMax: 3, epee: 1, potions: 1, gemmes: 0, spectateurs: 0, parrains: 0, succes: {}, coffres: {}, gagne: 0, arc: false, xp: 0, niveau: 1, armure: 0, sante: 0, force: 0, magie: 0, torche: false, main: "bouclier", heros: "" }; }
 function charger(){
   const e = etatNeuf();
   try {
     const d = JSON.parse(localStorage.getItem(CLE) || "null");
     if(d && typeof d === "object"){
-      e.etage = Math.floor(num(d.etage, 0, PLANS.length - 1, 0)); e.arc = d.arc === true; e.torche = d.torche === true; e.main = (e.torche && d.main === "torche") ? "torche" : "bouclier";
+      e.etage = Math.floor(num(d.etage, 0, PLANS.length - 1, 0)); if(typeof d.heros === "string" && CLASSES.hasOwnProperty(d.heros)) e.heros = d.heros; e.arc = d.arc === true; e.torche = d.torche === true; e.main = (e.torche && d.main === "torche") ? "torche" : "bouclier";
       e.niveau = Math.floor(num(d.niveau, 1, 60, 1)); e.xp = Math.floor(num(d.xp, 0, 99999, 0)); e.armure = Math.floor(num(d.armure, 0, 4, 0)); e.sante = Math.floor(num(d.sante, 0, 4, 0)); e.force = Math.floor(num(d.force, 0, 3, 0)); e.magie = Math.floor(num(d.magie, 0, 3, 0)); e.pieces = Math.floor(num(d.pieces, 0, 99999, 0)); e.coeursMax = Math.floor(num(d.coeursMax, 3, COEURS_MAX, 3));
-      e.epee = Math.floor(num(d.epee, 1, 3, 1)); e.potions = Math.floor(num(d.potions, 0, POTIONS_MAX, 1)); e.gemmes = Math.floor(num(d.gemmes, 0, 99, 0));
+      e.epee = Math.floor(num(d.epee, 1, 5, 1)); e.potions = Math.floor(num(d.potions, 0, POTIONS_MAX, 1)); e.gemmes = Math.floor(num(d.gemmes, 0, 99, 0));
       e.spectateurs = Math.floor(num(d.spectateurs, 0, 999999, 0)); e.parrains = Math.floor(num(d.parrains, 0, PARRAINS.length, 0)); e.gagne = Math.floor(num(d.gagne, 0, 9999, 0));
       if(d.succes && typeof d.succes === "object") for(const k in SUCCES) if(d.succes[k] === true) e.succes[k] = true;
       if(d.coffres && typeof d.coffres === "object") for(const k of Object.keys(d.coffres).slice(0, 60)) if(/^\d,\d{1,3},\d{1,3}$/.test(k) && d.coffres[k] === true) e.coffres[k] = true;
@@ -423,18 +443,18 @@ function succes(id){
 
 /* ---------- 6. le héros, les coups, ce qu'on touche ---------- */
 const touches = {}, cmd = { x: 0, y: 0 };
-function gagner(n){ E.pieces = Math.min(99999, E.pieces + n); if(E.pieces >= 100) succes("riche"); }
+function gagner(n){ E.pieces = Math.min(99999, E.pieces + Math.round(n*classe().or)); if(E.pieces >= 100) succes("riche"); }
 function frapper(){
   if(pause || heros.coup > 0 || !S || S.fini) return;
   if(proche && !monstres.some(m => !m.mort && !m.dort && Math.hypot(m.x - heros.x, m.z - heros.z) < 2.2)){ agir(); return; }      // près d'un coffre, d'une porte, de la taupe ou du feu, le bouton de l'épée sert à ouvrir ou à parler (sauf si un monstre est tout près)
-  heros.coup = DUREE_COUP; heros.tape = false;
+  heros.coup = DUREE_COUP*classe().coup; heros.tape = false;
 }
 function coupPorte(){
   let touche = false;
   for(const m of monstres){
     if(m.mort) continue;
     const ex = m.x - heros.x, ez = m.z - heros.z, d = Math.hypot(ex, ez);
-    if(d < 1.3 + m.r && (d < 0.6 + m.r || (ex*heros.dx + ez*heros.dz)/d > 0.2)){ blesser(m, E.epee + E.force, heros.dx, heros.dz); touche = true; }
+    if(d < classe().portee + m.r && (d < 0.6 + m.r || (ex*heros.dx + ez*heros.dz)/d > 0.2)){ blesser(m, E.epee + E.force, heros.dx, heros.dz); touche = true; }
   }
   for(const k in choses){
     const o = choses[k]; if(o.t !== "casse") continue;
@@ -468,7 +488,8 @@ function mourir(m){
 }
 function toucher(n, ox, oz){
   if(heros.inv > 0 || !S || S.fini) return;
-  if(E.main === "bouclier" && Math.random() < E.armure*0.12){ heros.inv = 0.6; dire("🛡️ Paré ! Ton bouclier a arrêté le coup."); return; }      // l'armure : une chance de parer, bouclier en main
+  if(Math.random() < classe().esquive){ heros.inv = 0.6; dire("💨 Esquivé ! Le coup passe à côté."); return; }
+  if(classe().bouclier && E.main === "bouclier" && Math.random() < E.armure*0.12){ heros.inv = 0.6; dire("🛡️ Paré ! Ton bouclier a arrêté le coup."); return; }      // l'armure : une chance de parer, bouclier en main
   heros.coeurs -= n; heros.inv = 1.2; S.touche++; succes("aie");
   const d = Math.hypot(heros.x - ox, heros.z - oz) || 1; heros.kx = (heros.x - ox)/d*7; heros.kz = (heros.z - oz)/d*7;
   if(heros.coeurs <= 0) tomber("Oh ! Plus de cœurs… Les assistants te ramènent à l'entrée de l'étage. On recommence !");
@@ -485,7 +506,7 @@ function monterNiveau(){                           // un niveau de plus : on cho
   pause = true; pNiveau.textContent = ""; for(const k in touches) touches[k] = false; cmd.x = cmd.y = 0;
   pNiveau.appendChild($n("h2", "margin:0 0 6px;font-size:21px", "⭐ Niveau " + (E.niveau - aChoisir + 1) + " !")); pNiveau.appendChild($n("p", "margin:0;font-size:15px", "Le public t'acclame. Choisis ce que tu améliores :"));
   let possible = false;
-  for(const [cle2, nom, max, texte] of AMELIORATIONS){ const plein = E[cle2] >= max; if(!plein) possible = true; bouton(pNiveau, nom + " " + "●".repeat(E[cle2]) + "○".repeat(max - E[cle2]) + " — " + texte, () => choisir(cle2), "", plein); }
+  for(const [cle2, nom, max, texte] of AMELIORATIONS){ const mx = Math.min(max, classe().max[cle2]); if(mx < 1) continue; const plein = E[cle2] >= mx; if(!plein) possible = true; bouton(pNiveau, nom + " " + "●".repeat(E[cle2]) + "○".repeat(Math.max(0, mx - E[cle2])) + " — " + texte, () => choisir(cle2), "", plein); }
   if(!possible) bouton(pNiveau, "Tout est au maximum : 30 pièces à la place", () => { gagner(30); choisir(null); });
   pNiveau.style.display = "block";
 }
@@ -494,7 +515,7 @@ function choisir(quoi){
   aChoisir = Math.max(0, aChoisir - 1); sauver(); majHud();
   if(aChoisir > 0) monterNiveau(); else { pNiveau.style.display = "none"; pause = false; }
 }
-function majMain(){ const l = heros.g.userData.p.bouclier; if(l) for(const me of l) me.visible = E.main !== "torche"; if(heros.torche) heros.torche.visible = E.main === "torche"; }
+function majMain(){ const l = heros.g.userData.p.bouclier; if(l) for(const me of l) me.visible = E.main !== "torche" && classe().bouclier; if(heros.torche) heros.torche.visible = E.main === "torche"; }
 function changerMain(){                            // la main gauche tient le bouclier ou la torche
   if(!E.torche || pause) return;
   E.main = E.main === "torche" ? "bouclier" : "torche"; majMain(); sauver(); majHud();
@@ -515,7 +536,7 @@ function sac(){                                    // l'inventaire : ce qu'on po
   ligne("❤️ Cœurs : " + heros.coeurs + " sur " + maxCoeurs()); ligne("⭐ Niveau " + E.niveau + " — expérience " + E.xp + " sur " + seuil(E.niveau));
   ligne("🛡️ Armure " + E.armure + "/4 (" + E.armure*12 + " % de parades) · 💪 Force " + E.force + "/3 · 💖 Santé " + E.sante + "/4 · ✨ Magie " + E.magie + "/3");
   ligne("🧪 Potions : " + E.potions, () => { boire(); sac(); }, "Boire", E.potions < 1 || heros.coeurs >= maxCoeurs());
-  ligne("⚔️ " + ["", "Épée de bois", "Épée de fer", "Épée d'or"][E.epee] + " (tape " + (E.epee + E.force) + ")");
+  ligne(classe().dessin + " " + classe().nom + " — " + classe().arme + " (tape " + (E.epee + E.force) + ")");
   ligne(E.arc ? "🏹 Arbalète (tape " + (1 + Math.floor(E.force/2)) + ", à deux mains)" : "🏹 Pas encore d'arbalète (la taupe en vend)");
   if(E.torche) ligne(E.main === "torche" ? "🔥 Torche : en main" : "🔥 Torche : dans le sac", () => { pause = false; changerMain(); sac(); }, E.main === "torche" ? "Ranger" : "Prendre en main"); else ligne("🔥 Pas de torche (il y en a une quelque part dans l'étage)");
   ligne("🛡️ Bouclier : " + (E.main === "torche" ? "dans le dos" : "en main"));
@@ -603,7 +624,7 @@ function vieFleches(dt){
 function finEtage(){
   if(S.fini) return; S.fini = true;
   const prime = Math.floor(S.temps/20); gagner(prime); if(S.touche === 0) succes("intact"); public_(40);
-  const dernier = S.etage >= PLANS.length - 1; if(!dernier) E.etage = Math.max(E.etage, S.etage + 1); else E.gagne++;
+  const dernier = S.etage >= PLANS.length - 1; if(!dernier) E.etage = Math.max(E.etage, S.etage + 1); else { E.gagne++; E.fini = true; }
   sauver(); pause = true;
   accueil(dernier ? "🏆 Tu as gagné Le Grand Donjon !" : "Étage " + (S.etage + 1) + " réussi !", (dernier ? "Le Golem est en miettes et le public scande ton nom. " : "") + "Prime de rapidité : " + prime + " pièces. Tu as " + E.spectateurs + " spectateurs.");
 }
@@ -720,14 +741,14 @@ function vieHeros(dt){
   let mx = 0.7071*(jx + jy), mz = 0.7071*(-jx + jy), marche = Math.hypot(mx, mz) > 0.12 && heros.colle <= 0;      // collé par un fil : on ne peut plus marcher, mais on peut encore taper      // la manette suit l'écran : « haut » éloigne de la caméra
   if(Math.hypot(mx, mz) > 0.12 && heros.coup <= 0.1){ const m = Math.hypot(mx, mz); heros.dx = mx/m; heros.dz = mz/m; }
   const lent = heros.coup > 0 ? 0.45 : 1, avant = heros.x + "," + heros.z;
-  const bx = (marche ? mx*VITESSE*lent : 0) + heros.kx, bz = (marche ? mz*VITESSE*lent : 0) + heros.kz, am = Math.exp(-dt*8); heros.kx *= am; heros.kz *= am;
+  const bx = (marche ? mx*VITESSE*classe().vit*lent : 0) + heros.kx, bz = (marche ? mz*VITESSE*classe().vit*lent : 0) + heros.kz, am = Math.exp(-dt*8); heros.kx *= am; heros.kz *= am;
   const bute = bouger(heros, bx*dt, bz*dt, false);
   if(bute && marche){ const c = Math.round(heros.x + heros.dx*0.6), r = Math.round(heros.z + heros.dz*0.6); if(caseEn(c, r) === "~") succes("mare"); }
   heros.inv = Math.max(0, heros.inv - dt); heros.tir = Math.max(0, heros.tir - dt); heros.arbalete.visible = heros.tir > 0.3 && heros.arme === "arc";
-  if(heros.coup > 0){ heros.coup -= dt; if(!heros.tape && heros.coup < DUREE_COUP*0.6){ heros.tape = true; coupPorte(); } }
+  if(heros.coup > 0){ heros.coup -= dt; if(!heros.tape && heros.coup < DUREE_COUP*classe().coup*0.6){ heros.tape = true; coupPorte(); } }
   const g = heros.g; heros.pas += dt*(marche ? 13 : 0); const a = marche ? Math.sin(heros.pas)*0.75 : 0, k = heros.coup > 0 ? 1 - heros.coup/DUREE_COUP : 0;
   tourne(g, "jambeG", "x", a); tourne(g, "jambeD", "x", -a); tourne(g, "brasG", "x", E.main === "torche" ? -0.9 : -a*0.5); tourne(g, "bouclier", "x", -a*0.5);
-  if(E.magie && S.mana < E.magie*3){ S.manaT += dt; if(S.manaT > 5){ S.manaT = 0; S.mana++; } }
+  if(E.magie && S.mana < E.magie*3){ S.manaT += dt; if(S.manaT > classe().mana){ S.manaT = 0; S.mana++; } }
   tourne(g, "bras", "x", heros.coup > 0 ? -2.3 + k*3.2 : a*0.5); tourne(g, "bras", "z", heros.coup > 0 ? -0.5*Math.sin(k*Math.PI) : 0);
   let da = face(heros.dx, heros.dz) - g.rotation.y; while(da > Math.PI) da -= 2*Math.PI; while(da < -Math.PI) da += 2*Math.PI; g.rotation.y += da*Math.min(1, dt*16);
   g.position.set(heros.x, 0.15 + hauteur(heros.x, heros.z) + (marche ? Math.abs(Math.sin(heros.pas))*0.06 : 0), heros.z); g.visible = !(heros.inv > 0 && Math.floor(temps*14) % 2 === 0);
@@ -826,12 +847,25 @@ function accueil(titre, texte){
   pause = true; pAccueil.textContent = ""; pAccueil.appendChild($n("h2", "margin:0 0 6px;font-size:21px", titre || "🎙️ Le Grand Donjon"));
   pAccueil.appendChild($n("p", "margin:0 0 6px;font-size:15px;line-height:1.35", texte || "Bienvenue dans le jeu télévisé le plus regardé du sous-sol ! Descends d'étage en étage avec ton chien, bats le chef de chaque étage et trouve l'escalier avant la fin du sablier."));
   pAccueil.appendChild($n("p", "margin:0;font-size:13px;color:#6b6478", "Clavier : flèches pour bouger, Espace pour l'épée (et pour ouvrir ou parler), P potion, F arbalète, R magie, T torche, I sac. 👁 " + E.spectateurs + " spectateurs · 🏆 " + Object.keys(E.succes).length + "/" + Object.keys(SUCCES).length + " succès"));
-  PLANS.forEach((e, i) => bouton(pAccueil, (i > E.etage ? "🔒 " : "") + "Étage " + (i + 1) + " : " + e.nom, () => commencer(i), "", i > E.etage));
+  if(!E.heros){
+    pAccueil.appendChild($n("p", "margin:8px 0 2px;font-size:15px;font-weight:700", "Qui veux-tu jouer ? (le donjon change à chaque partie)"));
+    for(const k in CLASSES){ const c = CLASSES[k], b = bouton(pAccueil, "", () => prendre(k)); b.style.textAlign = "left"; b.style.lineHeight = "1.3";
+      b.appendChild($n("b", "display:block;font-size:16px", c.dessin + " " + c.nom + " — " + "❤️".repeat(c.coeurs))); b.appendChild($n("span", "display:block;font-size:13px", "👍 " + c.plus)); b.appendChild($n("span", "display:block;font-size:13px;opacity:.8", "👎 " + c.moins)); }
+  } else if(E.fini) bouton(pAccueil, "🔁 Nouvelle partie (nouveau donjon, nouveau héros)", () => { nouvellePartie(); accueil(); });
+  else bouton(pAccueil, "▶️ Étage " + (E.etage + 1) + " : " + PLANS[E.etage].nom, () => commencer(E.etage));
   bouton(pAccueil, "🚪 Retour à la ferme" + (E.gemmes ? " (avec " + E.gemmes + " 💎)" : ""), () => fermer(), "gris");
   pAccueil.style.display = "block"; pBoutique.style.display = "none";
 }
+function nouvellePartie(g){         // tout repart de zéro : nouveau tracé, plus de héros choisi ; on ne garde que les succès et le nombre de victoires
+  const s = E.succes, v = E.gagne; E = etatNeuf(); E.succes = s; E.gagne = v; nouvelleGraine(g); aChoisir = 0; sauver();
+}
+function prendre(k){               // on a choisi son héros : il part avec ses forces et ses faiblesses
+  if(!CLASSES.hasOwnProperty(k)) return; const c = CLASSES[k];
+  E.heros = k; E.coeursMax = c.coeurs; E.epee = c.epee; E.armure = c.armure; E.magie = c.magie; sauver(); commencer(0);
+}
 function commencer(n){
   n = Math.floor(num(n, 0, E.etage, 0)); pAccueil.style.display = "none"; pause = false; construire(n); vChef.style.display = "none";
+  { const c = classe(), s = 0.74; heros.g.scale.set(s*c.t[0], s*c.t[1], s*c.t[0]); majMain(); }
   dire("Étage " + (n + 1) + " : " + PLANS[n].nom + " ! Trouve la clé, ouvre la grande porte et bats le chef.", 6); aboyer("En avant ! Et souris, on nous regarde."); majHud();
 }
 function boutique(){
@@ -841,9 +875,8 @@ function boutique(){
   const article = (texte, prix, possible, action) => bouton(pBoutique, texte + " — " + prix + " 💰", () => { if(E.pieces < prix || !possible) return; E.pieces -= prix; action(); succes("taupe"); sauver(); majHud(); boutique(); }, "", E.pieces < prix || !possible);
   article("🧪 Une potion (rend 3 cœurs)", 15, E.potions < POTIONS_MAX, () => { E.potions++; });
   article("💖 Un cœur en plus", 40, E.coeursMax < COEURS_MAX, () => { E.coeursMax++; heros.coeurs = maxCoeurs(); });
-  if(E.epee < 2) article("⚔️ L'épée de fer (tape 2 fois plus fort)", 60, true, () => { E.epee = 2; });
-  else article("⚔️ L'épée d'or (tape 3 fois plus fort)", 150, E.epee < 3, () => { E.epee = 3; });
-  if(!E.arc) article("🏹 L'arbalète (touche les monstres de loin)", 80, true, () => { E.arc = true; });
+  article("⚔️ Une arme plus forte (tape +1)", 60 + (E.epee - classe().epee)*90, E.epee < classe().epee + 2, () => { E.epee++; });
+  if(!E.arc && classe().arc) article("🏹 L'arbalète (touche les monstres de loin)", 80, true, () => { E.arc = true; });
   bouton(pBoutique, "Au revoir", () => { pBoutique.style.display = "none"; pause = false; }, "gris");
   pBoutique.style.display = "block";
 }
@@ -890,7 +923,7 @@ function ouvrir(apresFermeture, leMoteur){
   if(!preparer() || !moteur) return false;
   if(!scene) monterScene();
   if(!racine.parentNode){ document.head.appendChild(feuille); document.body.appendChild(racine); }
-  E = charger(); for(const k in touches) touches[k] = false; cmd.x = cmd.y = 0;
+  E = charger(); nouvellePartie(); for(const k in touches) touches[k] = false; cmd.x = cmd.y = 0;      // chaque entrée dans le donjon est une nouvelle partie
   quandFermer = typeof apresFermeture === "function" ? apresFermeture : null;
   ouvert = true; api.ouvert = true; racine.style.display = "block"; document.body.classList.add("donjon");
   construire(Math.min(E.etage, PLANS.length - 1)); majHud(); accueil();
@@ -904,7 +937,7 @@ function fermer(){
   const f = quandFermer; quandFermer = null; if(f) f(gain);
 }
 const api = { ouvrir, fermer, ouvert: false, etat: () => ({ pieces: E.pieces, coeurs: heros.coeurs, etage: E.etage, gemmes: E.gemmes, spectateurs: E.spectateurs }),
-  essai: { logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, voitDe, magie, changerMain, sac, gagnerXp, choisir, nuit: () => nuit, uHeros: () => uHeros, cracher, crachats: () => crachats, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
+  essai: { nouvellePartie, prendre, CLASSES, graine: () => GRAINE, logique, frapper, boire, commencer, heros, chien, cmd, touches, monstres: () => monstres, butin: () => butin, choses: () => choses, session: () => S, sauvegarde: () => E, grille: () => G, libre, blesser, lacher, agir, tirer, hauteur, plan, voitDe, magie, changerMain, sac, gagnerXp, choisir, nuit: () => nuit, uHeros: () => uHeros, cracher, crachats: () => crachats, PLANS, SORTES, proche: () => proche, fleches: () => fleches,
     pause: v => { if(v !== undefined) pause = v; return pause; }, dessiner, scene: () => scene, camera: () => camera } };      // « essai » sert aux tests automatiques
 window.Aventure = api;
 })();
